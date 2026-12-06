@@ -203,7 +203,9 @@ img.cover { object-fit: contain; image-rendering: auto; }
   width: 40px; height: 38px; padding: 0; font-size: 24px; line-height: 1;
 }
 .inhalt { padding: 20px 22px; font-size: 24px; line-height: 1.35; }
-.knopfreihe { display: flex; gap: 14px; justify-content: flex-end; padding: 0 22px 20px; }
+/* wrap: passen die Knoepfe nicht in eine Zeile (breitere Schrift, viele Knoepfe), brechen sie um,
+   statt links aus dem Fenster zu ragen */
+.knopfreihe { display: flex; flex-wrap: wrap; gap: 14px; justify-content: flex-end; padding: 0 22px 20px; }
 
 /* Info-Fenster */
 .info { display: flex; gap: 24px; align-items: flex-start; }
