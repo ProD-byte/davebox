@@ -73,18 +73,25 @@ if [ -f "$BT" ]; then
 fi
 
 # ---------------------------------------------------------------- xpadneo
-if dkms status 2>/dev/null | grep -qi xpadneo; then
+if dkms status 2>/dev/null | grep -i xpadneo | grep -q installed; then
   say "xpadneo ist schon installiert"
 else
+  # halb fertige Eintraege aus einem abgebrochenen Versuch entfernen
+  dkms status 2>/dev/null | grep -i xpadneo | cut -d, -f1 | sort -u | while read -r e; do
+    dkms remove "$e" --all >/dev/null 2>&1 || true
+  done
   QUELLE="${XPADNEO_QUELLE:-}"
   if [ -z "$QUELLE" ]; then
     QUELLE="$(mktemp -d)/xpadneo"
-    if ! git clone --depth 1 https://github.com/atar-axis/xpadneo.git "$QUELLE" 2>/dev/null; then
+    # install.sh braucht einen Versions-Tag (git describe) -> neueste Version mit Tag holen
+    TAG="$(git ls-remote --tags --refs --sort=-v:refname https://github.com/atar-axis/xpadneo.git 'v*' 2>/dev/null            | grep -vE -- '-(pre|rc|beta)' | head -1 | sed 's|.*refs/tags/||')"
+    if ! git clone --depth 1 ${TAG:+--branch "$TAG"} https://github.com/atar-axis/xpadneo.git "$QUELLE" 2>/dev/null; then
       say "WARNUNG: xpadneo nicht ladbar (kein Internet?) - Xbox per Bluetooth evtl. falsch belegt"
       QUELLE=""
     fi
   fi
   if [ -n "$QUELLE" ] && [ -x "$QUELLE/install.sh" ]; then
+    git config --global --add safe.directory "$QUELLE" 2>/dev/null || true
     ( cd "$QUELLE" && ./install.sh ) && say "xpadneo installiert" \
       || say "WARNUNG: xpadneo-Bau fehlgeschlagen (Kernel-Kopfdateien passend?)"
   fi
