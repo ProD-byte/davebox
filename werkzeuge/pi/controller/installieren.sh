@@ -79,12 +79,12 @@ else
   # halb fertige Eintraege aus einem abgebrochenen Versuch entfernen
   dkms status 2>/dev/null | grep -i xpadneo | cut -d, -f1 | sort -u | while read -r e; do
     dkms remove "$e" --all >/dev/null 2>&1 || true
-  done
+  done || true
   QUELLE="${XPADNEO_QUELLE:-}"
   if [ -z "$QUELLE" ]; then
     QUELLE="$(mktemp -d)/xpadneo"
     # install.sh braucht einen Versions-Tag (git describe) -> neueste Version mit Tag holen
-    TAG="$(git ls-remote --tags --refs --sort=-v:refname https://github.com/atar-axis/xpadneo.git 'v*' 2>/dev/null            | grep -vE -- '-(pre|rc|beta)' | head -1 | sed 's|.*refs/tags/||')"
+    TAG="$(git ls-remote --tags --refs --sort=-v:refname https://github.com/atar-axis/xpadneo.git 'v*' 2>/dev/null            | grep -vE -- '-(pre|rc|beta)' | head -1 | sed 's|.*refs/tags/||' || true)"
     if ! git clone --depth 1 ${TAG:+--branch "$TAG"} https://github.com/atar-axis/xpadneo.git "$QUELLE" 2>/dev/null; then
       say "WARNUNG: xpadneo nicht ladbar (kein Internet?) - Xbox per Bluetooth evtl. falsch belegt"
       QUELLE=""
