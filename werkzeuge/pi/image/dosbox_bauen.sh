@@ -31,7 +31,7 @@ export DEBIAN_FRONTEND=noninteractive
 # werden einzeln uebersprungen (dann greift spaeter vcpkg).
 WERKZEUGE=(build-essential cmake ninja-build pkg-config git curl zip unzip tar
            autoconf autoconf-archive automake bison libtool python3-venv)
-BIBLIOTHEKEN=(libsdl2-dev libsdl2-image-dev libsdl2-net-dev libpng-dev libgl-dev libegl-dev
+BIBLIOTHEKEN=(libasio-dev libsdl2-dev libsdl2-image-dev libsdl2-net-dev libpng-dev libgl-dev libegl-dev
               libasound2-dev libfluidsynth-dev libmt32emu-dev libiir-dev libiir1-dev
               libspeexdsp-dev libopusfile-dev libz-ng-dev zlib1g-dev libslirp-dev
               libpipewire-0.3-dev libxkbcommon-dev libwayland-dev)
