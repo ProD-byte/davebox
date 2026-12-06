@@ -1,0 +1,11 @@
+[Unit]
+Description=Dave Box: Fernbedienung im Browser (noVNC, nur lokal - Zugang per SSH-Tunnel)
+After=davebox-fern-vnc.service
+
+[Service]
+ExecStart=/usr/bin/websockify --web /usr/share/novnc 127.0.0.1:6080 127.0.0.1:5900
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

@@ -4,6 +4,8 @@
 # 2. Server in der Sitzung starten (bekommt Bild und Ton fuer DOSBox/ScummVM)
 systemctl --user import-environment WAYLAND_DISPLAY DISPLAY XDG_RUNTIME_DIR XDG_CURRENT_DESKTOP XDG_SESSION_TYPE
 systemctl --user restart davebox.service
+# Fernbedienung (nur lokal; vom PC: werkzeuge/pi/fernbedienung.ps1)
+systemctl --user restart davebox-fern-vnc.service davebox-fern-web.service
 # 3. Oberflaeche im Vollbild
 /opt/davebox/werkzeuge/pi/image/kiosk.sh &
 # 4. Bekannte Bluetooth-Geraete (Lautsprecher, Controller) wieder verbinden –

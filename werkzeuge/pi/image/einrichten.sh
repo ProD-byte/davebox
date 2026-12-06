@@ -70,6 +70,8 @@ PAKETE=(
   pipewire pipewire-pulse pipewire-alsa wireplumber alsa-utils libspa-0.2-bluetooth
   # Netz, Bluetooth, Fernwartung
   network-manager polkitd bluez openssh-server avahi-daemon
+  # Fernbedienung: Bildschirm live im Browser (nur ueber SSH-Tunnel erreichbar)
+  wayvnc novnc python3-websockify
   # Werkzeuge der Box
   git curl 7zip util-linux libinput-tools
   python3 python3-pip python3-venv python3-evdev python3-pil
@@ -220,6 +222,11 @@ for f in rc.xml autostart environment; do
   install -m 644 -o "$BENUTZER" -g "$BENUTZER" "$BILD/labwc/$f" "$HEIM/.config/labwc/$f"
 done
 install -m 644 -o "$BENUTZER" -g "$BENUTZER" "$BILD/davebox.service" "$HEIM/.config/systemd/user/davebox.service"
+# Fernbedienung (wayvnc + noVNC) nur auf 127.0.0.1; Pi-OS-eigenen wayvnc (lauscht im ganzen Netz) aus
+for f in davebox-fern-vnc.service davebox-fern-web.service; do
+  install -m 644 -o "$BENUTZER" -g "$BENUTZER" "$BILD/fern/$f" "$HEIM/.config/systemd/user/$f"
+done
+systemctl disable --now wayvnc.service wayvnc-control.service >/dev/null 2>&1 || true
 # user-Dienst registrieren (laeuft erst in der Sitzung, gestartet aus labwc/autostart)
 loginctl enable-linger "$BENUTZER" >/dev/null 2>&1 || true
 als_benutzer XDG_RUNTIME_DIR="/run/user/$UID_B" systemctl --user daemon-reload >/dev/null 2>&1 || true
@@ -246,6 +253,7 @@ pruefe "sudo-Regel"            "[ -f /etc/sudoers.d/davebox ]"
 pruefe "Server-Code lesbar"    "python3 -c 'import ast,sys; ast.parse(open(sys.argv[1]).read())' $CODE/server.py"
 pruefe "WLAN-Rechte (polkit)"    "[ -f /etc/polkit-1/rules.d/50-davebox-netz.rules ]"
 pruefe "WLAN-Rettungsdatei"     "systemctl is-enabled davebox-wlan-datei"
+pruefe "Fernbedienung (noVNC)"   "[ -d /usr/share/novnc ] && command -v wayvnc && ! systemctl is-enabled wayvnc.service"
 pruefe "Anmeldung tty1 an"       "systemctl is-enabled getty@tty1"
 pruefe "Autostart (labwc)"     "[ -f $HEIM/.config/labwc/autostart ]"
 

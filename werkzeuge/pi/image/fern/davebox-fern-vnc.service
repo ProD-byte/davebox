@@ -1,0 +1,12 @@
+[Unit]
+Description=Dave Box: Bildschirm fuer Fernbedienung (wayvnc, nur lokal - Zugang per SSH-Tunnel)
+After=davebox.service
+
+[Service]
+# lauscht nur auf 127.0.0.1: von aussen nur ueber  ssh -L 6080:127.0.0.1:6080 dave@davebox
+ExecStart=/usr/bin/wayvnc --max-fps=30 127.0.0.1 5900
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target
