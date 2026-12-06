@@ -163,6 +163,8 @@ ExecStart=
 ExecStart=-/sbin/agetty --autologin $BENUTZER --noclear %I \$TERM
 EOF
 systemctl set-default multi-user.target >/dev/null
+# Pi OS Lite liefert getty@tty1 abgeschaltet aus (bis ein Benutzer angelegt ist) -> einschalten
+systemctl enable getty@tty1.service >/dev/null 2>&1
 
 PROFIL="$HEIM/.bash_profile"
 touch "$PROFIL"
@@ -205,6 +207,7 @@ pruefe "7-Zip"                 "command -v 7zz || command -v 7z"
 pruefe "uinput fuer Gamepads"  "[ -f /etc/udev/rules.d/60-davebox-uinput.rules ]"
 pruefe "sudo-Regel"            "[ -f /etc/sudoers.d/davebox ]"
 pruefe "Server-Code lesbar"    "python3 -c 'import ast,sys; ast.parse(open(sys.argv[1]).read())' $CODE/server.py"
+pruefe "Anmeldung tty1 an"       "systemctl is-enabled getty@tty1"
 pruefe "Autostart (labwc)"     "[ -f $HEIM/.config/labwc/autostart ]"
 
 echo
