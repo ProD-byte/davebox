@@ -8,26 +8,28 @@ set +e
 BOOT=/boot/firmware
 LOG=$BOOT/netzfix.log
 exec >"$LOG" 2>&1
-echo "netzfix start: $(date)"
+echo "netzfix start: $(date)"; sync
 
 V=$BOOT/davebox-netz-vorher.txt
 {
   echo "== letzter Start: NetworkManager / wpa_supplicant / rfkill"
-  journalctl -b -1 --no-pager -u NetworkManager -u wpa_supplicant -u systemd-rfkill -u davebox-wlan-an 2>&1 | tail -n 150
+  timeout 20 journalctl -b -1 --no-pager -u NetworkManager -u wpa_supplicant -u systemd-rfkill -u davebox-wlan-an 2>&1 | tail -n 150
   echo "== letzter Start: Kernel WLAN"
-  journalctl -b -1 --no-pager -k 2>&1 | grep -i -E "brcmf|wlan|cfg80211|regdom" | tail -n 40
+  timeout 20 journalctl -b -1 --no-pager -k 2>&1 | grep -i -E "brcmf|wlan|cfg80211|regdom" | tail -n 40
   echo "== gespeicherter rfkill-Zustand"
   for f in /var/lib/systemd/rfkill/*; do echo "$f: $(cat "$f")"; done
   echo "== NM-Verbindungen"
   ls -la /etc/NetworkManager/system-connections/
   echo "== journald Speicher"; ls -d /var/log/journal 2>&1
 } > "$V" 2>&1
+sync; echo "Bericht vorher geschrieben"; sync
 
 # WLAN-Sperre dauerhaft aufheben: gespeicherte Zustaende auf 0 (= frei)
 for f in /var/lib/systemd/rfkill/*wlan*; do [ -e "$f" ] && echo 0 > "$f"; done
 # Land fuer WLAN im Kernel (Kommandozeile) und fuer raspi-config
 grep -q "cfg80211.ieee80211_regdom" $BOOT/cmdline.txt || sed -i 's/$/ cfg80211.ieee80211_regdom=DE/' $BOOT/cmdline.txt
-command -v raspi-config >/dev/null && raspi-config nonint do_wifi_country DE
+# (kein raspi-config: haengt in dieser fruehen Startphase)
+echo 'WLAN-Sperre aufgehoben, Land DE'; sync
 
 # Journal dauerhaft speichern (fuer spaetere Fehlersuche)
 mkdir -p /var/log/journal
@@ -65,7 +67,7 @@ OnUnitActiveSec=300
 [Install]
 WantedBy=timers.target
 UNIT
-systemctl enable davebox-netzbericht.timer
+timeout 20 systemctl enable davebox-netzbericht.timer; sync
 
 # grosse Konsolenschrift (kleiner Bildschirm)
 if [ -f /etc/default/console-setup ]; then
