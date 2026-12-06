@@ -379,7 +379,13 @@ const faktor = () => parseFloat($("#buehne").dataset.f || 1);
 const ORDNER_GENRES = ["Demoszene"];
 const ist_pseudo = s => s && (s.ordner_kachel || s.zurueck || s.download);
 
+const ZULETZT = "Weiterspielen";
+
 function gefiltert() {
+  if (zustand.suche != null) return suchTreffer();      // Suchfeld offen (suche.js)
+  if (zustand.filter === ZULETZT) {
+    return zustand.spiele.filter(s => s.zuletzt).sort((a, b) => b.zuletzt - a.zuletzt);
+  }
   if (zustand.filter !== "Alle") {
     const l = zustand.spiele.filter(s => (s.genre || "Sonstiges") === zustand.filter);
     return ORDNER_GENRES.includes(zustand.filter) ? [{ zurueck: true, id: "_zurueck", name: "Zurück" }, ...l] : l;
@@ -425,18 +431,22 @@ function ordnerSymbol(s) {
   }
   return d;
 }
-function seitenZahl() { return Math.max(1, Math.ceil((gefiltert().length + (zustand.filter === "Alle" ? 1 : 0)) / PRO_SEITE)); }
+function seitenZahl() { return Math.max(1, Math.ceil((gefiltert().length + (zustand.filter === "Alle" && zustand.suche == null ? 1 : 0)) / PRO_SEITE)); }
 function seitenSpiele() { const a = zustand.seite * PRO_SEITE; return gefiltert().slice(a, a + PRO_SEITE); }
 function gewaehltesSpiel() { return seitenSpiele()[zustand.gewaehlt]; }
 
 function zeichneFilter() {
   const zaehl = {};
   zustand.spiele.forEach(s => { const g = s.genre || "Sonstiges"; zaehl[g] = (zaehl[g] || 0) + 1; });
-  const genres = ["Alle", ...Object.keys(zaehl).sort((a, b) => zaehl[b] - zaehl[a])];
+  // "Weiterspielen" ganz vorne, sobald schon etwas gespielt wurde (zuletzt gespielte zuerst)
+  const gespielt = zustand.spiele.some(s => s.zuletzt);
+  const genres = [...(gespielt ? [ZULETZT] : []), "Alle", ...Object.keys(zaehl).sort((a, b) => zaehl[b] - zaehl[a])];
+  if (!gespielt && zustand.filter === ZULETZT) zustand.filter = "Alle";
   const f = $("#filter"); f.innerHTML = "";
+  if (typeof suchLeiste === "function" && suchLeiste(f)) return;   // Suchfeld statt Reitern (suche.js)
   genres.forEach(g => {
     const b = document.createElement("button");
-    b.className = "chip" + (g === zustand.filter ? " aktiv" : "");
+    b.className = "chip" + (g === zustand.filter ? " aktiv" : "") + (g === ZULETZT ? " zuletzt" : "");
     b.textContent = g;
     b.onclick = () => { klang.klick(); zustand.filter = g; zustand.seite = 0; zustand.gewaehlt = 0; zeichneAlles(); };
     f.appendChild(b);
@@ -448,7 +458,8 @@ function zeichneRaster(richtung) {
   r.classList.remove("von-rechts", "von-links"); void r.offsetWidth;
   if (richtung) r.classList.add(richtung > 0 ? "von-rechts" : "von-links");
   const liste = seitenSpiele();
-  if (!liste.length) {
+  if (!liste.length && zustand.suche != null) suchLeer(r);
+  else if (!liste.length) {
     r.innerHTML = '<div class="leer-hinweis">Noch keine Spiele.<br>Steck einen USB-Stick ein, um welche hinzuzufügen.</div>';
   }
   liste.forEach((s, i) => {
@@ -499,7 +510,7 @@ function zeichneRaster(richtung) {
     k.oncontextmenu = e => { e.preventDefault(); waehle(i); kontextMenue(e, s); };
     r.appendChild(k);
   });
-  if (liste.length < PRO_SEITE && zustand.filter === "Alle") {
+  if (liste.length < PRO_SEITE && zustand.filter === "Alle" && zustand.suche == null) {
     const k = document.createElement("button"); k.className = "kachel plus-kachel";
     k.innerHTML = `<div class="plus-feld"><img src="${SYMBOLE.plus}"></div><div class="name">Spiel hinzufügen</div><div class="neben">ZIP · CD · Diskette</div>`;
     k.onclick = () => { klang.klick(); dateiFenster(); };
@@ -512,7 +523,7 @@ function zeichneRaster(richtung) {
   }
   $("#zurueck").disabled = zustand.seite === 0;
   $("#weiter").disabled = zustand.seite >= seitenZahl() - 1;
-  const anzahl = zustand.filter === "Alle" ? zustand.spiele.length : gefiltert().filter(x => !ist_pseudo(x)).length;
+  const anzahl = zustand.suche != null ? gefiltert().length : zustand.filter === "Alle" ? zustand.spiele.length : gefiltert().filter(x => !ist_pseudo(x)).length;
   $("#seiteninfo").textContent = zustand.filter === "Demoszene" ? `${anzahl} ${anzahl === 1 ? "Stück" : "Stücke"}`
     : `${anzahl} ${anzahl === 1 ? "Spiel" : "Spiele"}`;
 }
@@ -736,7 +747,7 @@ const MENUE_AKTIONEN = {
     fenster({ titel: "Über Dave Box", breite: 700, inhalt:
       `<div style="text-align:center"><div style="display:flex;justify-content:center;margin:10px 0 24px"><div class="logo" style="font-size:64px"><span class="logo-dave">DAVE</span><span class="logo-box">BOX</span></div></div>
        Die Spielkiste für DOS-Klassiker.<br>Version 0.1 · läuft mit DOSBox<br>
-       <small style="color:#5d574b">Maus, Tastatur und Gamepads (Xbox, PlayStation, 8BitDo) werden unterstützt.<br>Spiel anklicken = markieren, noch einmal = Info · ▶ oben rechts startet (Gamepad: A = Info, Start = spielen, Select = Menü).<br>In Maus-Spielen: linker Stick = Zeiger, A = Klick, B = Rechtsklick.<br>Spiel hängt? F12 zwei Sekunden halten (Gamepad: Select + Start).</small></div>` });
+       <small style="color:#5d574b">Maus, Tastatur und Gamepads (Xbox, PlayStation, 8BitDo) werden unterstützt.<br>Spiel anklicken = markieren, noch einmal = Info · ▶ oben rechts startet (Gamepad: A = Info, Start = spielen, Select = Menü, X = Bildschirmtastatur).<br>In Maus-Spielen: linker Stick = Zeiger, A = Klick, B = Rechtsklick.<br>Spiel hängt? F12 zwei Sekunden halten (Gamepad: Select + Start).</small></div>` });
   },
   neustart() { frage("Neu starten", "Soll die Dave Box neu gestartet werden?", "Neu starten", () => systemAktion("neustart")); },
   aus() { frage("Ausschalten", "Soll die Dave Box ausgeschaltet werden?", "Ausschalten", () => systemAktion("aus")); },
@@ -797,16 +808,18 @@ async function starteSpiel(s, modus) {
 
 const NOTAUSGANG_HINWEIS = "Notausgang: F12 zwei Sekunden halten (Gamepad: Select + Start).";
 const PAUSE_HINWEIS = "Pause & Handbuch: Pause-Taste oder F11 (Gamepad: Select + Y).";
+const TASTATUR_HINWEIS = "Text eintippen ohne Tastatur: Gamepad Select + X.";
 
 function zeigeLaeuft(l, hinweise) {
   zustand.laeuft = l;
   if (l.pausiert) { zeigePause(l); return; }
   pauseLeisteWeg();
+  if (typeof spielTastaturZu === "function") spielTastaturZu();
   const s = zustand.spiele.find(x => x.id === l.id) || { name: l.name, farbe: "#14506a" };
   spielSymbol(s, $("#laeuft-icon"));
   $(".laeuft-titel").textContent = l.name;
   const h = $(".laeuft-hinweis"); h.innerHTML = "";
-  [...(typeof lanHinweis === "function" && lanHinweis(l) ? [lanHinweis(l)] : []), ...(hinweise || []), PAUSE_HINWEIS, NOTAUSGANG_HINWEIS,
+  [...(typeof lanHinweis === "function" && lanHinweis(l) ? [lanHinweis(l)] : []), ...(hinweise || []), PAUSE_HINWEIS, TASTATUR_HINWEIS, NOTAUSGANG_HINWEIS,
    ...(zustand.attrappe ? ["(Vorschau: Auf der Dave Box läuft jetzt DOSBox im Vollbild – hier nur simuliert.)"] : [])]
     .forEach(t => { const p = document.createElement("div"); p.textContent = t; h.appendChild(p); });
   $("#laeuft").classList.remove("versteckt");
@@ -838,8 +851,13 @@ function zeigePause(l) {
     p = el(`<div id="pause-leiste"><span class="pause-zeichen">⏸</span><span class="pause-text"><b class="kein-tr"></b> ist pausiert</span>
       <button class="knopf haupt" data-k="weiter">▶ Weiterspielen</button>
       <button class="knopf" data-k="handbuch">📖 Handbuch</button>
+      <button class="knopf" data-k="tastatur">⌨ Tastatur</button>
       <button class="knopf" data-k="beenden">Beenden</button></div>`);
     $('[data-k="weiter"]', p).onclick = () => weiterspielen();
+    $('[data-k="tastatur"]', p).onclick = async () => {
+      try { const n = await api("/api/spieltastatur", { aktion: "auf" }); if (n && n.id) { zustand.laeuft = n; spielTastatur(n); } }
+      catch (e) { meldung("Tastatur", e.message, true); }
+    };
     $('[data-k="beenden"]', p).onclick = () => frage("Spiel beenden", `„${l.name}“ beenden? Nicht gespeicherte Spielstände gehen verloren.`, "Beenden",
       async () => { await api("/api/beenden", {}); versteckeLaeuft(); nachInstallation(); });
     document.body.appendChild(p);
@@ -849,6 +867,7 @@ function zeigePause(l) {
   const hb = $('[data-k="handbuch"]', p);
   hb.classList.toggle("versteckt", !(s && s.handbuecher && s.handbuecher.length));
   hb.onclick = () => { if (s) handbuchZeigen(s); };
+  if (l.tastatur && typeof spielTastatur === "function") spielTastatur(l);   // Gamepad Select + X im Spiel
   const a = $("#leiste-aufgabe"); a.innerHTML = "";
   const b = document.createElement("button"); b.className = "knopf kein-tr"; b.textContent = "⏸ " + l.name;
   b.onclick = () => weiterspielen();
@@ -911,6 +930,7 @@ function downloadsAktualisieren(liste) {
 function versteckeLaeuft() {
   zustand.laeuft = null;
   pauseLeisteWeg();
+  if (typeof spielTastaturZu === "function") spielTastaturZu();
   $("#laeuft").classList.add("versteckt");
   $("#leiste-aufgabe").innerHTML = "";
 }
@@ -962,8 +982,13 @@ async function spielInfo(s) {
   const genres = info && info.genres.length ? info.genres.map(g => GENRE_DE[g] || g) : (s.genre && s.genre !== "Neu" ? [s.genre] : []);
   if (genres.length) fakten.push(genres.join(", "));
   if (info && info.spieler) fakten.push(info.spieler > 1 ? `1–${info.spieler} Spieler` : "1 Spieler");
-  fakten.push(s.maus ? "Maus" : "Tastatur / Gamepad");
+  fakten.push(s.maus ? "Maus" : s.gamepad_fertig ? "Gamepad fertig belegt" : "Tastatur / Gamepad");
   $(".pk-fakten", d).textContent = fakten.join("  ·  ");
+  if (s.zuletzt && typeof zuletztText === "function") {
+    const z = document.createElement("div"); z.className = "pk-gespielt";
+    z.textContent = `Zuletzt gespielt ${zuletztText(s.zuletzt)}  ·  insgesamt ${dauerText(s.spielzeit || 0)}`;
+    $(".pk-fakten", d).after(z);
+  }
   const t = $(".pk-text", d); t.innerHTML = "";
   if (info && info.text) {
     info.text.split(/\n+/).forEach(absatz => { const p = document.createElement("p"); p.textContent = absatz; t.appendChild(p); });
@@ -975,7 +1000,16 @@ async function spielInfo(s) {
     t.innerHTML = '<p class="pk-leer">Zu diesem Spiel habe ich keine Beschreibung gefunden.</p>';
   }
   const leiste = $(".pk-bilder", d);
-  (info ? info.bilder : []).forEach((u, i) => {
+  if (info && info.video) {
+    // Video zuerst: Vorschaubild mit Abspiel-Knopf, das Video selbst erst auf Klick (braucht Internet)
+    const b = document.createElement("button"); b.className = "pk-bild pk-video";
+    b.title = info.video.titel || "Video ansehen";
+    const img = new Image(); img.src = info.video.bild; img.alt = ""; b.appendChild(img);
+    b.insertAdjacentHTML("beforeend", '<span class="pk-play"></span><span class="pk-video-text">Video</span>');
+    b.onclick = () => { klang.klick(); videoAnsehen(info.video, s.name); };
+    leiste.appendChild(b);
+  }
+  (info ? info.bilder : []).slice(0, info && info.video ? 3 : 4).forEach((u, i) => {
     const b = document.createElement("button"); b.className = "pk-bild";
     const img = new Image(); img.src = u; img.alt = ""; b.appendChild(img);
     b.onclick = () => { klang.klick(); bildAnsehen(info.bilder, i, s.name); };
@@ -985,6 +1019,20 @@ async function spielInfo(s) {
     const h = $(".pk-hinten", d); h.classList.remove("versteckt");
     h.onclick = () => { klang.klick(); bildAnsehen([info.rueckseite], 0, s.name + " – Rückseite"); };
   }
+}
+
+/** Video zum Spiel (YouTube, ohne Werbe-Cookies) in einem grossen Fenster. */
+function videoAnsehen(video, spielname) {
+  const d = el(`<div class="video-gross"><iframe allow="autoplay; encrypted-media; fullscreen" allowfullscreen
+      referrerpolicy="strict-origin-when-cross-origin"></iframe><div class="video-quelle"></div></div>`);
+  $("iframe", d).src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(video.id)}?autoplay=1&rel=0&modestbranding=1&playsinline=1` +
+    (video.start ? `&start=${Math.round(video.start)}` : "");
+  $(".video-quelle", d).textContent = (video.titel || "") + (video.kanal ? "  ·  YouTube: " + video.kanal : "");
+  // Ohne Internet bleibt der Rahmen leer – dann lieber ehrlich Bescheid sagen
+  if (zustand.wlan && zustand.wlan.an === false) {
+    d.innerHTML = '<p class="pk-leer" style="padding:40px;text-align:center">Für das Video braucht die Dave Box Internet (WLAN ist aus).</p>';
+  }
+  fenster({ titel: spielname + " – Video", inhalt: d, breite: 1000, modal: true, knoepfe: [{ text: "Schließen", haupt: true }] });
 }
 
 /** Grosses Bild (Bildschirmfoto / Rueckseite), mit Blaettern. */
@@ -1029,8 +1077,16 @@ function tonSymbol() {
 function tonFenster() {
   const d = document.createElement("div");
   d.innerHTML = `<div class="regler"><img class="sym" src="${SYMBOLE.ton}" style="width:48px;height:48px">
-    <input type="range" min="0" max="100" step="5"><span class="wert"></span></div>`;
+    <input type="range" min="0" max="100" step="5"><span class="wert"></span></div>
+    <label class="musik-schalter"><input type="checkbox"> Leise Musik im Menü</label>`;
   const r = $("input", d), w = $(".wert", d);
+  const m = $(".musik-schalter input", d);
+  m.checked = (zustand.einstellungen || {}).musik !== false;
+  m.onchange = async () => {
+    klang.schalter(m.checked);
+    try { zustand.einstellungen = await api("/api/einstellungen", { musik: m.checked }); } catch (e) { /* egal */ }
+    if (typeof musikAnpassen === "function") musikAnpassen();
+  };
   r.value = zustand.lautstaerke; w.textContent = zustand.lautstaerke + " %";
   let timer;
   r.oninput = () => {
@@ -1044,22 +1100,32 @@ function tonFenster() {
 
 /* ================================================================ Status */
 
+// Mehrere offene Oberflaechen: nur die zuletzt bediente spielt Musik (Server entscheidet)
+const SEITEN_ID = Math.random().toString(36).slice(2, 10);
+let letzteEingabe = 0;
+["pointerdown", "keydown", "touchstart"].forEach(e =>
+  document.addEventListener(e, () => { letzteEingabe = Date.now() / 1000; }, true));
+
 let bekannteSticks = new Set();
 let ersterStatus = true;
 
 async function statusHolen() {
   let st;
-  try { st = await api("/api/status"); } catch (e) { return; }
+  try { st = await api(`/api/status?seite=${SEITEN_ID}&eingabe=${letzteEingabe}`); } catch (e) { return; }
   zustand.attrappe = st.attrappe;
+  zustand.musikHier = st.musik_hier !== false;
   if (!$(".fenster[data-id=ton]")) { zustand.lautstaerke = st.lautstaerke; tonSymbol(); }
   if (typeof netzLeiste === "function") netzLeiste(st);
 
   downloadsAktualisieren(st.downloads);
-  if (st.laeuft && (!zustand.laeuft || !!st.laeuft.pausiert !== !!zustand.laeuft.pausiert)) zeigeLaeuft(st.laeuft);
+  if (typeof kiInstallStatus === "function" && (st.ki_install || kiInstallLetzt)) kiInstallStatus(st.ki_install);
+  if (st.laeuft && (!zustand.laeuft || !!st.laeuft.pausiert !== !!zustand.laeuft.pausiert ||
+      !!st.laeuft.tastatur !== !!zustand.laeuft.tastatur)) zeigeLaeuft(st.laeuft);
   else if (st.laeuft && zustand.laeuft && typeof laufwerkAktualisieren === "function") { zustand.laeuft = st.laeuft; laufwerkAktualisieren(st.laeuft); }
   if (st.auswurf && typeof laufwerkAuswurf === "function") laufwerkAuswurf(st.auswurf);
-  if (!st.laeuft && zustand.laeuft) { versteckeLaeuft(); nachInstallation(); }
+  if (!st.laeuft && zustand.laeuft) { versteckeLaeuft(); nachInstallation(); ladeSpiele(); }   // neu laden: Spielzeit / Weiterspielen
   if (st.meldung) { klang.zu(); meldung("Notausgang", st.meldung); }
+  if (st.absturz && typeof absturzFenster === "function") absturzFenster(st.absturz);
 
   zustand.usb = st.usb;
   const k = $("#usb-knopf");
@@ -1189,15 +1255,21 @@ function gamepadSchleife() {
     gedrueckt.rechts ||= knopf(15) || ax > 0.6;
     gedrueckt.hoch ||= knopf(12) || ay < -0.6;
     gedrueckt.runter ||= knopf(13) || ay > 0.6;
-    gedrueckt.a ||= knopf(0); gedrueckt.b ||= knopf(1); gedrueckt.y ||= knopf(3);
+    gedrueckt.a ||= knopf(0); gedrueckt.b ||= knopf(1); gedrueckt.x ||= knopf(2); gedrueckt.y ||= knopf(3);
     gedrueckt.lb ||= knopf(4); gedrueckt.rb ||= knopf(5); gedrueckt.start ||= knopf(9); gedrueckt.select ||= knopf(8);
   });
-  const aktionen = {
+  const vkb = typeof tastatur !== "undefined" && tastatur.offen();
+  if (typeof tastatur !== "undefined" && Object.values(gedrueckt).some(Boolean)) tastatur.padBenutzt();
+  // Bildschirmtastatur offen: alle Knoepfe gehen an die Tastatur
+  const aktionen = vkb ? Object.fromEntries(["links", "rechts", "hoch", "runter", "a", "b", "x", "y", "lb", "rb", "start", "select"]
+    .map(k => [k, () => tastatur.pad(k)])) : {
     links: () => bewege(-1, 0), rechts: () => bewege(1, 0), hoch: () => bewege(0, -1), runter: () => bewege(0, 1),
     a: bestaetigen, b: zurueck, start: startTaste, select: menueTaste, lb: () => blaettern(-1), rb: () => blaettern(1),
     y: () => { const s = gewaehltesSpiel(); if (s && !vordersteFenster()) spielInfo(s); },
+    x: () => { if (typeof tastatur !== "undefined") tastatur.fuerVorne(); },     // Bildschirmtastatur fuer das Textfeld
   };
-  if (!zustand.laeuft) {
+  // im Spiel schweigt das Gamepad hier – ausser die Bildschirmtastatur oder ein Fenster in der Pause ist offen
+  if (!zustand.laeuft || vkb || (zustand.laeuft.pausiert && vordersteFenster())) {
     for (const [k, f] of Object.entries(aktionen)) {
       const war = pad.vorher[k], ist = gedrueckt[k];
       const richtung = ["links", "rechts", "hoch", "runter"].includes(k);

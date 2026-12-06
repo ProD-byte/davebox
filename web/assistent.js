@@ -270,7 +270,13 @@ function vorschlagFenster(r) {
       <label class="nur-installieren">Installationsprogramm<span data-p="installer"></span></label>
     </div>
     <label class="check"><input type="checkbox" data-f="maus"> Spiel braucht die Maus</label>
+    <label class="check versteckt" data-addon><input type="checkbox" data-f="addon"> <span></span></label>
     <ul class="hinweise"></ul>
+    <div class="ki versteckt">
+      <div class="ki-zeile"><button class="knopf ki-knopf">🤖 KI fragen</button>
+        <span class="ki-info">Unsicher? Die KI schaut sich die Dateien an und erklärt, was zu tun ist.</span></div>
+      <div class="ki-antwort versteckt"></div>
+    </div>
   </div>`);
   const name = $('[data-f=name]', d); name.value = r.name;
   GENRES.forEach(g => $('[data-f=genre]', d).appendChild(new Option(g, g)));
@@ -320,18 +326,93 @@ function vorschlagFenster(r) {
   r.hinweise.forEach(t => { const li = document.createElement("li"); li.textContent = t; h.appendChild(li); });
   if (!r.hinweise.length) h.remove();
 
+  // Erweiterung (Add-on): auf das C: des Hauptspiels installieren
+  let addon = r.addon_von || null, jahr = null;
+  const addonZeile = $("[data-addon]", d), addonBox = $("[data-f=addon]", d);
+  const addonZeigen = () => {
+    addonZeile.classList.toggle("versteckt", !addon);
+    if (addon) $("span", addonZeile).textContent = `Erweiterung – auf Laufwerk C: von „${addon.name}“ installieren`;
+  };
+  addonBox.checked = !!addon; addonZeigen();
+
+  // KI-Helfer: nur zeigen, wenn er auf dieser Box eingerichtet ist
+  const ki = $(".ki", d);
+  if (!r.scummvm) api("/api/ki").then(st => { if (st.da) ki.classList.remove("versteckt"); }).catch(() => {});
+  const waehle = (sel, prog) => {
+    if (!prog) return;
+    const wert = prog.ort + "|" + prog.pfad;
+    if (![...sel.options].some(o => o.value === wert)) sel.appendChild(auswahlListe([prog]).options[0]);
+    sel.value = wert;
+  };
+  $(".ki-knopf", d).onclick = async () => {
+    const knopf = $(".ki-knopf", d), aus = $(".ki-antwort", d);
+    knopf.disabled = true;
+    aus.classList.remove("versteckt");
+    aus.innerHTML = `<div class="balken"><div></div></div><div class="balken-text">Frage die KI …</div>`;
+    let v;
+    try {
+      const a = await api("/api/ki", { token: r.token });
+      v = await aufgabeAbwarten(a, $(".balken div", aus), $(".balken-text", aus));
+    } catch (e) { aus.innerHTML = ""; aus.appendChild(el(`<p class="ki-fehler"></p>`)).textContent = e.message; knopf.disabled = false; return; }
+    knopf.disabled = false;
+    aus.innerHTML = `<p class="ki-text"></p><ol class="ki-schritte"></ol><ul class="ki-wahl"></ul>
+      <div class="ki-knoepfe"><button class="knopf haupt ki-ja">✓ Vorschlag übernehmen</button></div>`;
+    $(".ki-text", aus).textContent = v.erklaerung || "Die KI hatte dazu keine Erklärung.";
+    v.schritte.forEach(t => $(".ki-schritte", aus).appendChild(el("<li></li>")).textContent = t);
+    if (!v.schritte.length) $(".ki-schritte", aus).remove();
+    const wahl = [];
+    const pfad = p => (p.ort === "cd" ? "D:\\" : p.ort === "diskette" ? "A:\\" : "") + p.pfad.replace(/\//g, "\\");
+    if (v.titel && v.titel !== name.value.trim()) wahl.push("Name: " + v.titel);
+    if (v.art) wahl.push("Art: " + v.art + (v.jahr ? " · " + v.jahr : ""));
+    else if (v.jahr) wahl.push("Jahr: " + v.jahr);
+    if (v.modus) wahl.push(v.modus === "installieren" ? "Erst installieren" : "Direkt spielbar");
+    if (v.installer) wahl.push("Installationsprogramm: " + pfad(v.installer));
+    if (v.start) wahl.push("Startprogramm: " + pfad(v.start));
+    if (v.erweiterung_von) wahl.push(`Erweiterung zu „${v.erweiterung_von.name}“`);
+    wahl.forEach(t => $(".ki-wahl", aus).appendChild(el("<li></li>")).textContent = t);
+    if (!wahl.length) { $(".ki-wahl", aus).remove(); $(".ki-knoepfe", aus).remove(); }
+    if (v.demo) aus.classList.add("ki-demo");
+    const ja = $(".ki-ja", aus);
+    if (ja) ja.onclick = () => {
+      if (v.titel) { name.value = v.titel; malen(); }
+      if (v.art && [...$('[data-f=genre]', d).options].some(o => o.value === v.art)) $('[data-f=genre]', d).value = v.art;
+      if (v.jahr) jahr = v.jahr;
+      if (v.modus) { const ziel = radios.find(x => x.value === v.modus); if (ziel && !ziel.disabled) { ziel.checked = true; umschalten(); } }
+      waehle(selInst, v.installer);
+      waehle(selStart, v.start);
+      if (v.erweiterung_von) { addon = v.erweiterung_von; addonBox.checked = true; addonZeigen(); }
+      ja.disabled = true; ja.textContent = "✓ Übernommen";
+    };
+  };
+
   const f = fenster({ titel: "Spiel hinzufügen – Vorschlag", inhalt: d, breite: 980, id: "assistent", modal: true, knoepfe: [
     { text: "＋ Hinzufügen", haupt: true, aktion: async () => {
         const daten = {
           token: r.token, name: name.value.trim() || r.name, genre: $('[data-f=genre]', d).value,
           tempo: $('[data-f=tempo]', d).value, maus: $('[data-f=maus]', d).checked, modus: r.scummvm ? "scummvm" : modus(),
-          start: ausAuswahl(selStart, starts), setup: ausAuswahl(selSetup, setups),
-          installer: ausAuswahl(selInst, installer.length ? installer : r.programme),
+          start: ausAuswahl(selStart, r.programme), setup: ausAuswahl(selSetup, setups),
+          installer: ausAuswahl(selInst, r.programme),
+          addon_von: addon && addonBox.checked ? addon : null, jahr,
         };
         if (daten.modus === "spielen" && !daten.start) { meldung("Hinzufügen", "Bitte ein Startprogramm auswählen.", true); return false; }
         hinzufuegen(daten);
       } },
+    { id: "ki-inst", text: "🤖 KI installiert für mich", aktion: async () => {
+        const inst = ausAuswahl(selInst, r.programme) || r.installer;
+        if (!inst) { meldung("KI installiert für mich", "Bitte erst ein Installationsprogramm auswählen.", true); return false; }
+        hinzufuegen({
+          token: r.token, name: name.value.trim() || r.name, genre: $('[data-f=genre]', d).value,
+          tempo: $('[data-f=tempo]', d).value, maus: $('[data-f=maus]', d).checked, modus: "installieren",
+          start: ausAuswahl(selStart, r.programme), setup: ausAuswahl(selSetup, setups), installer: inst,
+          addon_von: addon && addonBox.checked ? addon : null, jahr, ki: true,
+        });
+      } },
     { text: "Abbrechen" }] });
+  // „KI installiert für mich“ nur, wenn es etwas zu installieren gibt und eine KI da ist
+  const kiInst = $('[data-k="ki-inst"]', f);
+  kiInst.classList.add("versteckt");
+  if (!r.scummvm && (installer.length || r.installer) && typeof kiVerfuegbar === "function")
+    kiVerfuegbar().then(da => kiInst.classList.toggle("versteckt", !da));
   setTimeout(() => name.select(), 60);
   return f;
 }
@@ -352,10 +433,13 @@ async function hinzufuegen(daten) {
   if (erg.vorlage) {
     meldung("Spiel hinzufügen", `„${daten.name}“ liegt jetzt als „HALB FERTIG“ im Menü. `
       + "Installieren geht, sobald das pausierte Spiel beendet ist: Kachel anklicken.");
+  } else if (erg.ki) {
+    kiInstallieren(erg.id);
   } else if (erg.installieren) {
     installationLaeuft(erg.id, daten.name);
   } else {
     fertigFenster(erg.id);
+    if (typeof probeErgebnis === "function") probeErgebnis(daten.name, erg.probe);
   }
 }
 
@@ -403,6 +487,8 @@ async function bearbeiten(id, nachInstall) {
   let daten;
   try { daten = await api("/api/programme?id=" + encodeURIComponent(id)); }
   catch (e) { meldung("Bearbeiten", e.message, true); return; }
+  // „KI installiert für mich“: bei HALB FERTIG-Spielen und wenn nach der Installation nichts startet
+  const kiDa = nachInstall && typeof kiVerfuegbar === "function" && await kiVerfuegbar();
   const s = daten.spiel;
   const progs = daten.programme.map(p => ({ ...p, ort: "dateien" }));
   const startJetzt = s.start ? progs.find(p => p.pfad.split("/").pop().toUpperCase() === s.start.toUpperCase()) : null;
@@ -518,6 +604,8 @@ async function bearbeiten(id, nachInstall) {
         } catch (e) { meldung("Cover", e.message, true); }
         return false; } }]),
     ...(nachInstall ? [{ text: "Nochmal installieren", aktion: () => { nochmalInstallieren(s); } }] : [{ text: "Entfernen", aktion: () => { entfernenFrage(s); } }]),
+    ...(kiDa && s.engine !== "scummvm" && !s.windows && (s.installer || s.start)
+      ? [{ text: "🤖 KI installiert für mich", aktion: () => { kiInstallieren(s.id); } }] : []),
   ] });
 }
 
@@ -574,7 +662,8 @@ function archivFenster(start) {
     <nav class="netz-quellen"></nav>
     <div class="netz-rechts">
       <div class="netz-kopf"><div class="netz-titel"></div><div class="netz-anzahl"></div></div>
-      <div class="suchzeile"><input class="eingabe"><button class="knopf">🔍 Suchen</button></div>
+      <div class="suchzeile"><input class="eingabe"><button class="knopf">🔍 Suchen</button><button class="knopf netz-ki-knopf versteckt" title="Name vergessen? Beschreib das Spiel, die KI nennt passende Titel.">🤖 KI hilft</button></div>
+      <div class="netz-ki versteckt"></div>
       <div class="netz-kacheln"></div>
       <div class="rechtshinweis"></div>
     </div>
@@ -585,6 +674,26 @@ function archivFenster(start) {
   const ein = $("input", d), liste = $(".netz-kacheln", d), recht = $(".rechtshinweis", d), anzahlFeld = $(".netz-anzahl", d);
   const kLaden = $('[data-k="laden"]', f);
   kLaden.disabled = true;
+
+  // KI hilft suchen: Beschreibung („das Spiel mit den Lemmingen, die von Klippen springen“) -> Titel + Suchwoerter
+  const kiKnopf = $(".netz-ki-knopf", d), kiBox = $(".netz-ki", d);
+  api("/api/ki").then(st => kiKnopf.classList.toggle("versteckt", !st.da)).catch(() => {});
+  kiKnopf.onclick = async () => {
+    const text = ein.value.trim();
+    if (!text) { ein.placeholder = "Beschreib das Spiel, z.B. „Lemminge, die von Klippen springen“"; ein.focus(); return; }
+    kiKnopf.disabled = true; kiBox.classList.remove("versteckt"); kiBox.textContent = "🤖 Die KI überlegt …";
+    try {
+      const v = await kiFrage({ aufgabe: "archiv", text });
+      kiBox.innerHTML = `<div class="netz-ki-text"></div><div class="netz-ki-chips"></div>`;
+      $(".netz-ki-text", kiBox).textContent = "🤖 " + (v.erklaerung || "Vielleicht eins davon:");
+      [...new Set([...v.titel, ...v.suchbegriffe])].forEach(t => {
+        const c = el(`<button class="chip"></button>`); c.textContent = t;
+        c.onclick = () => { klang.klick(); ein.value = t; suchen(); };
+        $(".netz-ki-chips", kiBox).appendChild(c);
+      });
+    } catch (e) { kiBox.textContent = "🤖 " + e.message; }
+    kiKnopf.disabled = false;
+  };
   f._liste = () => liste;
 
   function leer(text, sym) {

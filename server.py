@@ -29,7 +29,11 @@ import demoszene
 import lan
 import freunde
 import fernwartung
+import absturz
 import anzeige
+import ki_helfer
+import ki_andere
+import ki_installieren
 import handbuch
 import scummvm_frei
 from notausgang import Notausgang
@@ -92,16 +96,28 @@ class Spielstarter:
         self.prozess = None
         self.laeuft = None          # {"id":..., "name":..., "seit":...}
         self.sperre = threading.Lock()
-        self.notausgang = Notausgang(self.notbeenden, self._cd_gewechselt, self._cd_naechste, self.pause_umschalten)
+        self.notausgang = Notausgang(self.notbeenden, self._cd_gewechselt, self._cd_naechste, self.pause_umschalten,
+                                     self.tastatur_oeffnen)
         self.padmaus = PadMaus()    # Gamepad steuert die Maus (DOS-/Windows-Spiele mit Maus)
         self.letzte_meldung = None  # wird einmal an die Oberflaeche gemeldet
         self.auswurf = None         # nach Spielende einmal melden: CD ausgeworfen / Stick frei
+        self.absturz = None         # Spiel gleich nach dem Start abgebrochen: einmal melden (mit Grund)
+        self.notaus_zeit = 0        # wann zuletzt der Notausgang benutzt wurde
 
-    def _ende(self):
-        """Spiel ist vorbei: CD 'auswerfen' und melden (Prozess ist weg = Abbilder sind frei)."""
+    def _ende(self, von_selbst=False):
+        """Spiel ist vorbei: CD 'auswerfen' und melden (Prozess ist weg = Abbilder sind frei).
+        von_selbst: DOSBox hat sich selbst beendet (nicht ueber "Spiel beenden"/Notausgang)."""
         l = self.laeuft
         self.laeuft = None
         LAN.schliessen()
+        if l:
+            jetzt = time.time()
+            dauer = jetzt - l.get("seit", jetzt) - l.get("pause_summe", 0) - \
+                (jetzt - l["pausiert"] if l.get("pausiert") else 0)
+            if l.get("modus") == "spiel":
+                spielzeit_merken(l.get("id"), dauer)
+            if von_selbst and l.get("schirm") and l.get("modus") == "spiel" and dauer < absturz.KURZ:
+                self.absturz = absturz_bericht(l, dauer)
         if l and (l.get("cds") or l.get("stick") or l.get("disketten")):
             cd = l["cds"][l["cd_reihe"][l["cd_pos"]]] if l.get("cds") else None
             disk = l["disketten"][l["disk_pos"]] if l.get("disketten") else None
@@ -111,7 +127,7 @@ class Spielstarter:
         with self.sperre:
             if self.prozess is not None and self.prozess.poll() is not None:
                 self.prozess = None
-                self._ende()
+                self._ende(von_selbst=True)
             if SIMULIERT and self.laeuft and not self.laeuft.get("pausiert") and time.time() > self.laeuft.get("ende", 0):
                 self._ende()
             if self.laeuft is None:
@@ -125,6 +141,10 @@ class Spielstarter:
 
     def auswurf_abholen(self):
         a, self.auswurf = self.auswurf, None
+        return a
+
+    def absturz_abholen(self):
+        a, self.absturz = self.absturz, None
         return a
 
     # ---------------------------------------------------------- CD-Wechsel
@@ -210,6 +230,7 @@ class Spielstarter:
                 return l
             if SIMULIERT and l.get("ende"):
                 l["ende"] += time.time() - l["pausiert"]  # Vorschau: die Pause zaehlt nicht mit
+            l["pause_summe"] = l.get("pause_summe", 0) + time.time() - l["pausiert"]   # zaehlt nicht als Spielzeit
             l.pop("pausiert", None)
             if self.prozess is not None:
                 pause.fortsetzen(self.prozess.pid)
@@ -217,6 +238,45 @@ class Spielstarter:
             if l.get("padmaus"):
                 self.padmaus.start()
             return l
+
+    # ---------------------------------------------------------- Bildschirmtastatur im Spiel
+    def tastatur_oeffnen(self):
+        """Gamepad Select + X (oder Knopf in der Pause): Spiel anhalten, die Oberflaeche zeigt die Tastatur."""
+        l = self.laeuft
+        if not l or l.get("ki"):
+            return l
+        l["tastatur"] = time.time()                      # erst merken, dann anhalten (die Oberflaeche sieht beides zusammen)
+        return self.pausieren()
+
+    def tastatur_senden(self, text="", taste=None, enter=False):
+        """Weiterspielen und den Text (und danach eine Sondertaste oder Enter) als echte Tastendruecke schicken."""
+        l = self.laeuft
+        if not l:
+            raise RuntimeError("Es läuft kein Spiel.")
+        text = str(text or "")[:200]
+        folge = [("zeichen", c) for c in text if c.isprintable()]
+        erlaubt = set(Notausgang._VK) - {"strg", "alt", "umschalt"}
+        if taste:
+            if taste not in erlaubt:
+                raise RuntimeError("Unbekannte Taste.")
+            folge.append(("kombi", [taste]))
+        elif enter:
+            folge.append(("kombi", ["enter"]))
+        l.pop("tastatur", None)
+        self.weiterspielen()
+        if not folge or self.prozess is None:
+            return {"ok": True, "gesendet": 0}
+        time.sleep(0.6)                                  # das Spiel muss erst wieder vorne sein und laufen
+        ok = self.notausgang.tasten(folge)
+        if not ok:
+            raise RuntimeError("Die Tasten ließen sich nicht ans Spiel schicken.")
+        return {"ok": True, "gesendet": len(folge)}
+
+    def tastatur_zu(self):
+        """Tastatur ohne Senden schliessen: einfach weiterspielen."""
+        if self.laeuft:
+            self.laeuft.pop("tastatur", None)
+        return self.weiterspielen()
 
     def pause_umschalten(self):
         """Pause-Taste (Pause/F11, Gamepad Select + Y oder Home)."""
@@ -245,10 +305,11 @@ class Spielstarter:
 
     def notbeenden(self):
         name = (self.laeuft or {}).get("name", "Das Spiel")
+        self.notaus_zeit = time.time()      # die KI-Installation hoert dann auch auf
         self.beenden()
         self.letzte_meldung = f"{name} wurde mit dem Notausgang beendet."
 
-    def starte(self, eintrag, befehl, mounts_extra=None, desktop=False, lan_rolle=None):
+    def starte(self, eintrag, befehl, mounts_extra=None, desktop=False, lan_rolle=None, fern=None):
         """desktop=True (nur Windows-Spiele): Windows mit Programm-Manager starten und
         befehl darin ausfuehren (fuer Installationsprogramme). Sonst ist das Spiel
         selbst die Windows-Oberflaeche und Windows endet mit dem Spiel."""
@@ -275,7 +336,10 @@ class Spielstarter:
         laufend = dict(eintrag, cds=[cds[i] for i in reihe]) if cds else dict(eintrag)
         if lan_rolle:
             laufend["_lan"] = lan_rolle
-        conf = baue_dosbox_conf(laufend, befehl, mounts_extra)
+        # DOS-Spiele: nach dem Spiel den Textbildschirm sichern (fuer die Absturz-Meldung)
+        dos = not (eintrag.get("windows") or eintrag.get("windows_setup"))
+        schirm = absturz.schirm_ordner(DATEN / "schirm") if dos and not SIMULIERT and not fern else None
+        conf = baue_dosbox_conf(laufend, befehl, mounts_extra, schirm=schirm, fern=fern)
         soundkarte_angleichen(eintrag)
         stick = any(str(o).startswith(u["pfad"]) for o in (mounts_extra or {}).values() for u in usb_sticks())
         with self.sperre:
@@ -286,9 +350,16 @@ class Spielstarter:
                            "disketten": [f"Diskette {i + 1}" for i in range(len(eintrag["disketten"]))]
                            if braucht_disketten(eintrag) and not (eintrag.get("installquelle") and eintrag.get("status") == "installieren")
                            else [],
-                           "disk_pos": 0}
+                           "disk_pos": 0,
+                           # "spiel" = das Spiel selbst (nicht Setup/Installation): nur das zaehlt als Spielzeit
+                           "modus": "spiel" if befehl and befehl == eintrag.get("start") and
+                           eintrag.get("status") != "installieren" and not str(eintrag.get("id", "")).startswith("_")
+                           else "anderes",
+                           "schirm": str(schirm) if schirm else None}
             if lan_rolle:
                 self.laeuft["lan"] = lan_rolle
+            if fern:
+                self.laeuft["ki"] = True        # die KI bedient diese DOSBox (KI installiert für mich)
             pfad = DATEN / "letzte.conf"
             pfad.write_text(conf, encoding="utf-8")
             if SIMULIERT:
@@ -317,7 +388,7 @@ class Spielstarter:
                   "--no-fullscreen" if ATTRAPPE else "--fullscreen", "--joystick=0",
                   eintrag["scummvm_id"].split(":")[-1]]
         with self.sperre:
-            self.laeuft = {"id": eintrag.get("id"), "name": eintrag.get("name"), "seit": time.time()}
+            self.laeuft = {"id": eintrag.get("id"), "name": eintrag.get("name"), "seit": time.time(), "modus": "spiel"}
             log = open(DATEN / "scummvm.log", "w", encoding="utf-8", errors="replace")
             self.prozess = subprocess.Popen(befehl, stdout=log, stderr=subprocess.STDOUT, cwd=str(DATEN))
         self.notausgang.start()
@@ -357,15 +428,28 @@ def scummvm_erkennen(ordner):
     prog = scummvm_programm()
     if not prog:
         return None
-    try:
-        r = subprocess.run([prog, f"--config={DATEN / 'scummvm-erkennung.ini'}", "--detect", f"--path={ordner}"],
-                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
-    except Exception:
-        return None
-    for zeile in r.stdout.splitlines():
-        m = re.match(r"^(\w+:[\w\-]+)\s{2,}(.+?)\s{2,}\S", zeile)
-        if m:
-            return {"id": m.group(1), "titel": m.group(2).strip(), "unbekannt": "unknown game variant" in r.stdout}
+    # Zweiter Versuch mit schlanker Umgebung: ScummVM ist unter Windows schon mit
+    # einer Heap-Beschaedigung (0xC0000374) abgestuerzt, wenn es aus dem Server heraus lief.
+    schlank = {k: v for k, v in os.environ.items()
+               if k.upper() in ("PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "USERPROFILE", "APPDATA",
+                                "LOCALAPPDATA", "HOME", "LANG", "XDG_RUNTIME_DIR", "COMSPEC", "SYSTEMDRIVE")}
+    for nr, umgebung in enumerate((None, schlank)):
+        try:
+            r = subprocess.run([prog, f"--config={DATEN / 'scummvm-erkennung.ini'}", "--detect", f"--path={ordner}"],
+                               capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180,
+                               stdin=subprocess.DEVNULL, env=umgebung)
+        except Exception:
+            return None
+        for zeile in r.stdout.splitlines():
+            m = re.match(r"^(\w+:[\w\-]+)\s{2,}(.+?)\s{2,}\S", zeile)
+            if m:
+                if nr:
+                    print("ScummVM-Erkennung klappte erst mit schlanker Umgebung", file=sys.stderr, flush=True)
+                return {"id": m.group(1), "titel": m.group(2).strip(), "unbekannt": "unknown game variant" in r.stdout}
+        print(f"ScummVM kennt {ordner} nicht (Versuch {nr + 1}, Code {r.returncode}): {(r.stdout + r.stderr)[-300:]}",
+              file=sys.stderr, flush=True)
+        if r.returncode == 0:
+            break                  # sauber gelaufen, kennt das Spiel nur nicht
     return None
 
 
@@ -375,30 +459,45 @@ def scummvm_name(titel):
 
 
 def scummvm_pruefen(r, ordner, a):
-    """Ergaenzt das Pruefergebnis, wenn ScummVM das Spiel kennt."""
-    quelle_sv = None
+    """Ergaenzt das Pruefergebnis, wenn ScummVM das Spiel kennt.
+    Gefragt wird bei JEDER Quelle – Ordner, Archiv, CD, Disketten –, denn ScummVM spielt viele
+    DOS-Klassiker (Monkey Island, Indiana Jones, Sierra-Spiele ...) besser als DOSBox."""
+    a.text = "Frage ScummVM …"
+    sv, quelle_sv = None, None
+    # 1. Ordner/Archiv: direkt fragen
     if r["dateien_ordner"]:
         quelle_sv = Path(r["dateien_ordner"])
-    elif r["cds"]:
-        # CDs nur auspacken, wenn sie nach ScummVM aussehen (Director-Dateien, Windows-Programme)
+        sv = scummvm_erkennen(quelle_sv)
+    # 2. CD: erst ein schnelles Skelett fragen, nur bei Treffer die ganze CD auspacken
+    if not sv and r["cds"]:
+        skelett = ordner / "cd-skelett"
         try:
-            liste = assistent.iso_dateien(r["cds"][0], max_tiefe=4)
-        except Exception:
-            liste = []
-        director = any(e["pfad"].lower().endswith(DIRECTOR_ENDUNGEN) for e in liste)
-        windows = any(p.get("typ") == "windows" for p in r["programme"])
-        if director or windows:
+            assistent.iso_skelett(r["cds"][0], skelett)
+            sv = scummvm_erkennen(skelett) if any(skelett.iterdir()) else None
+        except Exception as e:
+            print("CD-Skelett fehlgeschlagen:", e, file=sys.stderr, flush=True)
+        shutil.rmtree(skelett, ignore_errors=True)
+        if sv:
             a.text = "Lese die CD für ScummVM …"
             quelle_sv = ordner / "cd"
             assistent.iso_auspacken(r["cds"][0], quelle_sv,
                                     lambda p: setattr(a, "prozent", 25 + p * 60 // 100))
-    if not quelle_sv:
-        return
-    a.text = "Frage ScummVM …"
-    sv = scummvm_erkennen(quelle_sv)
-    if not sv:
-        if quelle_sv == ordner / "cd":
+            sv2 = scummvm_erkennen(quelle_sv)      # mit den echten Dateien bestaetigen
+            if not sv2:
+                shutil.rmtree(quelle_sv, ignore_errors=True)
+            sv = sv2
+    # 3. Disketten: alle in einen Ordner auspacken (sind klein) und fragen
+    if not sv and r["disketten"]:
+        quelle_sv = ordner / "disketten"
+        try:
+            for d in r["disketten"]:
+                assistent.fat12_auspacken(d, quelle_sv)
+            sv = scummvm_erkennen(quelle_sv)
+        except Exception as e:
+            print("Disketten auspacken fehlgeschlagen:", e, file=sys.stderr, flush=True)
+        if not sv:
             shutil.rmtree(quelle_sv, ignore_errors=True)
+    if not sv:
         return
     sv["ordner"] = str(quelle_sv)
     r["scummvm"] = sv
@@ -408,6 +507,49 @@ def scummvm_pruefen(r, ordner, a):
     r["hinweise"].insert(0, f"Erkannt: {sv['titel']}. Läuft mit ScummVM – ohne Windows und ohne Installation.")
     if sv["unbekannt"]:
         r["hinweise"].insert(1, "ScummVM kennt diese Ausgabe noch nicht genau. Es kann sein, dass sie (noch) nicht startet.")
+
+
+# Dateien, die auf jeder CD gleich heissen, aber verschieden sind: ScummVM erwartet sie
+# nummeriert (SPEECH.CLU von CD 1 -> SPEECH1.CLU, von CD 2 -> SPEECH2.CLU; Baphomets Fluch u.a.)
+JE_CD_NUMMERIERT = re.compile(r"^(speech|music)\.(clu|clf|clv|cl3|tab|dat|inf|lis)$", re.I)
+
+
+def scummvm_cds_zusammenfuehren(ziel, weitere_cds, arbeit_ordner, a=None):
+    """Packt CD 2, 3 ... eines ScummVM-Spiels aus und legt sie zu CD 1 in den Spielordner.
+    Neue Dateien kommen dazu; was es schon gleich gibt, bleibt; Sprach-/Musikdateien, die auf
+    jeder CD anders sind, werden nach CD nummeriert. Gibt die Anzahl neuer Dateien zurueck."""
+    ziel, neu = Path(ziel), 0
+    for nr, cd in enumerate(weitere_cds, start=2):
+        tmp = Path(arbeit_ordner) / f"cd{nr}"
+        if a:
+            a.text = f"Lese CD {nr} für ScummVM …"
+        shutil.rmtree(tmp, ignore_errors=True)
+        assistent.iso_auspacken(cd, tmp, (lambda p: setattr(a, "prozent", min(99, 60 + p * 35 // 100))) if a else (lambda p: None))
+        for datei in sorted(p for p in tmp.rglob("*") if p.is_file()):
+            rel = datei.relative_to(tmp)
+            # Ordner der CD 1 mit gleicher Schreibweise wiederverwenden (SMACKSHI vs smackshi)
+            teile, ort = list(rel.parts), ziel
+            for t in teile[:-1]:
+                da = next((d for d in ort.iterdir() if d.is_dir() and d.name.lower() == t.lower()), None) if ort.is_dir() else None
+                ort = da or ort / t
+            vorhanden = next((f for f in ort.iterdir() if f.is_file() and f.name.lower() == datei.name.lower()), None) \
+                if ort.is_dir() else None
+            if vorhanden is None:
+                ort.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(datei), str(ort / datei.name))
+                neu += 1
+                continue
+            if vorhanden.stat().st_size == datei.stat().st_size or not JE_CD_NUMMERIERT.match(datei.name):
+                continue          # gleiche Datei (oder unwichtig): die von CD 1 behalten
+            m = JE_CD_NUMMERIERT.match(datei.name)
+            erste = ort / f"{m.group(1)}1.{m.group(2)}".upper()
+            if not erste.exists():
+                vorhanden.rename(erste)                       # SPEECH.CLU (CD 1) -> SPEECH1.CLU
+            shutil.move(str(datei), str(ort / f"{m.group(1)}{nr}.{m.group(2)}".upper()))
+            neu += 1
+        shutil.rmtree(tmp, ignore_errors=True)
+    # Nur eine CD hatte die Datei? Dann bleibt sie, wie sie ist.
+    return neu
 
 
 def dosbox_programm():
@@ -469,7 +611,7 @@ TEMPO = {"langsam": "3000", "286": "8000", "386": "20000", "486": "60000", "pent
 # Roehrenmonitor-Look: Stufe -> Shader von DOSBox Staging
 ROEHRE = {"aus": "sharp", "echt": "crt-auto", "kraeftig": "crt/crt-hyllian:arcade-1080p"}
 EINSTELLUNGEN_DATEI = DATEN / "einstellungen.json"
-EINSTELLUNGEN_STANDARD = {"roehre": "echt", "sprache": "de", "rahmen": "auto"}
+EINSTELLUNGEN_STANDARD = {"roehre": "echt", "sprache": "de", "rahmen": "auto", "musik": True}
 # Erst Deutsch und Englisch; weitere Sprachen folgen (Texte suchen/uebersetzen koennen schon mehr)
 SPRACHEN = {"de": "Deutsch", "en": "English"}
 
@@ -495,6 +637,8 @@ def einstellungen_setzen(daten):
         e["sprache"] = daten["sprache"]
     if daten.get("rahmen") in ("auto", "an", "aus"):
         e["rahmen"] = daten["rahmen"]     # Monitor-Gehaeuse um die Oberflaeche
+    if isinstance(daten.get("musik"), bool):
+        e["musik"] = daten["musik"]       # leise Chiptune-Musik auf dem Schreibtisch
     EINSTELLUNGEN_DATEI.parent.mkdir(parents=True, exist_ok=True)
     EINSTELLUNGEN_DATEI.write_text(json.dumps(e, indent=1, ensure_ascii=False), encoding="utf-8")
     return e
@@ -578,11 +722,56 @@ def _sb_format(pfad, roh):
     return None
 
 
+def c_wurzel(eintrag):
+    """Laufwerk C: eines Spiels. Add-ons (z. B. Dungeon Keeper: Deeper Dungeons) nutzen mit
+    "c_von" das C: des Hauptspiels, behalten aber ihren eigenen c_ordner fuer CDs usw. –
+    so loescht "Entfernen mit Dateien" beim Add-on nie das Hauptspiel."""
+    return LAUFWERKE / (eintrag.get("c_von") or eintrag["c_ordner"])
+
+
+# Ordnernamen, die zu allgemein sind, um daran ein Hauptspiel zu erkennen
+ALLGEMEINE_ORDNER = {"DATA", "SOUND", "SOUNDS", "MUSIC", "SAVE", "SAVES", "SAVEGAME", "GAMES", "GAME", "DOS",
+                     "WINDOWS", "WIN", "SETUP", "INSTALL", "DRIVERS", "DRIVER", "MOVIES", "VIDEO", "GFX",
+                     "UTILS", "TOOLS", "DOCS", "MANUAL", "README", "EXTRAS", "BONUS", "DEMO", "DEMOS",
+                     "DIRECTX", "DX", "SYSTEM", "TEMP", "TMP", "CD", "CDROM", "MAPS", "LEVELS"}
+
+
+def addon_suchen(r):
+    """Ist das neue Spiel eine Erweiterung (Add-on) zu einem schon installierten Spiel?
+    Erkennung: ein Ordner oben auf der CD/Diskette/im Archiv heisst genauso wie ein Ordner
+    auf C: eines installierten DOS-Spiels (Deeper Dungeons: KEEPER -> C:\\KEEPER).
+    Rueckgabe {"id","name","c","ordner"} oder None."""
+    oben = set()
+    for p in r.get("programme") or []:
+        teile = p["pfad"].upper().split("/")
+        if len(teile) > 1:
+            oben.add(teile[0])
+    if r.get("dateien_ordner") and Path(r["dateien_ordner"]).is_dir():
+        oben |= {d.name.upper() for d in Path(r["dateien_ordner"]).iterdir() if d.is_dir()}
+    oben = {o for o in oben if len(o) >= 3 and o not in ALLGEMEINE_ORDNER}
+    if not oben:
+        return None
+    eigener = assistent.name_vorschlag(r.get("name") or "").lower()
+    for s in lade_spiele():
+        if not s.get("c_ordner") or s.get("status") == "installieren" or s.get("engine") == "scummvm":
+            continue
+        if assistent.name_vorschlag(s["name"]).lower() == eigener:
+            continue        # dasselbe Spiel noch einmal, keine Erweiterung
+        c = c_wurzel(s)
+        if not c.is_dir():
+            continue
+        auf_c = {d.name.upper() for d in c.iterdir() if d.is_dir()}
+        treffer = sorted(oben & auf_c)
+        if treffer:
+            return {"id": s["id"], "name": s["name"], "c": s.get("c_von") or s["c_ordner"], "ordner": treffer[0]}
+    return None
+
+
 def soundkarte_angleichen(eintrag):
     """Soundkarten-Einstellungen in den Dateien des Spiels an DOSBox anpassen -> Liste geaenderter Dateien"""
     if not eintrag.get("c_ordner"):
         return []
-    wurzel = LAUFWERKE / eintrag["c_ordner"]
+    wurzel = c_wurzel(eintrag)
     if not wurzel.is_dir():
         return []
     geaendert = []
@@ -606,11 +795,82 @@ def soundkarte_angleichen(eintrag):
     return geaendert
 
 
-def baue_dosbox_conf(eintrag, befehl, mounts_extra=None, nach_ende=None):
+# ---------------------------------------------------------------- Gamepad-Belegung
+# DOSBox Staging bringt fuer viele Tastatur-Spiele fertige Belegungen fuer einen Xbox-Controller
+# mit (resources/mapperfiles/xbox/*.map). Die meisten wissen nicht, wie man so etwas einrichtet –
+# darum waehlt die Dave Box die passende Belegung selbst, wenn sie das Spiel kennt.
+GAMEPAD_KARTEN = {
+    "doom": ["Doom", "The Ultimate Doom", "Ultimate Doom"], "doom2": ["Doom II", "Doom II: Hell on Earth"],
+    "heretic": ["Heretic"], "hexen": ["Hexen", "Hexen: Beyond Heretic"], "strife": ["Strife"],
+    "duke3d": ["Duke Nukem 3D"], "dnukem": ["Duke Nukem"], "dnukem2": ["Duke Nukem II"],
+    "blood": ["Blood"], "quake": ["Quake"], "wolf3d": ["Wolfenstein 3D"], "spearod": ["Spear of Destiny"],
+    "rott": ["Rise of the Triad", "Rise of the Triad: Dark War"], "shadoww": ["Shadow Warrior"],
+    "redneck": ["Redneck Rampage"], "redneck2": ["Redneck Rampage Rides Again"],
+    "exhumed": ["PowerSlave", "Exhumed"], "whaven": ["Witchaven"], "whaven2": ["Witchaven II"],
+    "bstone": ["Blake Stone: Aliens of Gold", "Blake Stone"], "bstone2": ["Blake Stone: Planet Strike"],
+    "cataco3d": ["Catacomb 3-D", "Catacomb 3D"], "catapoc": ["Catacomb Apocalypse"],
+    "descent": ["Descent"], "descent2": ["Descent II"], "ckeen1": ["Commander Keen"],
+    "jazz": ["Jazz Jackrabbit"], "pop": ["Prince of Persia"], "pop2": ["Prince of Persia 2"],
+    "lostv": ["The Lost Vikings", "Lost Vikings"], "lostv2": ["The Lost Vikings 2", "Lost Vikings 2"],
+    "aladdin": ["Aladdin", "Disney's Aladdin"], "lionking": ["The Lion King", "Der König der Löwen"],
+    "jungbook": ["The Jungle Book", "Das Dschungelbuch"], "coolspot": ["Cool Spot"],
+    "ewj": ["Earthworm Jim"], "ewj2": ["Earthworm Jim 2"], "rayman": ["Rayman"],
+    "raptor": ["Raptor: Call of the Shadows", "Raptor"], "tyrian": ["Tyrian", "Tyrian 2000"],
+    "xenon2": ["Xenon 2: Megablast", "Xenon 2"], "mk1": ["Mortal Kombat"], "mk2": ["Mortal Kombat II"],
+    "mk3": ["Mortal Kombat 3"], "sf2": ["Street Fighter II"], "ssf2t": ["Super Street Fighter II Turbo"],
+    "omf2097": ["One Must Fall: 2097", "One Must Fall 2097"], "hioctane": ["Hi-Octane"],
+    "wipeout": ["Wipeout", "WipEout"], "nfsse": ["The Need for Speed", "Need for Speed"],
+    "screamr": ["Screamer"], "screamr2": ["Screamer 2"], "drally": ["Death Rally"],
+    "lba": ["Little Big Adventure", "Relentless: Twinsen's Adventure"], "lba2": ["Little Big Adventure 2"],
+    "aitd": ["Alone in the Dark"], "aitd2": ["Alone in the Dark 2"], "aitd3": ["Alone in the Dark 3"],
+    "another": ["Another World", "Out of This World"], "fb": ["Flashback", "Flashback: The Quest for Identity"],
+    "gods": ["Gods"], "tbraider": ["Tomb Raider"], "mdk": ["MDK"], "dderby": ["Destruction Derby"],
+    "dderby2": ["Destruction Derby 2"], "gta": ["Grand Theft Auto", "GTA"], "turric2": ["Turrican II"],
+    "pushover": ["Pushover"], "lollypop": ["Lollypop"], "magicp": ["Magic Pockets"], "menace": ["Menace"],
+    "termfs": ["Terminator: Future Shock"], "skynet": ["SkyNET"], "cyberm": ["CyberMage"],
+    "primrage": ["Primal Rage"], "pitfghtr": ["Pit-Fighter"], "fifa": ["FIFA International Soccer"],
+    "fifa96": ["FIFA 96"], "fifa97": ["FIFA 97"], "goldnaxe": ["Golden Axe"], "superc": ["Super Cars"],
+    "ddragon": ["Double Dragon"], "ddragon2": ["Double Dragon II"], "tmnt": ["Teenage Mutant Ninja Turtles"],
+}
+
+
+def _mapper_ordner():
+    prog = dosbox_programm()
+    if not prog:
+        return None
+    for o in (Path(prog).parent / "resources" / "mapperfiles" / "xbox",
+              Path("/usr/share/dosbox-staging/mapperfiles/xbox"), Path("/usr/local/share/dosbox-staging/mapperfiles/xbox")):
+        if o.is_dir():
+            return o
+    return None
+
+
+def gamepad_belegung(eintrag):
+    """Fertige Gamepad-Belegung (z.B. "xbox/duke3d.map") fuer dieses Spiel oder None.
+    Im Eintrag abschaltbar mit "gamepad_karte": false, oder fest waehlbar mit "gamepad_karte": "doom"."""
+    wahl = eintrag.get("gamepad_karte")
+    if wahl is False or braucht_padmaus(eintrag) or eintrag.get("engine") == "scummvm" or eintrag.get("windows"):
+        return None
+    ordner = _mapper_ordner()
+    if not ordner:
+        return None
+    if isinstance(wahl, str):
+        return f"xbox/{wahl}.map" if (ordner / f"{wahl}.map").exists() else None
+    namen = {cover_normal(v) for v in namen_varianten(eintrag.get("name", ""))} - {""}
+    for karte, titel in GAMEPAD_KARTEN.items():
+        if any(cover_normal(t) in namen for t in titel) and (ordner / f"{karte}.map").exists():
+            return f"xbox/{karte}.map"
+    return None
+
+
+def baue_dosbox_conf(eintrag, befehl, mounts_extra=None, nach_ende=None, schirm=None, fern=None):
     """Erzeugt eine DOSBox-Konfiguration fuer ein Spiel.
 
     Neue Spiele (c_ordner) bekommen ein eigenes C: und ihre CDs immer als D:,
     Disketten als A:. Alte Spiele vom 86Box-PC nutzen das gemeinsame D:.
+    schirm: Ordner fuer Laufwerk W: – nach dem Spiel sichert SCHIRM.COM dort den Textbildschirm.
+    fern: ki_installieren.Fern – die KI bedient diese DOSBox (HTTP-API an, Screenshots in ihren Ordner);
+    danach bleibt DOSBox an der DOS-Eingabe stehen. befehl "" = gleich die DOS-Eingabe.
     """
     zyklen = TEMPO.get(eintrag.get("tempo"), eintrag.get("zyklen", "max"))
     if eintrag.get("windows"):
@@ -629,6 +889,14 @@ def baue_dosbox_conf(eintrag, befehl, mounts_extra=None, nach_ende=None):
         "[dos]", "keyboard_layout=gr",
         "[autoexec]", "@echo off",
     ]
+    if fern:
+        i = zeilen.index("[autoexec]")
+        zeilen[i:i] = fern.conf()
+    karte = gamepad_belegung(eintrag) if befehl == eintrag.get("start") else None
+    if karte:
+        # Gamepad tippt die Tasten; das Spiel selbst sieht keinen Joystick (sonst doppelt)
+        zeilen.insert(zeilen.index("[render]"), f"mapperfile={karte}")
+        zeilen[zeilen.index("[joystick]") + 1] = "joysticktype=hidden"
     if eintrag.get("_lan"):
         rolle = eintrag["_lan"]
         i = zeilen.index("[autoexec]")
@@ -662,8 +930,10 @@ def baue_dosbox_conf(eintrag, befehl, mounts_extra=None, nach_ende=None):
         # Endet das Spiel, endet Windows und damit DOSBox.
         zeilen += ["C:", "cd \\WINDOWS", "call WIN.COM" + (f" {befehl}" if befehl else ""), "exit"]
         return "\n".join(zeilen) + "\n"
+    if schirm:
+        zeilen.append(f'mount {absturz.LAUFWERK} "{schirm}" > NUL')
     if eintrag.get("c_ordner"):
-        c = LAUFWERKE / eintrag["c_ordner"]
+        c = c_wurzel(eintrag)
         c.mkdir(parents=True, exist_ok=True)
         zeilen.append(f'mount c "{c}"')
     else:
@@ -686,19 +956,190 @@ def baue_dosbox_conf(eintrag, befehl, mounts_extra=None, nach_ende=None):
     if eintrag.get("ordner"):
         zeilen.append("cd \\" + eintrag["ordner"])
     param = (" " + eintrag["parameter"]) if eintrag.get("parameter") else ""
+    if schirm:
+        zeilen.append("cls")     # danach steht auf dem Bildschirm nur, was das Spiel selbst schreibt
+    if fern and not befehl:
+        zeilen.append("echo on")       # nur die DOS-Eingabe (fuer die KI)
+        return "\n".join(zeilen) + "\n"
     if eintrag.get("status") == "installieren" and not befehl.lower().endswith(".bat"):
         # Manche alten Installer (z.B. Dune 1992) verrechnen sich, wenn mehr als ~600 KB
         # frei sind, und kopieren dann gar nichts. 64 KB weniger wie bei einem echten PC.
         zeilen.append(f"loadfix -64 {befehl}{param}")
+    elif eintrag.get("loadfix") and not befehl.lower().endswith(".bat"):
+        # "Packed file is corrupt" / zu wenig Speicher: der Speicher-Trick (von der Absturz-Hilfe gesetzt)
+        zeilen.append(f"loadfix {befehl}{param}")
     else:
         zeilen.append(f"call {befehl}{param}")
     if nach_ende:
         zeilen += nach_ende
+    if fern:
+        # DOSBox bleibt offen: die KI sieht, was passiert ist, und kann weitermachen
+        zeilen += ["echo.", "echo *** Das Programm ist beendet. (Dave Box) ***", "echo on"]
+        return "\n".join(zeilen) + "\n"
+    if schirm:
+        zeilen.append(f"{absturz.LAUFWERK}:\\SCHIRM.COM")
     zeilen.append("exit")
     return "\n".join(zeilen) + "\n"
 
 
+# ---------------------------------------------------------------- Spielzeit
+SPIELZEIT = DATEN / "spielzeit.json"
+_SPIELZEIT_SPERRE = threading.Lock()
+
+
+def spielzeit_laden():
+    try:
+        return json.loads(SPIELZEIT.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def spielzeit_merken(sid, sekunden):
+    """Nach dem Spielen: Gesamtzeit, Anzahl und wann zuletzt (unter einer halben Minute zaehlt nicht)."""
+    if not sid or sekunden < 30:
+        return
+    with _SPIELZEIT_SPERRE:
+        alle = spielzeit_laden()
+        z = alle.setdefault(sid, {"sekunden": 0, "starts": 0})
+        z["sekunden"] = int(z.get("sekunden", 0) + sekunden)
+        z["starts"] = z.get("starts", 0) + 1
+        z["zuletzt"] = int(time.time())
+        tmp = SPIELZEIT.with_suffix(".tmp")
+        tmp.write_text(json.dumps(alle, indent=1), encoding="utf-8")
+        os.replace(tmp, SPIELZEIT)
+
+
+# ---------------------------------------------------------------- Absturz-Hilfe
+TEMPO_REIHE = ["pentium", "486", "386", "286", "langsam"]
+
+
+def absturz_bericht(l, dauer):
+    """Was stand auf dem Bildschirm, als das Spiel nach wenigen Sekunden aufgehoert hat? -> dict oder None"""
+    zeilen = absturz.schirm_lesen(l["schirm"])
+    d = absturz.diagnose(zeilen)
+    if not d and (dauer >= 6 or not zeilen):
+        return None    # nichts Auffaelliges (z.B. schnell selbst beendet)
+    s = next((x for x in lade_spiele() if x["id"] == l.get("id")), {})
+    if not d:
+        d = {"grund": "Das Spiel hat sich gleich nach dem Start wieder beendet.",
+             "rat": "Oft hilft es, einmal das Setup des Spiels zu starten." if s.get("setup")
+             else "Unter „Technik“ eine andere Startdatei probieren.",
+             "loesung": "setup" if s.get("setup") else None, "meldung": ""}
+    if d["loesung"] == "setup" and not s.get("setup"):
+        d["loesung"] = None
+    if d["loesung"] == "langsamer" and (s.get("tempo") or "pentium") == TEMPO_REIHE[-1]:
+        d["loesung"] = None
+    return {"id": l.get("id"), "name": l.get("name"), "sekunden": round(dauer, 1),
+            "bildschirm": absturz.letzte_zeilen(zeilen), **d}
+
+
+def loesung_anwenden(s, loesung):
+    """Eine Loesung in den Spiel-Eintrag schreiben (ohne zu speichern) -> Beschreibung oder None"""
+    if loesung == "langsamer":
+        jetzt = s.get("tempo") or "pentium"
+        i = TEMPO_REIHE.index(jetzt) if jetzt in TEMPO_REIHE else 0
+        if i + 1 >= len(TEMPO_REIHE):
+            return None
+        s["tempo"] = TEMPO_REIHE[i + 1]
+        return f"Tempo „{TEMPO_REIHE[i + 1]}“"
+    if loesung == "loadfix" and not s.get("loadfix"):
+        s["loadfix"] = True
+        return "Speicher-Trick (LOADFIX)"
+    return None
+
+
+def hilfe_anwenden(sid, loesung):
+    """Knopf im Absturz-Fenster: Loesung speichern und das Spiel gleich noch einmal starten."""
+    spiele = lade_spiele()
+    s = next((x for x in spiele if x["id"] == sid), None)
+    if not s:
+        raise RuntimeError("Spiel nicht gefunden.")
+    was = loesung_anwenden(s, loesung)
+    if not was:
+        raise RuntimeError("Dafür kenne ich leider keine weitere Lösung.")
+    speichere_spiele(spiele)
+    STARTER.starte(s, s["start"])
+    return {"ok": True, "was": was}
+
+
+PROBE_SEKUNDEN = 12
+
+
+def _probe_lauf(s):
+    """Spiel einmal unsichtbar starten -> None (laeuft), "kaputt" (DOSBox selbst ging nicht)
+    oder (zeilen, diagnose) bei Abbruch."""
+    ordner = absturz.schirm_ordner(DATEN / "schirm_probe")
+    soundkarte_angleichen(s)
+    pfad = DATEN / "probe.conf"
+    pfad.write_text(baue_dosbox_conf(s, s["start"], schirm=ordner), encoding="utf-8")
+    # kein Fenster, kein Ton: SDL-Treiber "dummy"
+    umgebung = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
+    beginn = time.time()
+    p = subprocess.Popen([dosbox_programm(), "-noprimaryconf", "-nolocalconf", "-conf", str(pfad)],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=str(DATEN), env=umgebung)
+    try:
+        p.wait(timeout=PROBE_SEKUNDEN)
+    except subprocess.TimeoutExpired:
+        p.kill()
+        p.wait()
+        return None
+    zeilen = absturz.schirm_lesen(ordner)
+    if not zeilen and time.time() - beginn < 2:
+        return "kaputt"
+    return zeilen, absturz.diagnose(zeilen)
+
+
+def startprobe(sid, aufgabe=None):
+    """Neues Spiel einmal unsichtbar ausprobieren. Bricht es ab, probiert die Dave Box bekannte
+    Loesungen (langsameres Tempo, Speicher-Trick) gleich selbst aus und behaelt die, die hilft.
+    -> {"ok": True, "angepasst": [...]} / {"ok": False, ...Absturz-Bericht} / None (nicht geprueft)"""
+    if SIMULIERT or STARTER.status() or not dosbox_programm():
+        return None
+    spiele = lade_spiele()
+    s = next((x for x in spiele if x["id"] == sid), None)
+    if not s or s.get("engine") == "scummvm" or s.get("windows") or s.get("status") == "installieren" \
+            or not s.get("start") or str(s.get("start", "")).lower().endswith(".bat"):
+        return None
+    probe = dict(s)
+    angepasst = []
+    letzter = None
+    for _runde in range(4):
+        if aufgabe:
+            aufgabe.text = "Probiere das Spiel kurz aus …" if not angepasst else "Probiere eine Lösung aus …"
+        try:
+            erg = _probe_lauf(probe)
+        except Exception:
+            return None
+        if erg == "kaputt":
+            return None
+        if erg is None:                       # laeuft nach 12 s noch: gut
+            if angepasst:
+                for k in ("tempo", "loadfix"):
+                    if k in probe:
+                        s[k] = probe[k]
+                speichere_spiele(spiele)
+            return {"ok": True, "angepasst": angepasst}
+        zeilen, d = erg
+        l = {"id": sid, "name": s["name"], "schirm": str(DATEN / "schirm_probe")}
+        letzter = absturz_bericht(l, 0) or {"id": sid, "name": s["name"], "grund": "Das Spiel hat sich gleich wieder beendet.",
+                                            "rat": "", "loesung": None, "meldung": "", "bildschirm": zeilen}
+        # hoechstens zwei Stufen langsamer (486, 386) – noch langsamer hilft selten
+        darf = d and (d["loesung"] == "loadfix" or (d["loesung"] == "langsamer" and len(angepasst) < 2))
+        was = loesung_anwenden(probe, d["loesung"]) if darf else None
+        if not was:
+            break
+        angepasst.append(was)
+    if not letzter:
+        return None
+    # nichts hat geholfen: die probierten Loesungen NICHT behalten, Grund melden
+    if angepasst and letzter.get("loesung") in ("langsamer", "loadfix"):
+        letzter = dict(letzter, loesung=None, rat="Die üblichen Lösungen (" + ", ".join(angepasst) +
+                       ") habe ich schon ausprobiert – leider ohne Erfolg.")
+    return {"ok": False, "probiert": angepasst, **letzter}
+
+
 STARTER = Spielstarter()
+ki_installieren.einrichten(sys.modules[__name__])
 LAN = lan.LanParty(nur_lokal=ATTRAPPE)
 FREUNDE = freunde.FreundeNetz(ATTRAPPE)
 LAN.weitere_ziele = FREUNDE.rundruf_ziele
@@ -729,6 +1170,9 @@ WLAN = netz.Wlan(ATTRAPPE)
 BT = netz.Bluetooth(ATTRAPPE)
 FERNWARTUNG = fernwartung.Fernwartung()
 ANZEIGE = anzeige.Anzeige(ATTRAPPE, DATEN)
+ki_helfer.einrichten(DATEN)
+ki_andere.einrichten(DATEN)
+KI_WAHL = DATEN / "ki-wahl.json"     # welche KI hilft: claude | openai | gemini
 
 
 # ---------------------------------------------------------------- Windows 3.11
@@ -966,6 +1410,28 @@ def direkt_starten(qid, relativ):
     STARTER.starte(eintrag, datei.name, {"E": q["pfad"]})
 
 
+_SEITEN = {}            # Seiten-ID -> (zuletzt gemeldet, letzte Eingabe)
+_SEITEN_SPERRE = threading.Lock()
+
+
+def musik_hier(seite, eingabe):
+    """Sind mehrere Oberflaechen offen (Tabs, Vorschau-Fenster), spielt nur die
+    zuletzt bediente Musik – sonst laeuft sie doppelt."""
+    if not seite:
+        return True
+    jetzt = time.time()
+    with _SEITEN_SPERRE:
+        try:
+            eingabe = float(eingabe or 0)
+        except ValueError:
+            eingabe = 0.0
+        _SEITEN[seite] = (jetzt, eingabe)
+        for k in [k for k, (z, _) in _SEITEN.items() if jetzt - z > 5]:
+            del _SEITEN[k]
+        chef = max(_SEITEN.items(), key=lambda kv: kv[1][1])[0]
+    return chef == seite
+
+
 def freier_platz():
     try:
         DATEN.mkdir(parents=True, exist_ok=True)
@@ -1061,6 +1527,15 @@ def analyse_starten(qid, relativ):
         for s in lade_spiele():
             if assistent.name_vorschlag(s["name"]).lower() == r["name"].lower():
                 r["hinweise"].insert(0, f"„{s['name']}“ gibt es schon in der Dave Box.")
+        if not r.get("scummvm"):
+            try:
+                r["addon_von"] = addon_suchen(r)
+            except Exception:
+                r["addon_von"] = None
+            if r["addon_von"]:
+                av = r["addon_von"]
+                r["hinweise"].insert(0, f"Das sieht nach einer Erweiterung für „{av['name']}“ aus (Ordner {av['ordner']}). "
+                                        f"Sie wird auf dasselbe Laufwerk C: installiert wie das Hauptspiel.")
         if r.get("scummvm"):
             groesse = sum(p.stat().st_size for p in Path(r["scummvm"]["ordner"]).rglob("*") if p.is_file())
         else:
@@ -1140,7 +1615,7 @@ def handbuecher_auffrischen(s):
     if s.get("engine") == "scummvm":
         ordner = SCUMMVM_SPIELE / s.get("s_ordner", s["id"])
     elif s.get("c_ordner"):
-        ordner = LAUFWERKE / s["c_ordner"]
+        ordner = c_wurzel(s)
     else:
         return
     if not ordner.exists():
@@ -1170,6 +1645,136 @@ def neue_id(name):
 FARBEN = ["#b02a1e", "#c98a12", "#3c6e2a", "#2f5d8a", "#5a2a7a", "#2a7a8a", "#d0569a", "#7a8a1c", "#8a5a2a", "#555c66"]
 
 
+def ki_status():
+    """Claude-Zustand (wie bisher oben im dict) + ChatGPT/Gemini unter "andere" + gewaehlte KI."""
+    st = ki_helfer.status()
+    st["claude_da"] = st["da"]
+    st["andere"] = {a: ki_andere.status(a) for a in ki_andere.ANBIETER}
+    try:
+        wahl = json.loads(KI_WAHL.read_text(encoding="utf-8")).get("aktiv")
+    except (OSError, ValueError):
+        wahl = None
+    bereit = {"claude": st["claude_da"], **{a: x["angemeldet"] for a, x in st["andere"].items()}}
+    st["wahl"] = wahl
+    st["aktiv"] = wahl if bereit.get(wahl) else next((a for a in ("claude", "openai", "gemini") if bereit[a]), None)
+    st["angemeldet"] = st["da"] = bool(st["aktiv"])
+    st["aktiv_name"] = {"claude": "Claude"}.get(st["aktiv"]) or (st["andere"].get(st["aktiv"]) or {}).get("name")
+    if not st["da"] and ATTRAPPE:
+        st.update({"da": True, "demo": True})     # am PC: Probe-Antwort aus den Regeln zeigen
+    return st
+
+
+def ki_konto(daten):
+    """Einstellungen → KI-Helfer: anmelden (Konto oder Schluessel), abmelden, KI waehlen."""
+    was, anbieter = daten.get("aktion"), daten.get("anbieter") or "claude"
+    if anbieter not in ("claude", *ki_andere.ANBIETER):
+        raise RuntimeError("Unbekannte KI.")
+    if was == "waehlen":
+        KI_WAHL.write_text(json.dumps({"aktiv": anbieter}), encoding="utf-8")
+    elif anbieter != "claude":
+        if was == "schluessel":
+            ki_andere.schluessel_setzen(anbieter, daten.get("schluessel"))
+            KI_WAHL.write_text(json.dumps({"aktiv": anbieter}), encoding="utf-8")   # gerade eingerichtet -> benutzen
+        elif was == "modell":
+            ki_andere.modell_setzen(anbieter, daten.get("modell"))
+        elif was == "abmelden":
+            ki_andere.abmelden(anbieter)
+        else:
+            raise RuntimeError("Unbekannte Aktion.")
+    elif was == "anmelden":
+        ki_helfer.LOGIN.starten()
+    elif was == "code":
+        ki_helfer.LOGIN.code_senden(daten.get("code"))
+    elif was == "abbrechen":
+        ki_helfer.LOGIN.abbrechen()
+    elif was == "schluessel":
+        ki_helfer.schluessel_setzen(daten.get("schluessel"))
+    elif was == "abmelden":
+        ki_helfer.abmelden()
+    else:
+        raise RuntimeError("Unbekannte Aktion.")
+    return ki_status()
+
+
+def ki_anfrage(system, text, schema, bilder=None, effort=None):
+    """Frage an die gewaehlte KI (Claude, ChatGPT oder Gemini) -> dict, oder None am PC ohne KI (Probe).
+    bilder: [(mime, bytes)] – z. B. der DOSBox-Bildschirm fuer „KI installiert für mich“."""
+    aktiv = ki_status()["aktiv"]
+    if aktiv == "claude":
+        return ki_helfer.anfrage(system, text, schema, bilder=bilder, effort=effort or "medium")
+    if aktiv:
+        return ki_andere.anfrage(aktiv, system, text, schema, bilder=bilder)
+    if ATTRAPPE:
+        return None
+    raise RuntimeError("Die Dave Box ist bei keiner KI angemeldet (Einstellungen → KI-Helfer).")
+
+
+def ki_aufgabe(daten):
+    """KI hilft beim Suchen: „eigene“ = welches meiner Spiele ist gemeint, „archiv“ = was suche ich im Archiv."""
+    art, text = daten.get("aufgabe"), (daten.get("text") or "").strip()
+    if not text:
+        raise RuntimeError("Bitte erst beschreiben, was du suchst.")
+    if art not in ("eigene", "archiv"):
+        raise RuntimeError("Unbekannte Aufgabe.")
+
+    def arbeit(a):
+        a.text = "Die KI denkt nach …"
+        if art == "eigene":
+            spiele = lade_spiele()
+            v = ki_anfrage(ki_helfer.SYSTEM_SUCHE, ki_helfer.such_text(text, spiele), ki_helfer.SCHEMA_SUCHE)
+            if v is None:       # Probe am PC: einfache Wortsuche
+                time.sleep(1)
+                worte = [w for w in re.findall(r"\w{3,}", text.lower())]
+                v = {"erklaerung": "(Probe-Antwort am PC – hier ist keine KI eingerichtet.)",
+                     "ids": [s["id"] for s in spiele if any(w in s["name"].lower() for w in worte)]}
+            return ki_helfer.such_pruefen(v, spiele)
+        v = ki_anfrage(ki_helfer.SYSTEM_ARCHIV, ki_helfer.archiv_text(text), ki_helfer.SCHEMA_ARCHIV)
+        if v is None:
+            time.sleep(1)
+            v = {"erklaerung": "(Probe-Antwort am PC – hier ist keine KI eingerichtet.) Vielleicht meinst du eins davon:",
+                 "titel": ["Lemmings", "The Lost Vikings"], "suchbegriffe": ["Lemmings", "Lost Vikings"]}
+        return ki_helfer.archiv_pruefen(v)
+
+    return Aufgabe("KI hilft suchen", arbeit)
+
+
+def ki_starten(daten):
+    """„KI fragen“ im Vorschlag-Fenster -> Aufgabe mit dem geprueften Vorschlag."""
+    r = ANALYSEN.get(daten.get("token"))
+    if not r:
+        raise RuntimeError("Die Prüfung ist abgelaufen. Bitte das Spiel noch einmal auswählen.")
+
+    def arbeit(a):
+        a.text = "Die KI schaut sich das Spiel an …"
+        a.prozent = 30
+        spiele = lade_spiele()
+        def ordner_auf_c(s):
+            c = c_wurzel(s)
+            return sorted(d.name for d in c.iterdir() if d.is_dir()) if c.is_dir() else []
+        aktiv = ki_status()["aktiv"]
+        if aktiv == "claude":
+            return ki_helfer.fragen(r, spiele, ordner_auf_c, daten.get("frage") or "")
+        if aktiv:
+            return ki_andere.fragen(aktiv, r, spiele, ordner_auf_c, daten.get("frage") or "")
+        if not ATTRAPPE:
+            raise RuntimeError("Die Dave Box ist bei keiner KI angemeldet (Einstellungen → KI-Helfer).")
+        time.sleep(1.5)
+        av = r.get("addon_von")
+        return ki_helfer.pruefen({
+            "erklaerung": "(Probe-Antwort am PC – hier ist keine KI eingerichtet.) "
+                          + (f"Das ist eine Erweiterung für „{av['name']}“. " if av else "")
+                          + ("Starte das Installationsprogramm und lass den vorgeschlagenen Zielordner auf C: stehen."
+                             if r.get("installer") else "Das Spiel lässt sich direkt starten."),
+            "modus": r.get("empfehlung"), "installer_pfad": (r.get("installer") or {}).get("pfad"),
+            "installer_ort": (r.get("installer") or {}).get("ort"), "start_pfad": (r.get("start") or {}).get("pfad"),
+            "start_ort": (r.get("start") or {}).get("ort"), "erweiterung_von": av and av["id"], "windows_spiel": False,
+            "schritte": ["Zielpfad so lassen (C:\…) und Enter drücken.",
+                         "Soundkarte: Sound Blaster 16, Port 220, IRQ 5, DMA 1.",
+                         "Fragt das Programm nach der nächsten CD/Diskette: Strg + F4."]}, r, spiele) | {"demo": True}
+
+    return Aufgabe("KI fragen", arbeit)
+
+
 def hinzufuegen_starten(daten):
     r = ANALYSEN.get(daten.get("token"))
     if not r:
@@ -1192,6 +1797,9 @@ def hinzufuegen_starten(daten):
             shutil.move(str(quelle_sv), str(ziel))       # schon ausgepackt: nur verschieben
         else:
             kopieren(quelle_sv, ziel, a, "Kopiere Spieldateien")   # Ordner des Nutzers: kopieren
+        if quelle_sv.name == "cd" and len(r.get("cds") or []) > 1:
+            # Spiele auf mehreren CDs (z.B. Baphomets Fluch): ScummVM braucht alle CDs in einem Ordner
+            scummvm_cds_zusammenfuehren(ziel, r["cds"][1:], ARBEIT / r["token"], a)
         eintrag = {"id": sid, "name": name, "genre": daten.get("genre") or "Neu", "engine": "scummvm",
                    "scummvm_id": sv["id"], "s_ordner": sid, "start": "ScummVM",
                    "farbe": FARBEN[sum(map(ord, name)) % len(FARBEN)], "maus": True, "neu": True,
@@ -1216,9 +1824,13 @@ def hinzufuegen_starten(daten):
         eintrag = {"id": sid, "name": name, "genre": daten.get("genre") or "Neu", "c_ordner": sid,
                    "farbe": FARBEN[sum(map(ord, name)) % len(FARBEN)], "maus": bool(daten.get("maus")),
                    "tempo": daten.get("tempo") or "pentium", "neu": True,
+                   **({"jahr": daten["jahr"]} if isinstance(daten.get("jahr"), int) and 1975 <= daten["jahr"] <= 2010 else {}),
                    "name_geprueft": True}       # Vorschlag war schon berichtigt (oder selbst getippt)
-        c = LAUFWERKE / sid
-        c.mkdir(parents=True)
+        addon = daten["addon_von"] if "addon_von" in daten else r.get("addon_von")
+        if addon and (LAUFWERKE / addon["c"]).is_dir():
+            eintrag["c_von"] = addon["c"]          # Erweiterung: C: des Hauptspiels mitbenutzen
+        c = c_wurzel(eintrag)
+        c.mkdir(parents=True, exist_ok=True)
 
         handbuecher_uebernehmen(r, sid, eintrag)
         if r.get("archiv_id"):
@@ -1290,16 +1902,19 @@ def hinzufuegen_starten(daten):
             a.text = "Starte das Installationsprogramm …"
             if SIMULIERT:
                 # In der Vorschau tun wir so, als haette der Installer nach C:\NAME installiert
-                ziel = c / ordner_name
+                ziel = c / (addon["ordner"] if eintrag.get("c_von") else ordner_name)
                 ziel.mkdir(exist_ok=True)
-                (ziel / f"{ordner_name}.EXE").write_bytes(b"MZ" + b"\0" * 200_000)
-                (ziel / "SETUP.EXE").write_bytes(b"MZ" + b"\0" * 1000)
+                for datei, groesse in ((f"{ordner_name}.EXE", 200_000), ("SETUP.EXE", 1000)):
+                    if not (ziel / datei).exists():     # beim Add-on nichts vom Hauptspiel ueberschreiben
+                        (ziel / datei).write_bytes(b"MZ" + b"\0" * groesse)
             vorlage = bool(STARTER.status())   # Spiel laeuft/pausiert: Installer spaeter
-            if not vorlage:
+            if not vorlage and daten.get("ki"):
+                pass                            # „KI installiert für mich“: die KI startet den Installer selbst
+            elif not vorlage:
                 STARTER.starte(inst, inst["start"])
             shutil.rmtree(ARBEIT / r["token"], ignore_errors=True)   # Disketten/Handbuecher sind kopiert
             ANALYSEN.pop(r["token"], None)
-            return {"id": sid, "installieren": True, "vorlage": vorlage}
+            return {"id": sid, "installieren": True, "vorlage": vorlage, "ki": bool(daten.get("ki")) and not vorlage}
 
         setze_programm("start", start)
         if setup and setup.get("ort", "dateien") == "dateien" and eintrag.get("ordner", "").startswith(ordner_name):
@@ -1317,7 +1932,10 @@ def hinzufuegen_starten(daten):
         aufraeumen()
         shutil.rmtree(ARBEIT / r["token"], ignore_errors=True)
         ANALYSEN.pop(r["token"], None)
-        return {"id": sid, "installieren": False}
+        # Einmal unsichtbar ausprobieren – bricht es ab, gleich bekannte Loesungen versuchen
+        a.prozent = 95
+        probe = startprobe(sid, a)
+        return {"id": sid, "installieren": False, "probe": probe}
 
     return Aufgabe("Spiel hinzufügen", arbeit)
 
@@ -1357,7 +1975,7 @@ def programme_von(sid):
     if s.get("engine") == "scummvm":
         return {"spiel": s, "programme": [], "wurzel_ist_c": False}
     if s.get("c_ordner"):
-        wurzel = LAUFWERKE / s["c_ordner"]
+        wurzel = c_wurzel(s)
     else:
         wurzel = LAUFWERK_D / Path(*(s.get("ordner") or "").split("\\"))
     liste = assistent.programme_im_ordner(wurzel, max_tiefe=4) if wurzel.exists() else []
@@ -1365,6 +1983,15 @@ def programme_von(sid):
         if p["pfad"].lower().endswith(".exe"):
             p["typ"] = assistent.exe_typ(wurzel / p["pfad"])
     assistent.bewerte(liste, s["name"], wurzel)
+    if s.get("c_von"):
+        # Erweiterung: das Startprogramm des Hauptspiels ist hier die falsche Wahl
+        haupt = next((x for x in lade_spiele() if x.get("c_ordner") == s["c_von"]), None)
+        if haupt and haupt.get("start"):
+            for p in liste:
+                if Path(p["pfad"]).name.upper() == haupt["start"].upper():
+                    p["punkte"] -= 20
+                    p["hinweis"] = f"startet das Hauptspiel „{haupt['name']}“"
+            liste.sort(key=lambda p: -p["punkte"])
     cds = cd_infos(s) if s.get("cds") else []
     return {"spiel": s, "programme": liste, "wurzel_ist_c": bool(s.get("c_ordner")), "cds": cds}
 
@@ -1882,10 +2509,11 @@ def archiv_laden(aid, auswahl, titel=None):
             for p in abbilder:
                 if str(p) in map(str, r["cds"] + r["disketten"]):
                     continue
+                # als Text ablegen: das Ergebnis geht als JSON an die Oberflaeche
                 if p.suffix.lower() in (".img", ".ima") and assistent.ist_diskette(p):
-                    r["disketten"].append(p)
+                    r["disketten"].append(str(p))
                 else:
-                    r["cds"].append(p)
+                    r["cds"].append(str(p))
             r["disketten"].sort(key=lambda p: Path(p).name.lower())
         r.update({"token": token, "quelle": str(haupt[0]), "download": str(ziel_ordner),
                   "groesse": sum(p.stat().st_size for p in ziel_ordner.rglob("*") if p.is_file()), "frei": freier_platz()})
@@ -2657,6 +3285,60 @@ def _fakten_satz(name, info, lang):
     return f"„{name}“ ist {was}{von}{wann}."
 
 
+INFO_STAND = 2          # hoeher setzen, wenn info.json neue Felder bekommt (dann wird neu geholt)
+
+
+def youtube_video(link):
+    """YouTube-Link -> {"id", "titel", "kanal"} oder None (kein YouTube, geloescht oder Einbetten verboten)."""
+    m = re.search(r"(?:youtube\.com/(?:watch\?(?:.*&)?v=|embed/|shorts/)|youtu\.be/)([\w-]{11})", link or "")
+    if not m:
+        return None
+    vid = m.group(1)
+    try:   # oEmbed antwortet mit 401/404, wenn das Video nicht eingebettet werden darf oder weg ist
+        o = json.loads(_hole("https://www.youtube.com/oembed?" + urlencode(
+            {"url": f"https://www.youtube.com/watch?v={vid}", "format": "json"}), timeout=10))
+    except Exception:
+        return None
+    return {"id": vid, "titel": o.get("title") or "", "kanal": o.get("author_name") or ""}
+
+
+LANG_VIDEO = re.compile(r"longplay|full game|playthrough|walkthrough|komplettl|all levels|100%", re.I)
+
+
+def _sekunden(text):
+    s = 0
+    for teil in (text or "").split(":"):
+        s = s * 60 + int(teil) if teil.isdigit() else s
+    return s
+
+
+def youtube_suchen(name):
+    """Kurzes Gameplay-Video zum Spiel auf YouTube suchen (ohne Konto/Schluessel) -> wie youtube_video()"""
+    seite = _hole("https://www.youtube.com/results?" + urlencode(
+        {"search_query": f"{name} DOS gameplay", "hl": "en", "gl": "US"}), timeout=15).decode("utf-8", "replace")
+    ziel = cover_normal(re.sub(r"\s*[–:-].*$", "", name)) or cover_normal(name)
+    kandidaten = []
+    for rang, teil in enumerate(seite.split('"videoRenderer":{"videoId":"')[1:15]):
+        vid = teil[:11]
+        laenge = re.search(r'"lengthText":\{.*?"simpleText":"([\d:]+)"', teil[:8000])
+        titel = re.search(r'"title":\{"runs":\[\{"text":"(.*?)"\}', teil[:4000])
+        titel = titel.group(1) if titel else ""
+        sek = _sekunden(laenge.group(1)) if laenge else 0
+        if not sek or ziel not in cover_normal(titel):
+            continue          # Live-Streams/Playlists und Videos zu anderen Spielen auslassen
+        # am liebsten 2–30 Minuten und "Gameplay" im Titel, keine stundenlangen Komplettdurchlaeufe
+        strafe = (0 if 120 <= sek <= 1800 else 1 if sek <= 3600 else 2) + (2 if LANG_VIDEO.search(titel) else 0)
+        spielszenen = 0 if re.search(r"gameplay|game play|let'?s play|spielt|review|retrospective|rückblick", titel, re.I) else 1
+        kandidaten.append((strafe, spielszenen, rang, vid, sek))
+    for *_rang, vid, sek in sorted(kandidaten)[:5]:
+        v = youtube_video(f"https://youtu.be/{vid}")
+        if v:
+            # Vorspann/Startbildschirme ueberspringen: etwa bei 8 % einsetzen, hoechstens nach 90 s
+            v["start"] = int(min(90, sek * 0.08)) if sek > 180 else 0
+            return v
+    return None
+
+
 _INFO_SPERREN = {}
 _INFO_SPERRE = threading.Lock()
 
@@ -2685,10 +3367,13 @@ def _spiel_info(sid, neu=False):
         # Internet weg – nach einer Stunde noch einmal richtig suchen statt ihn ewig zu behalten.
         notbehelf = info.get("text_quelle") == "Dave Box" and time.time() - datei.stat().st_mtime > 3600
         if info.get("fuer_name") == s["name"] and info.get("sprache") == lang and \
-                not (offen and uebersetzer_bereit(offen, lang)) and not notbehelf:
+                not (offen and uebersetzer_bereit(offen, lang)) and not notbehelf and \
+                info.get("stand", 1) >= INFO_STAND:
             return info
     info = {"fuer_name": s["name"], "sprache": lang, "text": "", "text_quelle": None, "text_url": None, "jahr": None,
-            "entwickler": [], "verlag": [], "genres": [], "spieler": None, "bilder": [], "rueckseite": None}
+            "entwickler": [], "verlag": [], "genres": [], "spieler": None, "bilder": [], "rueckseite": None,
+            "video": None, "stand": INFO_STAND}
+    video_link = None
     k = None
     for n in namen_varianten(s["name"]):
         k = _lb_spiel(n)
@@ -2709,6 +3394,7 @@ def _spiel_info(sid, neu=False):
             info["spieler"] = int(sp) if sp and sp.isdigit() else None
             wiki_en = (f.get("Wikipedia") or [None])[0]
             ueberblick_en = f.get("Overview") or None
+            video_link = (f.get("Video") or [None])[0]
         except Exception:
             pass
         # Bildschirmfotos und Scan der echten Rueckseite verkleinert ablegen
@@ -2738,6 +3424,30 @@ def _spiel_info(sid, neu=False):
                     info["bilder"].append(web)
             except Exception:
                 continue
+
+    # Video (YouTube-Link von LaunchBox): nur, wenn YouTube das Einbetten erlaubt; Vorschaubild lokal
+    try:
+        v = youtube_video(video_link)
+        if v and LANG_VIDEO.search(v["titel"]):
+            v = None          # stundenlanger Durchlauf: lieber ein kurzes Gameplay-Video suchen
+        if not v:
+            try:
+                v = youtube_suchen(s["name"])
+            except Exception:
+                v = None
+            if not v:
+                v = youtube_video(video_link)   # dann doch der lange von LaunchBox
+        if v:
+            from PIL import Image
+            import io
+            ordner.mkdir(parents=True, exist_ok=True)
+            with Image.open(io.BytesIO(_hole(f"https://i.ytimg.com/vi/{v['id']}/hqdefault.jpg", timeout=15))) as b:
+                b = b.convert("RGB")
+                b.thumbnail((640, 640))
+                b.save(ordner / "video.jpg", "JPEG", quality=86)
+            info["video"] = {**v, "bild": f"/icons/info/{quote(sid)}/video.jpg"}
+    except Exception:
+        pass
 
     def versuch(weg):
         try:
@@ -3347,7 +4057,8 @@ class Handler(BaseHTTPRequestHandler):
             sys.stderr.write("%s\n" % (fmt % args))
 
     def antwort(self, daten, code=200):
-        roh = json.dumps(daten, ensure_ascii=False).encode()
+        # default: Pfade (Path) u.ae. als Text – ein vergessenes str() darf nie eine Antwort blockieren
+        roh = json.dumps(daten, ensure_ascii=False, default=str).encode()
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
@@ -3382,12 +4093,32 @@ class Handler(BaseHTTPRequestHandler):
                     sch = scheiben_liste(s["id"])
                     if sch:
                         s["scheiben"] = sch
+                zeiten = spielzeit_laden()
+                for s in spiele:
+                    z = zeiten.get(s["id"])
+                    if z:
+                        s["spielzeit"], s["zuletzt"] = z.get("sekunden", 0), z.get("zuletzt")
+                    if gamepad_belegung(s):
+                        s["gamepad_fertig"] = True
                 return self.antwort(spiele)
             if url.path == "/api/status":
                 return self.antwort({"laeuft": STARTER.status(), "meldung": STARTER.meldung_abholen(),
+                                     "absturz": STARTER.absturz_abholen(),
                                      "auswurf": STARTER.auswurf_abholen(), "usb": usb_sticks(), "frei": freier_platz(),
                                      "lautstaerke": Lautstaerke.lesen(), "attrappe": SIMULIERT,
-                                     "wlan": WLAN.status(), "bt": BT.status(), "downloads": Aufgabe.downloads()})
+                                     "wlan": WLAN.status(), "bt": BT.status(), "downloads": Aufgabe.downloads(),
+                                     "ki_install": ki_installieren.KI.zustand(),
+                                     "musik_hier": musik_hier(q.get("seite"), q.get("eingabe"))})
+            if url.path == "/api/ki-installieren/bild":
+                bild = ki_installieren.KI.bild
+                if not bild:
+                    return self.antwort({"fehler": "Noch kein Bild."}, 404)
+                self.send_response(200)
+                self.send_header("Content-Type", "image/png")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", str(len(bild)))
+                self.end_headers()
+                return self.wfile.write(bild)
             if url.path == "/api/wlan":
                 return self.antwort(WLAN.netze(q.get("neu") == "1"))
             if url.path == "/api/bluetooth":
@@ -3427,6 +4158,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.antwort(FREUNDE.status())
             if url.path == "/api/anzeige":
                 return self.antwort(ANZEIGE.status(q.get("neu") == "1"))
+            if url.path == "/api/ki":
+                return self.antwort(ki_status())
             if url.path == "/api/fernwartung":
                 return self.antwort(FERNWARTUNG.status())
             if url.path == "/api/programme":
@@ -3473,6 +4206,10 @@ class Handler(BaseHTTPRequestHandler):
                     raise RuntimeError("Für dieses Spiel gibt es kein Setup.")
                 STARTER.starte(eintrag, befehl)
                 return self.antwort(STARTER.laeuft or {"ok": True})
+            if url.path == "/api/hilfe":
+                return self.antwort(hilfe_anwenden(daten.get("id"), daten.get("loesung")))
+            if url.path == "/api/probe":
+                return self.antwort(startprobe(daten.get("id")) or {"ok": None})
             if url.path == "/api/cd":
                 return self.antwort(STARTER.cd_wechseln(daten.get("nr", 0)))
             if url.path == "/api/diskette":
@@ -3481,6 +4218,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self.antwort(STARTER.pausieren() or {"ok": False})
             if url.path == "/api/weiter":
                 return self.antwort(STARTER.weiterspielen() or {"ok": False})
+            if url.path == "/api/spieltastatur":       # Bildschirmtastatur fuers laufende Spiel
+                aktion = daten.get("aktion")
+                if aktion == "auf":
+                    return self.antwort(STARTER.tastatur_oeffnen() or {"ok": False})
+                if aktion == "senden":
+                    return self.antwort(STARTER.tastatur_senden(daten.get("text"), daten.get("taste"), bool(daten.get("enter"))))
+                if aktion == "zu":
+                    return self.antwort(STARTER.tastatur_zu() or {"ok": False})
+                raise RuntimeError("Unbekannte Aktion.")
             if url.path == "/api/beenden":
                 STARTER.beenden()
                 return self.antwort({"ok": True})
@@ -3546,6 +4292,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self.antwort(archiv_dazu(daten.get("spiel"), daten.get("id"), daten.get("dateien")).als_dict())
             if url.path == "/api/hinzufuegen":
                 return self.antwort(hinzufuegen_starten(daten).als_dict())
+            if url.path == "/api/ki-installieren":
+                was = daten.get("aktion")
+                if was == "start":
+                    return self.antwort(ki_installieren.KI.starten(daten.get("id")))
+                if was == "stopp":
+                    return self.antwort(ki_installieren.KI.stoppen())
+                if was == "weg":
+                    ki_installieren.KI.wegklicken()
+                    return self.antwort({"ok": True})
+                raise RuntimeError("Unbekannte Aktion.")
             if url.path == "/api/installieren":
                 return self.antwort(nochmal_installieren(daten.get("id")))
             if url.path == "/api/spiel":
@@ -3562,6 +4318,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.antwort(c)
             if url.path == "/api/anzeige":
                 return self.antwort(ANZEIGE.aktion(daten))
+            if url.path == "/api/ki":
+                if daten.get("aktion"):
+                    return self.antwort(ki_konto(daten))
+                if daten.get("aufgabe"):
+                    return self.antwort(ki_aufgabe(daten).als_dict())
+                return self.antwort(ki_starten(daten).als_dict())
             if url.path == "/api/system":
                 system_aktion(daten.get("aktion"))
                 return self.antwort({"ok": True})
@@ -3574,12 +4336,47 @@ class Handler(BaseHTTPRequestHandler):
             return self.antwort({"fehler": str(e)}, 400)
 
 
+_SPERRE = None
+
+
+def einziger_server(port):
+    """Nur ein Dave-Box-Server pro Datenordner.
+
+    Zwei Server auf denselben Daten raeumen sich gegenseitig den Arbeitsordner weg und
+    setzen dieselben Downloads doppelt fort (beide haengen an dieselbe Datei an -> kaputt).
+    Die Sperre haelt das Betriebssystem; stirbt der Server, ist sie sofort wieder frei."""
+    global _SPERRE
+    DATEN.mkdir(parents=True, exist_ok=True)
+    f = open(DATEN / "server.sperre", "a+b")
+    try:
+        if os.name == "nt":
+            import msvcrt
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        f.close()
+        try:
+            wer = (DATEN / "server.info").read_text(encoding="utf-8").strip()
+        except OSError:
+            wer = "unbekannt"
+        print(f"Dave Box laeuft schon auf diesen Daten ({wer}). Dieser Start wird abgebrochen. "
+              f"Erst den laufenden Server beenden.", file=sys.stderr, flush=True)
+        sys.exit(3)
+    _SPERRE = f
+    (DATEN / "server.info").write_text(f"PID {os.getpid()}, Port {port}, seit {time.strftime('%d.%m. %H:%M')}",
+                                       encoding="utf-8")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=int(os.environ.get("PORT", 8642)))
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--demoszene", action="store_true", help="Demoszene-Klassiker einbinden und beenden (fürs SD-Image)")
     a = ap.parse_args()
+    einziger_server(a.port)          # vor allem anderen: raeumt sonst die Arbeit des laufenden Servers weg
     if a.demoszene:
         class Zeile:
             prozent = 0

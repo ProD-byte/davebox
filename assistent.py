@@ -236,7 +236,11 @@ def iso_dateien(pfad, max_tiefe=3, max_anzahl=3000):
                 eintrag = {"pfad": voll, "groesse": struct.unpack_from("<I", rec, 10)[0], "ordner": ist_ordner, "lba": lba_e}
                 if not ist_ordner and voll.lower().endswith(".exe"):
                     try:
-                        eintrag["typ"] = exe_typ(lies(lba_e, 4096))
+                        kopf = lies(lba_e, 4096)
+                        weit = struct.unpack_from("<I", kopf, 0x3C)[0] if len(kopf) >= 0x40 else 0
+                        if kopf[:2] == b"MZ" and 4096 <= weit < min(eintrag["groesse"], 1 << 20):
+                            kopf = lies(lba_e, weit + 4)     # PE-Kopf liegt hinter einem grossen DOS-Stub
+                        eintrag["typ"] = exe_typ(kopf)
                     except Exception:
                         pass
                 ergebnis.append(eintrag)
@@ -297,6 +301,74 @@ def iso_auspacken(pfad, ziel, fortschritt=None):
     return len(liste)
 
 
+def _sparse(datei):
+    """Windows/NTFS: Datei als 'sparse' markieren, damit die leere Mitte nicht mit Nullen
+    vollgeschrieben wird. Unter Linux (ext4) passiert das von selbst."""
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+        import msvcrt
+        zurueck = ctypes.c_ulong(0)
+        ctypes.windll.kernel32.DeviceIoControl(ctypes.c_void_p(msvcrt.get_osfhandle(datei.fileno())), 0x900C4,
+                                               None, 0, None, 0, ctypes.byref(zurueck), None)
+    except Exception:
+        pass
+
+
+def iso_skelett(pfad, ziel, kopf=1 << 20, schwanz=64 << 10):
+    """Baut ein 'Skelett' der CD fuer die ScummVM-Erkennung: jede Datei mit echtem Namen und
+    echter Groesse, aber nur Anfang und Ende mit Inhalt (die Mitte bleibt leer bzw. sparse).
+    ScummVM erkennt Spiele an Dateinamen, Groessen und Pruefsummen von Anfang/Ende – so geht
+    das in Sekunden statt eine ganze CD auszupacken. Kleine Dateien kommen komplett."""
+    pfad, ziel = Path(pfad), Path(ziel)
+    if pfad.suffix.lower() == ".cue":
+        datei, sektor, versatz = _cue_daten(pfad)
+    elif pfad.suffix.lower() == ".iso":
+        datei, sektor, versatz = pfad, 2048, 0
+    else:
+        datei = pfad
+        sektor, versatz = _rohformat(pfad)
+    liste = iso_dateien(pfad, max_tiefe=12, max_anzahl=100000)
+    if not liste:
+        return 0
+    with open(datei, "rb") as f:
+        def lies(lba, start, laenge):
+            """laenge Bytes ab Byte `start` der Datei, die bei Sektor lba beginnt."""
+            if sektor == 2048:
+                f.seek(lba * 2048 + start)
+                return f.read(laenge)
+            daten, s = b"", lba + start // 2048
+            weg = start % 2048
+            while len(daten) < laenge + weg:
+                f.seek(s * sektor + versatz)
+                block = f.read(2048)
+                if not block:
+                    break
+                daten += block
+                s += 1
+            return daten[weg:weg + laenge]
+
+        for e in liste:
+            teile = [t for t in e["pfad"].split("/") if t not in ("", ".", "..")]
+            ort = ziel.joinpath(*teile)
+            if e["ordner"]:
+                ort.mkdir(parents=True, exist_ok=True)
+                continue
+            ort.parent.mkdir(parents=True, exist_ok=True)
+            g = e["groesse"]
+            with open(ort, "wb") as w:
+                if g <= kopf + schwanz:
+                    w.write(lies(e["lba"], 0, g))
+                else:
+                    _sparse(w)
+                    w.write(lies(e["lba"], 0, kopf))
+                    w.seek(g - schwanz)
+                    w.write(lies(e["lba"], g - schwanz, schwanz))
+                w.truncate(g)
+    return len(liste)
+
+
 def exe_typ(pfad_oder_bytes):
     """'dos', 'windows' (PE/NE = Windows-Programm) oder 'dos-extender' (LE/LX, z.B. DOS4GW)."""
     try:
@@ -305,6 +377,11 @@ def exe_typ(pfad_oder_bytes):
         else:
             with open(pfad_oder_bytes, "rb") as f:
                 kopf = f.read(4096)
+                if len(kopf) >= 0x40 and kopf[:2] == b"MZ":
+                    weit = struct.unpack_from("<I", kopf, 0x3C)[0]
+                    if 4096 <= weit < (1 << 20):
+                        f.seek(0)
+                        kopf = f.read(weit + 4)
         if kopf[:2] not in (b"MZ", b"ZM") or len(kopf) < 0x40:
             return "dos"
         neu = struct.unpack_from("<I", kopf, 0x3C)[0]
@@ -555,6 +632,33 @@ def alle_dateien(ordner):
     return [p for p in ordner.rglob("*") if p.is_file()]
 
 
+def dos_installer_suchen(programme, installer):
+    """Viele CDs aus der Windows-95-Zeit haben oben ein SETUP.EXE/INSTALL.EXE fuer Windows
+    und das DOS-Installationsprogramm in einem Unterordner (z.B. KEEPER\\DOSSETUP\\SETUP.EXE).
+    Rueckgabe: (Name des Windows-Starters, DOS-Installer) oder None."""
+    auf_traeger = [p for p in programme if p["ort"] in ("cd", "diskette")]
+    namen = set(INSTALL_NAMEN) | {"SETUP", "DOSSETUP", "DOSINST", "INSTDOS"}
+    win = [p for p in auf_traeger if Path(p["pfad"]).stem.upper() in namen and p.get("typ") == "windows"]
+    if installer and installer.get("typ") != "windows":
+        return None
+    if not win and not installer:
+        return None
+    kandidaten = [p for p in auf_traeger if Path(p["pfad"]).suffix.lower() in (".exe", ".com", ".bat")
+                  and Path(p["pfad"]).stem.upper() in namen and p.get("typ") != "windows"]
+    if not kandidaten:
+        return None
+
+    def rang(p):
+        teile = p["pfad"].upper().split("/")
+        return (0 if any("DOS" in t for t in teile) else 1,
+                0 if Path(p["pfad"]).stem.upper() in INSTALL_NAMEN else 1,
+                len(teile))
+    kandidaten.sort(key=rang)
+    win.sort(key=lambda p: p["pfad"].count("/"))
+    alt = (win[0] if win else installer)["pfad"].replace("/", "\\")
+    return alt, kandidaten[0]
+
+
 def analysiere(quelle, arbeit):
     """Hauptfunktion. quelle = Datei oder Ordner, arbeit = leerer Arbeitsordner.
 
@@ -641,6 +745,13 @@ def analysiere(quelle, arbeit):
 
     installer = next((p for p in programme if p["rolle"] == "install" and p["pfad"].count("/") == 0), None) \
         or next((p for p in programme if p["rolle"] == "install"), None)
+    dos_inst = dos_installer_suchen(programme, installer)
+    if dos_inst:
+        alt, installer = dos_inst
+        installer["rolle"] = "install"
+        hinweise.append(f"{alt} auf der {'CD' if installer['ort'] == 'cd' else 'Diskette'} ist ein Windows-Programm. "
+                        f"Die Dave Box nimmt stattdessen das DOS-Installationsprogramm "
+                        f"{installer['pfad'].replace('/', chr(92))}.")
     starts = [p for p in programme if p["rolle"] == "start" and p["ort"] == "dateien"]
     setup = next((p for p in programme if p["rolle"] == "setup" and p["ort"] == "dateien"), None)
 
@@ -662,7 +773,9 @@ def analysiere(quelle, arbeit):
 
     exes = [p for p in programme if p["pfad"].lower().endswith(".exe") and p.get("typ")]
     nur_windows = exes and sum(p["typ"] == "windows" for p in exes) > len(exes) / 2
-    if (starts and starts[0].get("typ") == "windows") or (nur_windows and not (starts and starts[0].get("typ") != "windows")):
+    if dos_inst:
+        pass    # Windows-Starter, aber DOS-Installer gefunden – kein Windows-Spiel
+    elif (starts and starts[0].get("typ") == "windows") or (nur_windows and not (starts and starts[0].get("typ") != "windows")):
         hinweise.append("Das sieht nach einem Windows-Spiel aus. Die Dave Box ist für DOS-Spiele gemacht – es startet wahrscheinlich nicht.")
     if len(cds) > 1:
         hinweise.append(f"{len(cds)} CDs gefunden. Im Spiel wechselt Strg + F4 zur nächsten CD.")

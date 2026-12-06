@@ -1098,3 +1098,149 @@ html.rahmen #buehne { border-radius: 26px / 30px; }
 .upd-liste { margin: 0 0 12px 22px; padding: 0; line-height: 1.35; }
 .upd-hinweis { font-size: 16px; color: #6f6a5e; }
 
+
+/* ---------- Video im Info-Fenster ---------- */
+.pk-video { position: relative; }
+.pk-video img { image-rendering: auto; filter: brightness(.8); }
+.pk-video:hover img { filter: none; }
+.pk-play { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; transform: translate(-50%, -50%);
+  background: var(--gelb, #ffd23f); border: 3px solid #1b1a17; box-shadow: 3px 3px 0 #1b1a17; }
+.pk-play::after { content: ""; position: absolute; left: 15px; top: 10px; border-style: solid;
+  border-width: 10px 0 10px 16px; border-color: transparent transparent transparent #1b1a17; }
+.pk-video:hover .pk-play { transform: translate(-50%, -50%) scale(1.1); }
+.pk-video-text { position: absolute; left: 6px; bottom: 4px; color: #fff; font-size: 14px; font-weight: 800;
+  text-shadow: 1px 1px 0 #000; }
+.video-gross { background: #000; margin: -6px; }
+.video-gross iframe { display: block; width: 100%; aspect-ratio: 16 / 9; max-height: 62vh; border: 0; }
+.video-quelle { color: #bdb6a6; font-size: 14px; padding: 6px 10px; }
+
+/* ---------- Absturz-Hilfe ---------- */
+.absturz-kopf { display: flex; gap: 14px; align-items: flex-start; }
+.absturz-kopf img { width: 64px; height: 64px; flex: none; image-rendering: pixelated; }
+.absturz-grund { display: block; font-size: 21px; line-height: 1.25; }
+.absturz-rat { font-size: 17px; margin-top: 6px; color: #2f6fb5; font-weight: 700; }
+.absturz-schirm-titel { margin: 14px 0 4px; font-size: 14px; color: #6f6a5e; }
+.absturz-schirm { margin: 0; padding: 10px 12px; background: #000; color: #aaa; font: 15px/1.25 "Courier New", monospace;
+  max-height: 230px; overflow: auto; white-space: pre; border: 3px solid var(--grau-dunkel); }
+.absturz-zeile { color: #fff; background: #a00; }
+
+/* ---------- Weiterspielen / Spielzeit ---------- */
+.chip.zuletzt { background: #ffd23f; color: #1b1a17; }
+.pk-gespielt { font-size: 15px; color: #ffd23f; margin: -4px 0 8px; }
+
+/* ================================================================ KI-Helfer im Vorschlag-Fenster */
+.vorschlag .ki { margin-top: 12px; border: 2px dashed #8a9bb0; background: #f2f6fb; padding: 10px 14px; }
+.vorschlag .ki-zeile { display: flex; align-items: center; gap: 14px; }
+.vorschlag .ki-info { font-size: 18px; color: #5d574b; }
+.vorschlag .ki-antwort { margin-top: 10px; font-size: 20px; }
+.vorschlag .ki-antwort p { margin: 0 0 6px; }
+.vorschlag .ki-schritte { margin: 4px 0 6px; padding-left: 28px; }
+.vorschlag .ki-wahl { margin: 4px 0; padding-left: 28px; font-weight: 700; }
+.vorschlag .ki-knoepfe { margin-top: 8px; }
+.vorschlag .ki-fehler { color: #b02a1e; margin: 0; }
+.vorschlag .ki-demo .ki-text { font-style: italic; }
+
+/* ================================================================ Einstellungen → KI-Helfer */
+.ki-einst .ki-box { margin-top: 14px; display: flex; flex-direction: column; gap: 12px; font-size: 18px; }
+.ki-einst .ki-box.arbeitet { opacity: .7; }
+.ki-einst .ki-teil { background: #fff; border: 2px solid var(--grau-dunkel); padding: 10px 14px; }
+.ki-einst .ki-teil > b { font-size: 20px; }
+.ki-einst .ki-teil p { margin: 4px 0 8px; color: #5d574b; }
+.ki-einst .ki-reihe { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ki-einst .ki-reihe .eingabe { flex: 1; min-width: 220px; font-size: 20px; padding: 6px 8px; }
+.ki-einst .ki-link-zeile { margin-bottom: 8px; word-break: break-all; }
+.ki-einst .ki-link-zeile a { color: var(--blau, #2f6fb5); }
+.ki-einst .ki-ok { display: flex; align-items: center; gap: 14px; background: #eaf6e6; border: 2px solid #3aa055; padding: 12px 14px; }
+.ki-einst .ki-ok > div { flex: 1; }
+.ki-einst .ki-ok small { display: block; color: #5d574b; }
+.ki-einst .ki-haken { font-size: 34px; color: #3aa055; font-weight: 700; }
+.ki-einst .ki-fehler { color: #b02a1e; margin: 6px 0 0; }
+.ki-einst .ki-reiter { display: flex; gap: 8px; }
+.ki-einst .ki-reiter .knopf { flex: 1; font-size: 20px; }
+.ki-einst .ki-reiter .knopf.an { background: #fff2d9; box-shadow: inset 0 0 0 2px var(--orange); }
+.ki-einst .ki-ok { flex-wrap: wrap; }
+.ki-einst .ki-modell { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 17px; }
+.ki-einst .ki-modell select { font-size: 18px; padding: 3px 6px; max-width: 320px; }
+.ki-einst .ki-aktiv { font-weight: 700; color: #c98a12; }
+.ki-einst .ki-tipp { display: block; font-size: 16px; margin-top: 3px; }
+
+/* ================================================================ Suche in den eigenen Spielen */
+.chip.such-chip { flex: none; font-size: 20px; padding-left: 14px; padding-right: 14px; }
+.such-zeile { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
+.such-lupe { font-size: 22px; }
+.such-eingabe { flex: 0 1 420px; min-width: 160px; font: inherit; font-size: 22px; padding: 6px 12px;
+  border-radius: 20px; border: 2px solid #ffd23f; background: rgba(0,0,0,.35); color: #fff; outline: none; }
+.such-eingabe::placeholder { color: rgba(255,255,255,.55); }
+.such-info { flex: 1; min-width: 0; color: #ffe9a8; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.such-leer { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.netz-ki { margin: 6px 0; padding: 8px 12px; background: #f2f6fb; border: 2px dashed #8a9bb0; font-size: 18px; }
+.netz-ki-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.netz-ki-chips .chip { font-size: 18px; padding: 5px 14px; background: #fff; color: #1b1a17; border-color: #8a9bb0; }
+.netz-ki-chips .chip:hover { background: #fff2d9; border-color: var(--orange); }
+
+/* ---------- KI installiert für mich ---------- */
+#ki-install { z-index: 410; overflow: hidden; display: flex; flex-direction: column; gap: 14px; padding: 28px 40px 100px;
+  background: #070d18; color: #fff; }
+#ki-install.versteckt { display: none; }
+.kii-kopf { display: flex; align-items: center; gap: 18px; }
+.kii-robo { width: 72px; height: 72px; image-rendering: pixelated; animation: wippen 1s ease-in-out infinite; }
+#ki-install:not([data-status="laeuft"]) .kii-robo { animation: none; }
+.kii-titel { font-size: 40px; font-weight: 900; color: var(--gelb); text-shadow: 3px 3px 0 var(--rot); }
+.kii-name { font-size: 22px; color: #bfe3f2; }
+.kii-mitte { flex: 1; min-height: 0; display: flex; gap: 22px; }
+.kii-bild-rahmen { flex: 0 0 48%; display: flex; align-items: center; justify-content: center; background: #000;
+  border: 4px solid var(--grau-dunkel); }
+.kii-bild { max-width: 100%; max-height: 100%; image-rendering: pixelated; }
+.kii-kein-bild { color: #5f7a88; font-size: 22px; }
+.kii-schritte { flex: 1; overflow-y: auto; margin: 0; padding: 6px 10px 6px 34px; font-size: 21px; line-height: 1.35;
+  background: rgba(255, 255, 255, .05); border: 2px solid #2b4152; }
+.kii-schritte li { margin: 3px 0; }
+.kii-schritte li:last-child { color: var(--gelb); }
+.kii-zeit { color: #6f8fa0; font-size: 15px; margin-right: 10px; }
+.kii-jetzt { font-size: 24px; color: #bfe3f2; min-height: 32px; }
+#ki-install[data-status="fertig"] .kii-jetzt { color: #8be08b; }
+#ki-install[data-status="gescheitert"] .kii-jetzt, #ki-install[data-status="fehler"] .kii-jetzt { color: #ff9c86; }
+.kii-zahlen { font-size: 17px; color: #8fb3c4; }
+.kii-tipp { font-size: 16px; color: #6f8fa0; }
+.kii-knoepfe { display: flex; gap: 14px; justify-content: center; }
+body:has(#ki-install:not(.versteckt)) #fenster-ebene { z-index: 430; }
+body:has(#ki-install:not(.versteckt)) #laeuft { visibility: hidden; }
+
+/* ---------- Bildschirmtastatur (Gamepad / Finger) ---------- */
+#bildtastatur { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 800; width: 1080px;
+  padding: 12px 16px 10px; background: var(--grau); color: var(--schwarz);
+  border: 4px solid; border-color: var(--grau-hell) var(--grau-dunkel) var(--grau-dunkel) var(--grau-hell);
+  box-shadow: 4px 4px 0 var(--schwarz), 0 0 0 9999px rgba(0, 0, 0, .25); animation: bt-auf .15s ease-out; user-select: none; }
+#bildtastatur.versteckt { display: none; }
+@keyframes bt-auf { from { transform: translate(-50%, 40px); opacity: 0; } }
+.bt-kopf { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
+.bt-was { font-size: 18px; font-weight: 700; color: #4a463d; max-width: 300px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bt-was:empty { display: none; }
+.bt-vorschau { flex: 1; min-height: 48px; padding: 6px 12px; font-size: 28px; line-height: 36px; background: #fff; white-space: pre;
+  overflow: hidden; border: 3px solid; border-color: var(--grau-dunkel) var(--grau-hell) var(--grau-hell) var(--grau-dunkel); }
+.bt-marke { display: inline-block; width: 3px; height: 30px; margin: 0 1px -5px; background: var(--orange); animation: bt-blink 1s steps(1) infinite; }
+@keyframes bt-blink { 50% { opacity: 0; } }
+.bt-platzhalter { color: #9a9486; }
+.bt-tasten { display: flex; flex-direction: column; gap: 7px; }
+.bt-reihe { display: flex; gap: 7px; justify-content: center; }
+.bt-taste { flex: 0 0 84px; height: 62px; font-size: 28px; font-weight: 700; font-family: var(--schrift); color: var(--schwarz);
+  background: #ece7dc; border: 3px solid; border-color: var(--grau-hell) var(--grau-dunkel) var(--grau-dunkel) var(--grau-hell);
+  box-shadow: 2px 2px 0 var(--schwarz); cursor: inherit; }
+.bt-taste:active { transform: translate(2px, 2px); box-shadow: none; }
+.bt-sonder { background: #cfc8b8; font-size: 24px; }
+.bt-leer { flex-basis: 420px; }
+.bt-fertig { flex-basis: 220px; background: var(--orange); color: #fff; text-shadow: 1px 1px 0 rgba(0,0,0,.4);
+  border-color: #ffc07d #b05a10 #b05a10 #ffc07d; }
+.bt-taste.an { background: var(--gelb); }
+.bt-taste.fest { text-decoration: underline; }
+.bt-taste.fokus { outline: 5px solid var(--petrol); outline-offset: 2px; position: relative; z-index: 1;
+  background: #fff6c8; }
+.bt-fertig.fokus { background: #ff9d40; }
+.bt-hilfe { margin-top: 8px; text-align: center; font-size: 15px; color: #5d574b; }
+html:not(.pad) .bt-hilfe { display: none; }
+/* Spiel-Modus: DOS-Tasten oben, etwas schmaler und farbig abgesetzt */
+.bt-dos .bt-taste { flex-basis: 76px; height: 52px; font-size: 20px; background: #bcd6e2; }
+.bt-dos .bt-taste.fokus { background: #fff6c8; }
+.spieltastatur .st-text { font-size: 20px; line-height: 1.35; margin-bottom: 12px; }
+.spieltastatur .st-feld { width: 100%; font-size: 28px; padding: 6px 10px; font-family: var(--schrift); }
+.spieltastatur .st-status { min-height: 26px; margin-top: 8px; font-size: 18px; color: var(--petrol); }

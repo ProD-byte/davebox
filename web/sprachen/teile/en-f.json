@@ -1,0 +1,84 @@
+{
+  "texte": {
+    "🤖 KI installiert für mich": "🤖 Let the AI install it",
+    "KI installiert für mich": "AI installs it for me",
+    "Die KI installiert für dich": "The AI is installing for you",
+    "Geschafft – das Spiel läuft!": "Done – the game runs!",
+    "Die KI kommt nicht weiter": "The AI is stuck",
+    "Angehalten": "Stopped",
+    "Da ging etwas schief": "Something went wrong",
+    "KI-Installation": "AI install",
+    "Noch kein Bild": "No picture yet",
+    "■ Stopp": "■ Stop",
+    "Wird gestoppt …": "Stopping …",
+    "Selbst installieren": "Install myself",
+    "🤖 Nochmal versuchen": "🤖 Try again",
+    "Bitte erst ein Installationsprogramm auswählen.": "Please choose an install program first.",
+    "Die KI bedient nur die DOSBox dieses Spiels. Anhalten: „Stopp“ oder Notausgang (F12 zwei Sekunden halten).": "The AI only operates this game's DOSBox. To stop: “Stop” or the emergency exit (hold F12 for two seconds).",
+    "Die KI legt los …": "The AI is starting …",
+    "Ich schaue auf den Bildschirm …": "Looking at the screen …",
+    "Die KI überlegt …": "The AI is thinking …",
+    "Ich starte das Installationsprogramm.": "Starting the install program.",
+    "Ich öffne die DOS-Eingabe des Spiels.": "Opening the game's DOS prompt.",
+    "Ich probiere das Spiel kurz unsichtbar aus …": "Briefly test-running the game in the background …",
+    "Ich starte das Spiel jetzt sichtbar und schaue nach.": "Starting the game visibly to check it.",
+    "Das Spiel bricht noch ab – die KI sucht weiter.": "The game still quits – the AI keeps looking.",
+    "Geschafft: Das Spiel startet. Viel Spaß!": "Done: the game starts. Have fun!",
+    "Fertig – das Spiel läuft!": "Finished – the game runs!",
+    "Angehalten: Gestoppt.": "Stopped.",
+    "Gestoppt.": "Stopped.",
+    "Mit dem Notausgang beendet.": "Ended with the emergency exit.",
+    "Die KI installiert gerade schon ein Spiel.": "The AI is already installing a game.",
+    "Es läuft gerade ein Spiel. Bitte erst beenden.": "A game is running. Please quit it first.",
+    "Das kann die KI nur bei DOS-Spielen.": "The AI can only do this for DOS games.",
+    "Probe ohne KI: Ich hole ein Bild vom DOSBox-Bildschirm.": "Test without AI: grabbing a picture of the DOSBox screen.",
+    "Probe: Der Bildschirm zeigt Grafik – das Bild ist oben zu sehen.": "Test: the screen shows graphics – see the picture.",
+    "Probe beendet – hier ist keine KI angemeldet. Mit einer KI ginge es jetzt selbstständig weiter.": "Test finished – no AI is signed in here. With an AI it would now carry on by itself.",
+    "Probe ohne KI (Einstellungen → KI-Helfer).": "Test without AI (Settings → AI helper).",
+    "Probe ohne KI": "Test without AI",
+    "Probe beendet": "Test finished",
+    "Leertaste": "Space",
+    "✓ Fertig": "✓ Done",
+    "Gamepad: A tippen · B löschen · X Leerzeichen · Y groß/klein · LB/RB Schreibmarke · Start fertig": "Gamepad: A type · B delete · X space · Y shift · LB/RB move cursor · Start done",
+    "↵ Senden": "↵ Send",
+    "Ohne Enter senden": "Send without Enter",
+    "⌨ Tastatur": "⌨ Keyboard",
+    "Tastatur": "Keyboard",
+    "Text eintippen ohne Tastatur: Gamepad Select + X.": "Type text without a keyboard: gamepad Select + X.",
+    "Tippe hier, was das Spiel bekommen soll – z. B. einen Namen für den Spielstand. „↵ Senden“ schickt den Text mit Enter, die Tasten oben (Esc, F1 …, Pfeile) schicken ihn mit dieser Taste.": "Type what the game should get – e.g. a name for your saved game. “↵ Send” sends the text with Enter, the keys at the top (Esc, F1 …, arrows) send it with that key.",
+    "Das Spiel läuft weiter – ich tippe …": "The game continues – typing …",
+    "Es läuft kein Spiel.": "No game is running.",
+    "Unbekannte Taste.": "Unknown key.",
+    "Die Tasten ließen sich nicht ans Spiel schicken.": "The keys could not be sent to the game."
+  },
+  "muster": [
+    [
+      "^Schritt (\\d+) von (\\d+) · (\\d+):(\\d+) von (\\d+) Minuten$",
+      "Step $1 of $2 · $3:$4 of $5 minutes"
+    ],
+    [
+      "^Leider nicht geschafft: (.*)$",
+      "Unfortunately not done: $1"
+    ],
+    [
+      "^Zeitgrenze erreicht \\((\\d+) Minuten\\)\\.$",
+      "Time limit reached ($1 minutes)."
+    ],
+    [
+      "^Schrittgrenze erreicht \\((\\d+) Schritte\\)\\.$",
+      "Step limit reached ($1 steps)."
+    ],
+    [
+      "^Angehalten: (.*)$",
+      "Stopped: $1"
+    ],
+    [
+      "^Probe: Auf dem Bildschirm steht „(.*)“\\.$",
+      "Test: the screen says “$1”."
+    ],
+    [
+      "^⌨ Tastatur für „(.*)“$",
+      "⌨ Keyboard for “$1”"
+    ]
+  ]
+}

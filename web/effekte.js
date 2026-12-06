@@ -63,6 +63,7 @@ function einstellungenFenster() {
     ["cd", "Cover suchen", () => coverFuerAlle()],
     ["sprache", "Sprache", () => spracheFenster()],
     ["update", "Updates", () => updateFenster()],
+    ["ki", "KI-Helfer", () => kiFenster()],
     ["info", "Über Dave Box", () => MENUE_AKTIONEN.ueber()],
   ];
   const d = el(`<div class="einstellungen"></div>`);
@@ -87,6 +88,8 @@ function einstellungenFenster() {
   z[9].textContent = "schaue nach …";
   updateKurz().then(t => { z[9].textContent = t; }).catch(() => { z[9].textContent = "offline"; });
   z[1].textContent = "Drehung & Touch";
+  z[10].textContent = "…";
+  api("/api/ki").then(st => { z[10].textContent = st.angemeldet ? st.aktiv_name : "nicht angemeldet"; }).catch(() => { z[10].textContent = ""; });
   api("/api/anzeige").then(st => {
     if (!st.da) { z[1].textContent = "nicht verfügbar"; return; }
     const an = (st.anzeigen || []).filter(x => x.verbunden).map(x => x.art === "dsi" ? "DSI" : "HDMI");

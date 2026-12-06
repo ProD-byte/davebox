@@ -115,7 +115,7 @@
   "läuft mit DOSBox": "runs on DOSBox",
   "Version 0.1 · läuft mit DOSBox": "Version 0.1 · runs on DOSBox",
   "Maus, Tastatur und Gamepads (Xbox, PlayStation, 8BitDo) werden unterstützt.": "Mouse, keyboard and gamepads (Xbox, PlayStation, 8BitDo) are supported.",
-  "Spiel anklicken = markieren, noch einmal = Info · ▶ oben rechts startet (Gamepad: A = Info, Start = spielen, Select = Menü).": "Click a game = select it, click again = info · ▶ top right starts it (gamepad: A = info, Start = play, Select = menu).",
+  "Spiel anklicken = markieren, noch einmal = Info · ▶ oben rechts startet (Gamepad: A = Info, Start = spielen, Select = Menü, X = Bildschirmtastatur).": "Click a game = select it, click again = info · ▶ top right starts it (gamepad: A = info, Start = play, Select = menu, X = on-screen keyboard).",
   "In Maus-Spielen: linker Stick = Zeiger, A = Klick, B = Rechtsklick.": "In mouse games: left stick = pointer, A = click, B = right-click.",
   "Spiel hängt? F12 zwei Sekunden halten (Gamepad: Select + Start).": "Game stuck? Hold F12 for two seconds (gamepad: Select + Start).",
   "Soll die Dave Box neu gestartet werden?": "Restart the Dave Box?",
