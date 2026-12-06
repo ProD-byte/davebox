@@ -790,10 +790,12 @@ async function archivDateiWahl(t, spiel) {
   const d = el(`<div><p style="margin-top:0">${info.dateien.length > 1 ? "Hier gibt es mehrere Dateien. Kreuze an, was du laden willst (auch mehrere)." : "Diese Datei wird geladen:"}</p>
     <div class="liste mehrfach"></div><div class="dl-summe"></div></div>`);
   const l = $(".liste", d), summe = $(".dl-summe", d);
+  const hbWahl = new Set(info.handbuecher);   // Handbuecher: vorausgewaehlt, aber abwaehlbar
   const gewaehlt = new Set(info.vorauswahl ? info.dateien.filter(x => info.vorauswahl.includes(x.name)) : [info.dateien[0]]);
   const zeigeSumme = () => {
     const g = [...gewaehlt].reduce((n, x) => n + x.groesse, 0);
-    const hb = info.handbuecher.length ? ` · 📖 ${info.handbuecher.length === 1 ? "Handbuch" : info.handbuecher.length + " Handbücher"} ${info.handbuecher.length === 1 ? "lädt" : "laden"} automatisch mit` : "";
+    const n = hbWahl.size;
+    const hb = n ? ` · 📖 ${n === 1 ? "Handbuch" : n + " Handbücher"} ${n === 1 ? "lädt" : "laden"} mit` : "";
     summe.textContent = `${gewaehlt.size} ausgewählt · ${mb(g)}${hb}`;
     kLaden.disabled = !gewaehlt.size;
   };
@@ -812,13 +814,16 @@ async function archivDateiWahl(t, spiel) {
     l.appendChild(b);
   });
   info.handbuecher.forEach(x => {
-    const b = el(`<button class="handbuch" disabled><span class="haken an"></span><img class="art"><span class="dname"></span><span class="dgroesse"></span></button>`);
+    const b = el(`<button class="handbuch"><span class="haken"></span><img class="art"><span class="dname"></span><span class="dgroesse"></span></button>`);
     $("img", b).src = SYMBOLE.datei;
     $(".dname", b).textContent = (/\.pdf$|manual|handbuch|anleitung/i.test(x.name) ? "📖 Handbuch: " : "🖼 Scans: ") + (x.anzeige || x.name); $(".dgroesse", b).textContent = mb(x.groesse);
+    const malen = () => b.classList.toggle("gewaehlt", hbWahl.has(x));
+    malen();
+    b.onclick = () => { klang.wahl(); hbWahl.has(x) ? hbWahl.delete(x) : hbWahl.add(x); malen(); zeigeSumme(); };
     l.appendChild(b);
   });
   const f = fenster({ titel: info.titel, inhalt: d, breite: 880, modal: true, knoepfe: [
-    { text: "⬇ Laden", haupt: true, id: "laden", aktion: () => { if (!gewaehlt.size) return false; archivLaden(t, info.dateien.filter(x => gewaehlt.has(x)), info.handbuecher); } },
+    { text: "⬇ Laden", haupt: true, id: "laden", aktion: () => { if (!gewaehlt.size) return false; archivLaden(t, info.dateien.filter(x => gewaehlt.has(x)), [...hbWahl]); } },
     { text: "Abbrechen" }] });
   const kLaden = $('[data-k="laden"]', f);
   zeigeSumme();
@@ -829,7 +834,8 @@ async function archivDateiWahl(t, spiel) {
  *  Download zur Vorlage fuers Installieren wird (auch waehrend ein Spiel pausiert ist). */
 async function archivLaden(t, dateien, handbuecher) {
   try {
-    await api("/api/archiv/laden", { id: t.id, titel: t.titel, dateien: dateien.map(x => x.name) });
+    await api("/api/archiv/laden", { id: t.id, titel: t.titel, dateien: dateien.map(x => x.name),
+                                     handbuecher: (handbuecher || []).map(x => x.name) });
   } catch (e) { meldung("Herunterladen", e.message, true); return; }
   ["archiv", "archivseite"].forEach(id => { const f = $(`.fenster[data-id=${id}]`); if (f) f._schliessen(); });
   if (zustand.filter !== "Alle") { zustand.filter = "Alle"; zeichneFilter(); }

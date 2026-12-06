@@ -2503,8 +2503,9 @@ def archiv_start_uebernehmen(r, emulator_start):
     r.setdefault("hinweise", []).insert(0, f"Startprogramm von Archive.org übernommen: {Path(p['pfad']).name}")
 
 
-def archiv_laden(aid, auswahl, titel=None):
-    """Laedt die gewaehlten Dateien (eine oder mehrere) und alle Handbuecher des Eintrags."""
+def archiv_laden(aid, auswahl, titel=None, handbuecher_wahl=None):
+    """Laedt die gewaehlten Dateien (eine oder mehrere) und die Handbuecher des Eintrags
+    (handbuecher_wahl: Liste der gewuenschten Namen; None = alle)."""
     if isinstance(auswahl, str):
         auswahl = [auswahl]
     auswahl = [d for d in (auswahl or []) if d]
@@ -2544,13 +2545,14 @@ def archiv_laden(aid, auswahl, titel=None):
         ziel_ordner.mkdir(parents=True, exist_ok=True)
         # Auftrag merken: startet der Server neu, geht der Download dort weiter, statt verloren zu sein
         (ziel_ordner / "_auftrag.json").write_text(
-            json.dumps({"aid": aid, "auswahl": auswahl, "titel": titel}, ensure_ascii=False), encoding="utf-8")
+            json.dumps({"aid": aid, "auswahl": auswahl, "titel": titel, "handbuecher": handbuecher_wahl}, ensure_ascii=False), encoding="utf-8")
         try:
             info = archiv_dateien(aid)
         except Exception:
             info = {"titel": aid, "handbuecher": []}
         namen = list(auswahl)
-        handbuecher = [h["name"] for h in info.get("handbuecher", []) if h["name"] not in namen]
+        handbuecher = [h["name"] for h in info.get("handbuecher", []) if h["name"] not in namen
+                       and (handbuecher_wahl is None or h["name"] in handbuecher_wahl)]
         geladen = []
         i = 0
         while i < len(namen):
@@ -2647,7 +2649,7 @@ def downloads_fortsetzen():
         auftrag = ordner / "_auftrag.json"
         try:
             d = json.loads(auftrag.read_text(encoding="utf-8"))
-            archiv_laden(d["aid"], d["auswahl"], d.get("titel"))
+            archiv_laden(d["aid"], d["auswahl"], d.get("titel"), d.get("handbuecher"))
             print("Download wird fortgesetzt:", d.get("titel") or d["aid"], flush=True)
         except Exception:
             shutil.rmtree(ordner, ignore_errors=True)
@@ -4377,8 +4379,9 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/api/analyse":
                 return self.antwort(analyse_starten(daten.get("quelle"), daten.get("pfad")).als_dict())
             if url.path == "/api/archiv/laden":
+                hb = daten.get("handbuecher")
                 return self.antwort(archiv_laden(daten.get("id"), daten.get("dateien") or daten.get("datei"),
-                                                 daten.get("titel")).als_dict())
+                                                 daten.get("titel"), hb if isinstance(hb, list) else None).als_dict())
             if url.path == "/api/download/weg":
                 Aufgabe.download_abholen(aid=daten.get("id"))
                 a = Aufgabe.alle.get(str(daten.get("id")))
