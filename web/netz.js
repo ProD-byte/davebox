@@ -75,14 +75,31 @@ function schalterElement(an, beiAenderung) {
   return s;
 }
 
+/** Rechte Spalte einer WLAN-/Bluetooth-Zeile: Zustand als Marke (z. B. gruen „Verbunden“) + Zusatz. */
+function funkInfo(ziel, marke, zusatz) {
+  ziel.innerHTML = "";
+  if (marke) {
+    const m = document.createElement("span");
+    m.className = "funk-marke " + marke[1];
+    m.textContent = marke[0];
+    ziel.appendChild(m);
+  }
+  if (zusatz) {
+    const z = document.createElement("span");
+    z.className = "funk-zusatz";
+    z.textContent = zusatz;
+    ziel.appendChild(z);
+  }
+}
+
 /* ---------- WLAN ---------- */
 
 function wlanFenster() {
-  const d = el(`<div class="netz">
-    <div class="netz-kopf"><img class="sym" style="width:48px;height:48px"><div class="netz-status"></div><span class="schalter-platz"></span></div>
-    <div class="liste netz-liste"></div>
+  const d = el(`<div class="funk">
+    <div class="funk-kopf"><img class="sym" style="width:48px;height:48px"><div class="funk-status"></div><span class="schalter-platz"></span></div>
+    <div class="liste funk-liste"></div>
   </div>`);
-  const liste = $(".netz-liste", d), statusText = $(".netz-status", d), kopfBild = $(".netz-kopf img", d);
+  const liste = $(".funk-liste", d), statusText = $(".funk-status", d), kopfBild = $(".funk-kopf img", d);
   let auswahl = null, daten = { an: false, netze: [] };
 
   const f = fenster({ titel: "WLAN", inhalt: d, breite: 900, id: "wlan", knoepfe: [
@@ -117,10 +134,11 @@ function wlanFenster() {
     if (!daten.an) liste.innerHTML = '<div class="leer">Schalte das WLAN ein, um Netze zu sehen.</div>';
     else if (!daten.netze.length) liste.innerHTML = '<div class="leer">Keine Netze gefunden.</div>';
     daten.netze.forEach(n => {
-      const b = el(`<button><img class="art"><span class="dname kein-tr"></span><span class="netz-info"></span></button>`);
+      const b = el(`<button><img class="art"><span class="dname kein-tr"></span><span class="funk-info"></span></button>`);
       $("img", b).src = wlanBild(signalStufe(n.signal), false);
       $(".dname", b).textContent = n.ssid;
-      $(".netz-info", b).textContent = [n.verbunden ? "Verbunden" : n.bekannt ? "Gespeichert" : "", n.gesichert ? "🔒" : "offen"].filter(Boolean).join(" · ");
+      funkInfo($(".funk-info", b), n.verbunden ? ["Verbunden", "gruen"] : n.bekannt ? ["Gespeichert", ""] : null,
+        n.gesichert ? "🔒" : "offen");
       if (auswahl && auswahl.ssid === n.ssid) { b.classList.add("gewaehlt"); auswahl = n; }
       b.onclick = () => { klang.wahl(); $$("button", liste).forEach(x => x.classList.remove("gewaehlt")); b.classList.add("gewaehlt"); auswahl = n; knoepfe(); };
       b.ondblclick = () => { auswahl = n; if (!n.verbunden) verbinden(n); };
@@ -192,12 +210,12 @@ function kennwortFenster(ssid, weiter) {
 /* ---------- Bluetooth ---------- */
 
 function btFenster() {
-  const d = el(`<div class="netz">
-    <div class="netz-kopf"><img class="sym" style="width:48px;height:48px"><div class="netz-status"></div><span class="schalter-platz"></span></div>
-    <div class="liste netz-liste"></div>
+  const d = el(`<div class="funk">
+    <div class="funk-kopf"><img class="sym" style="width:48px;height:48px"><div class="funk-status"></div><span class="schalter-platz"></span></div>
+    <div class="liste funk-liste"></div>
     <div class="kennwort-hinweis">Neues Gerät? Erst in den Kopplungsmodus bringen (meist Knopf gedrückt halten, bis die Lampe blinkt), dann „Suchen“.</div>
   </div>`);
-  const liste = $(".netz-liste", d), statusText = $(".netz-status", d), kopfBild = $(".netz-kopf img", d);
+  const liste = $(".funk-liste", d), statusText = $(".funk-status", d), kopfBild = $(".funk-kopf img", d);
   let auswahl = null, daten = { an: false, geraete: [] }, beschaeftigt = false;
 
   const f = fenster({ titel: "Bluetooth", inhalt: d, breite: 900, id: "bt", knoepfe: [
@@ -231,10 +249,11 @@ function btFenster() {
     if (!daten.an) liste.innerHTML = '<div class="leer">Schalte Bluetooth ein, um Geräte zu sehen.</div>';
     else if (!daten.geraete.length) liste.innerHTML = '<div class="leer">Keine Geräte gefunden. Gerät in den Kopplungsmodus bringen und „Suchen“ drücken.</div>';
     daten.geraete.forEach(g => {
-      const b = el(`<button><img class="art"><span class="dname kein-tr"></span><span class="netz-info"></span></button>`);
+      const b = el(`<button><img class="art"><span class="dname kein-tr"></span><span class="funk-info"></span></button>`);
       $("img", b).src = SYMBOLE[BT_ART_SYMBOL[g.art]] || SYMBOLE.bt;
       $(".dname", b).textContent = g.name;
-      $(".netz-info", b).textContent = [BT_ART_TEXT[g.art], g.verbunden ? "Verbunden" : g.gekoppelt ? "Gekoppelt" : "Neu"].filter(Boolean).join(" · ");
+      funkInfo($(".funk-info", b), g.verbunden ? ["Verbunden", "gruen"] : g.gekoppelt ? ["Gekoppelt", ""] : ["Neu", "neu"],
+        BT_ART_TEXT[g.art] || "");
       if (auswahl && auswahl.mac === g.mac) { b.classList.add("gewaehlt"); auswahl = g; }
       b.onclick = () => { klang.wahl(); $$("button", liste).forEach(x => x.classList.remove("gewaehlt")); b.classList.add("gewaehlt"); auswahl = g; knoepfe(); };
       b.ondblclick = () => { auswahl = g; if (!g.verbunden) koppeln(g); };

@@ -415,12 +415,22 @@ label.check.unten { align-self: end; padding-bottom: 8px; }
   border-color: var(--grau-dunkel) var(--grau-hell) var(--grau-hell) var(--grau-dunkel); }
 
 /* ---------- WLAN & Bluetooth ---------- */
-.netz-kopf { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; }
-.netz-kopf img { image-rendering: pixelated; }
-.netz-status { flex: 1; font-size: 26px; font-weight: 700; }
-.netz-liste { height: 300px; }
-.netz-liste .netz-info { color: #8b8475; font-size: 20px; white-space: nowrap; }
-.netz-liste button.gewaehlt .netz-info { color: #cfe6f0; }
+/* eigene Klassen (funk-*): "netz" gehoert dem Fenster "Spiele aus dem Internet" (nebeneinander) */
+.funk { display: flex; flex-direction: column; gap: 14px; }
+.funk-kopf { display: flex; align-items: center; gap: 18px; padding: 12px 18px; background: #f6f3ec;
+  border: 3px solid; border-color: var(--grau-dunkel) var(--grau-hell) var(--grau-hell) var(--grau-dunkel); }
+.funk-kopf img { image-rendering: pixelated; flex: none; }
+.funk-status { flex: 1; min-width: 0; font-size: 26px; font-weight: 700; line-height: 1.2; }
+.funk-liste { height: 330px; }
+.funk-liste button { min-height: 56px; border-bottom: 1px solid #eee8dc; }
+.funk-info { display: flex; align-items: center; gap: 12px; flex: none; white-space: nowrap; }
+.funk-marke { padding: 3px 12px; border-radius: 14px; font-size: 17px; font-weight: 700; background: #e6e0d2; color: #5d574b; }
+.funk-marke.gruen { background: #2a7a3e; color: #fff; }
+.funk-marke.neu { background: #fff2d9; color: #b05a00; }
+.funk-zusatz { min-width: 28px; text-align: center; font-size: 19px; color: #8b8475; }
+.funk-liste button.gewaehlt .funk-zusatz { color: #cfe6f0; }
+.funk-liste button.gewaehlt .funk-marke:not(.gruen) { background: rgba(255,255,255,.22); color: #fff; }
+.funk .kennwort-hinweis { margin-top: 0; }
 .schalter { display: flex; align-items: center; gap: 12px; border: none; background: none; font-size: 24px; font-weight: 800; font-family: inherit; cursor: pointer; }
 .schalter-bahn { width: 72px; height: 36px; border-radius: 18px; background: var(--grau-dunkel); position: relative; transition: background .15s;
   border: 3px solid var(--grau-dunkel); }
