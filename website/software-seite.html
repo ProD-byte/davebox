@@ -1,0 +1,235 @@
+
+<style>
+html{scroll-behavior:smooth}
+body:has(.dl){background:#07080f!important}
+body:has(.dl) #masthead,body:has(.dl) .page-header,body:has(.dl) .entry-header,body:has(.dl) .entry-footer,body:has(.dl) #secondary,body:has(.dl) #colophon{display:none!important}
+body:has(.dl) #page,body:has(.dl) #content,body:has(.dl) #primary,body:has(.dl) #main,body:has(.dl) article.page,body:has(.dl) .page-content,body:has(.dl) .entry-content{max-width:none!important;width:auto!important;margin:0!important;padding:0!important;background:transparent!important;float:none!important;border:0!important}
+.dl{--bg:#07080f;--card:#11152a;--line:rgba(255,255,255,.09);--txt:#e8eaf6;--muted:#a0a8cc;--a1:#8b5cf6;--a2:#22d3ee;--a3:#f472b6;--cl:#e07a52;color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;line-height:1.6;font-size:16px;overflow:hidden}
+.dl *{box-sizing:border-box}
+.dl a{text-decoration:none!important;color:inherit;border:0!important;box-shadow:none}
+.dl h1,.dl h2,.dl h3{font-family:inherit;color:#fff;font-weight:800;font-style:normal}
+.dl-wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+.dl-grad{background:linear-gradient(90deg,var(--a3),var(--a1),var(--a2),var(--a3));background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:dlShift 8s linear infinite}
+@keyframes dlShift{to{background-position:300% 0}}
+.dl-nav{position:sticky;top:0;z-index:50;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);background:rgba(7,8,15,.65);border-bottom:1px solid var(--line)}
+body.admin-bar .dl-nav{top:32px}
+@media(max-width:782px){body.admin-bar .dl-nav{top:46px}}
+.dl-nav .dl-wrap{display:flex;align-items:center;justify-content:space-between;height:64px}
+.dl-brand{font-weight:900;letter-spacing:.22em;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px}
+.dl-dot{width:10px;height:10px;border-radius:50%;background:linear-gradient(135deg,var(--a1),var(--a2));box-shadow:0 0 14px var(--a2)}
+.dl-links{display:flex;gap:26px;font-size:14px;font-weight:600;color:var(--muted);align-items:center}
+.dl-links a:hover,.dl-links a.cur{color:#fff}
+.dl-links a.cur{position:relative}
+.dl-links a.cur:after{content:"";position:absolute;left:0;right:0;bottom:-8px;height:2px;border-radius:2px;background:linear-gradient(90deg,var(--a3),var(--a1))}
+.dl-links .dl-pill{padding:7px 14px;border-radius:999px;border:1px solid rgba(224,122,82,.5)!important;color:#ffb899}
+@media(max-width:640px){.dl-links{gap:16px}.dl-links .hide-m{display:none}}
+
+.dl-hero{position:relative;padding:110px 0 80px;text-align:center;border-bottom:1px solid var(--line)}
+.dl-blob{position:absolute;border-radius:50%;filter:blur(80px);opacity:.5;pointer-events:none;animation:dlFloat 16s ease-in-out infinite}
+.dl-b1{width:480px;height:480px;background:var(--a3);top:-200px;left:-140px;opacity:.35}
+.dl-b2{width:420px;height:420px;background:var(--a1);top:-80px;right:-140px;animation-delay:-6s}
+.dl-b3{width:300px;height:300px;background:var(--a2);bottom:-170px;left:42%;animation-delay:-11s;opacity:.25}
+@keyframes dlFloat{0%,100%{transform:translate(0,0) scale(1)}33%{transform:translate(40px,30px) scale(1.08)}66%{transform:translate(-30px,20px) scale(.95)}}
+.dl-hero .dl-wrap{position:relative}
+.dl-eyebrow{display:inline-flex;align-items:center;gap:10px;padding:7px 16px 7px 8px;border:1px solid var(--line);border-radius:999px;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:26px;background:rgba(255,255,255,.04)}
+.dl-eyebrow b{padding:3px 10px;border-radius:999px;background:linear-gradient(90deg,var(--a3),var(--a1));color:#07080f;font-size:11px;letter-spacing:.08em}
+.dl-hero h1{font-size:clamp(44px,8vw,90px);line-height:1.03;margin:0 0 20px;letter-spacing:-.03em}
+.dl-hero p{max-width:640px;margin:0 auto;font-size:clamp(17px,2.2vw,20px);color:var(--muted)}
+
+.dl-sec{padding:72px 0 96px}
+.dl-filter{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:0 0 40px}
+.dl-filter button{font:inherit;font-size:14px;font-weight:700;padding:9px 18px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--muted);cursor:pointer;transition:all .2s}
+.dl-filter button:hover{color:#fff;border-color:rgba(255,255,255,.25)}
+.dl-filter button.on{background:linear-gradient(90deg,var(--a3),var(--a1));color:#07080f;border-color:transparent}
+.dl-gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:22px}
+.dl-art{position:relative;display:block;border-radius:18px;overflow:hidden;background:var(--card);border:1px solid var(--line);cursor:pointer;aspect-ratio:1;transition:transform .3s,box-shadow .3s,border-color .3s}
+.dl-art.wide{aspect-ratio:16/9;grid-column:1/-1;max-height:640px}
+.dl-art.wide .cap{top:0;bottom:auto;padding:20px 22px 60px;background:linear-gradient(rgba(7,8,15,.85),transparent)}
+.dl-art.wide .cap h3{font-size:24px}
+.dl-art.wide .tag{top:auto;bottom:16px;left:16px}
+.dl-art.wide .pl{top:auto;bottom:14px;right:16px;width:46px;height:46px;font-size:17px}
+.dl-art:hover{transform:translateY(-5px);border-color:rgba(244,114,182,.6);box-shadow:0 24px 60px -24px rgba(244,114,182,.6)}
+.dl-art > img,.dl-art > video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;max-width:none;margin:0;transition:transform .6s}
+.dl-art:hover > img,.dl-art:hover > video{transform:scale(1.05)}
+.dl-art .cap{position:absolute;left:0;right:0;bottom:0;padding:40px 18px 16px;background:linear-gradient(transparent,rgba(7,8,15,.92));z-index:2}
+.dl-art .cap h3{margin:0;font-size:18px;line-height:1.3}
+.dl-art .cap small{color:var(--muted);font-size:13px}
+.dl-art .tag{position:absolute;top:12px;left:12px;z-index:3;padding:5px 11px;border-radius:999px;font-size:12px;font-weight:700;background:rgba(7,8,15,.78);color:#fff;border:1px solid var(--line)}
+.dl-art .pl{position:absolute;top:12px;right:12px;z-index:3;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,var(--a3),var(--a1));color:#07080f;font-size:13px;padding-left:2px}
+.dl-art.ph{cursor:default;background:linear-gradient(135deg,rgba(244,114,182,.10),rgba(139,92,246,.10),rgba(34,211,238,.08));background-size:300% 300%;animation:dlShimmer 8s ease-in-out infinite}
+.dl-art.ph:hover{transform:none;box-shadow:none;border-color:var(--line)}
+.dl-art.ph .ic{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--muted);font-weight:700;font-size:14px;letter-spacing:.04em}
+.dl-art.ph .ic span{font-size:38px;opacity:.85;line-height:1}
+.dl img.emoji{display:inline-block!important;width:1em!important;height:1em!important;margin:0!important;vertical-align:-.1em}
+@keyframes dlShimmer{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+.dl-art.hide{display:none}
+
+.dl-box{display:grid;grid-template-columns:1.3fr 1fr;gap:40px;align-items:center;padding:52px;border-radius:24px;border:1px solid var(--line);background:radial-gradient(70% 90% at 100% 0%,rgba(224,69,123,.22),transparent 60%),radial-gradient(60% 80% at 0% 100%,rgba(139,92,246,.18),transparent 60%),#0d0f1d}
+.dl-box h2{font-size:clamp(28px,4vw,40px);margin:0 0 12px;line-height:1.15}
+.dl-box p{color:var(--muted);margin:0;font-size:17px}
+.dl-box .r{text-align:right}
+.dl-btn{display:inline-flex;align-items:center;gap:10px;padding:15px 28px;border-radius:999px;font-weight:800;background:linear-gradient(90deg,#e0457b,var(--a1));color:#fff!important;box-shadow:0 10px 34px -10px rgba(224,69,123,.8);transition:transform .2s}
+.dl-btn:hover{transform:translateY(-2px) scale(1.02)}
+.dl-foot{border-top:1px solid var(--line);padding:36px 0;color:var(--muted);font-size:14px}
+.dl-foot .dl-wrap{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.dl-foot a{color:#ffb899}
+
+.dl-lb{position:fixed;inset:0;z-index:100000;background:rgba(3,4,8,.92);backdrop-filter:blur(8px);display:none;align-items:center;justify-content:center;padding:24px}
+.dl-lb.open{display:flex}
+.dl-lb-in{max-width:min(1100px,100%);max-height:100%;display:flex;flex-direction:column;gap:14px}
+.dl-lb-media img,.dl-lb-media video{max-width:100%;max-height:78vh;display:block;margin:0 auto;border-radius:14px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.dl-lb-cap{text-align:center}
+.dl-lb-cap h3{margin:0;font-size:20px}
+.dl-lb-cap p{margin:4px 0 0;color:var(--muted);font-size:14px}
+.dl-lb-x{position:absolute;top:18px;right:18px;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.06);color:#fff;font-size:22px;cursor:pointer}
+body.admin-bar .dl-lb-x{top:50px}
+
+.dl.js .rv{opacity:0;transform:translateY(26px);transition:opacity .7s ease,transform .7s ease}
+.dl.js .rv.in{opacity:1;transform:none}
+@media(max-width:760px){.dl-hero{padding:80px 0 60px}.dl-box{grid-template-columns:1fr;padding:30px 22px}.dl-box .r{text-align:left}}
+@media(prefers-reduced-motion:reduce){.dl *{animation:none!important;transition:none!important}.dl.js .rv{opacity:1;transform:none}}
+.dl-rechts{display:flex;align-items:center;gap:18px}
+.dl-lang{display:flex;gap:4px}
+.dl-lang button{font:inherit;font-size:12px;font-weight:800;letter-spacing:.04em;padding:5px 9px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--muted);cursor:pointer;line-height:1}
+.dl-lang button:hover{color:#fff}
+.dl-lang button.on{background:linear-gradient(90deg,var(--a3),var(--a1));color:#07080f;border-color:transparent}
+.dl-links .dl-pill{white-space:nowrap}
+@media(max-width:980px){.dl-links .dl-pill{display:none}}
+@media(max-width:760px){.dl-links .hide-m{display:none}.dl-links{gap:16px}.dl-rechts{gap:10px}.dl-lang button{padding:5px 7px;font-size:11px}}
+@media(max-width:430px){.dl-brand{letter-spacing:.12em;font-size:13px}.dl-links{gap:12px;font-size:13px}.dl-lang{gap:2px}}
+/* Software-Seite */
+.sw-karte{display:grid;grid-template-columns:minmax(260px,1fr) 1.35fr;gap:44px;align-items:center;padding:44px;border-radius:24px;border:1px solid var(--line);background:radial-gradient(70% 90% at 100% 0%,rgba(139,92,246,.20),transparent 60%),radial-gradient(60% 80% at 0% 100%,rgba(34,211,238,.12),transparent 60%),var(--card)}
+.sw-bild{display:flex;justify-content:center}
+.sw-monitor{width:100%;max-width:340px;padding:16px 16px 10px;border-radius:18px;background:linear-gradient(#e9e2cf,#cfc6ad);box-shadow:0 24px 60px -20px rgba(0,0,0,.8),inset 0 -4px 0 rgba(0,0,0,.12)}
+.sw-schirm{position:relative;aspect-ratio:4/3;border-radius:14px/18px;overflow:hidden;background:radial-gradient(120% 90% at 50% 40%,#1f3a5a,#0b1320 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;box-shadow:inset 0 0 30px rgba(0,0,0,.7)}
+.sw-schirm:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 1px,transparent 1px 3px);pointer-events:none}
+.sw-logo{font-weight:900;font-size:clamp(26px,4vw,36px);letter-spacing:.04em;color:#ffd23f;text-shadow:3px 3px 0 #b8541a}
+.sw-logo b{margin-left:8px;padding:0 8px;background:#ffd23f;color:#1b1a17;text-shadow:none;border-radius:3px}
+.sw-kacheln{display:flex;gap:8px}
+.sw-kacheln i{width:34px;height:44px;border-radius:3px;background:linear-gradient(160deg,#ff8a1f,#e2462b);box-shadow:2px 3px 0 rgba(0,0,0,.45)}
+.sw-kacheln i:nth-child(2){background:linear-gradient(160deg,#7fd3ef,#2f6fb5)}
+.sw-kacheln i:nth-child(3){background:linear-gradient(160deg,#9be38a,#3aa055)}
+.sw-kacheln i:nth-child(4){background:linear-gradient(160deg,#ffd23f,#b8541a)}
+.sw-fuss{display:flex;justify-content:space-between;align-items:center;padding:8px 6px 0;font-size:11px;font-weight:800;letter-spacing:.12em;color:#b8541a}
+.sw-fuss em{width:9px;height:9px;border-radius:50%;background:#3aa055;box-shadow:0 0 8px #3aa055}
+.sw-text h2{font-size:clamp(32px,4.5vw,46px);margin:10px 0 4px;line-height:1.1}
+.sw-unter{font-size:19px;font-weight:700;color:#ffb899;margin:0 0 14px}
+.sw-text p{color:var(--muted);font-size:17px;margin:0 0 14px}
+.sw-marken{display:flex;flex-wrap:wrap;gap:8px}
+.sw-marke{padding:4px 12px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.05);font-size:12px;font-weight:700;color:var(--muted)}
+.sw-marke.neu{border-color:rgba(34,211,238,.5);color:var(--a2)}
+.sw-liste{margin:0 0 16px;padding:0;list-style:none;color:var(--txt)}
+.sw-liste li{position:relative;padding-left:26px;margin:7px 0;font-size:16px}
+.sw-liste li:before{content:"✦";position:absolute;left:0;color:var(--a3)}
+.sw-text .sw-hinweis{font-size:14px;opacity:.85}
+.sw-knoepfe{margin-top:22px}
+@media(max-width:860px){.sw-karte{grid-template-columns:1fr;padding:30px 22px;gap:28px}}
+</style>
+
+<div class="dl" id="dl">
+  <nav class="dl-nav">
+    <div class="dl-wrap">
+      <a class="dl-brand" href="https://daveslab.de/"><span class="dl-dot"></span>DAVESLAB</a>
+      <div class="dl-links">
+        <a href="https://daveslab.de/#spiele">Spiele</a>
+        <a href="https://daveslab.de/kunst/">Kunst</a>
+        <a href="https://daveslab.de/basteln/">Basteln</a>
+        <a class="cur" href="https://daveslab.de/software/">Software</a>
+        <a class="hide-m" href="https://daveslab.de/#ueber">Über</a>
+        <a class="dl-pill hide-m" href="https://daveslab.de/#claude">✦ Made with Claude</a>
+      </div>
+    </div>
+  </nav>
+
+  <header class="dl-hero">
+    <span class="dl-blob dl-b1"></span><span class="dl-blob dl-b2"></span><span class="dl-blob dl-b3"></span>
+    <div class="dl-wrap">
+      <div class="dl-eyebrow rv"><b>SOFTWARE</b>Open Source · frei zum Mitmachen</div>
+      <h1 class="rv">Programme, die <span class="dl-grad">Spaß machen.</span></h1>
+      <p class="rv">Eigene Software aus dem Lab – offen auf GitHub, zum Ausprobieren, Weiterbauen und Mitmachen.</p>
+    </div>
+  </header>
+
+  <section class="dl-sec">
+    <div class="dl-wrap">
+      <div class="sw-karte rv" id="davebox">
+        <div class="sw-bild" aria-hidden="true">
+          <div class="sw-monitor">
+            <div class="sw-schirm">
+              <div class="sw-logo"><span>DAVE</span><b>BOX</b></div>
+              <div class="sw-kacheln"><i></i><i></i><i></i><i></i></div>
+            </div>
+            <div class="sw-fuss"><span>DAVE BOX</span><em></em></div>
+          </div>
+        </div>
+        <div class="sw-text">
+          <div class="sw-marken"><span class="sw-marke neu">In Entwicklung</span><span class="sw-marke">Open Source · GPL-3.0</span><span class="sw-marke">Raspberry Pi 5</span></div>
+          <h2>Dave Box</h2>
+          <p class="sw-unter">Die Spielkiste für DOS-Klassiker.</p>
+          <p>Eine eigene Spielkonsolen-Oberfläche für alte PC-Spiele: einschalten, Spiel aussuchen, losspielen – mit Maus, Gamepad oder Touch, im Röhrenmonitor-Look. Die Dave Box läuft als eigenes SD-Karten-Image auf dem Raspberry Pi 5 und startet die Spiele in DOSBox Staging und ScummVM.</p>
+          <ul class="sw-liste">
+            <li>Spiele hinzufügen ohne Gefummel – ZIP, CD-Abbild oder Diskette, die Box findet alles selbst</li>
+            <li>Echte Cover, Originalnamen und die „Rückseite der Packung“ zu jedem Spiel</li>
+            <li>Pause mit Handbuch, Gamepad als Maus, LAN-Party mit Freunden</li>
+            <li>Deutsch und Englisch, Updates direkt aus GitHub</li>
+          </ul>
+          <p class="sw-hinweis">Die Dave Box enthält keine Spiele – bitte nur eigene Spiele, Shareware oder Freeware verwenden. Das fertige SD-Image folgt.</p>
+          <div class="sw-knoepfe">
+            <a class="dl-btn" href="https://github.com/ProD-byte/davebox" target="_blank" rel="noopener">Quellcode auf GitHub →</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="dl-foot">
+    <div class="dl-wrap">
+      <div><b style="color:#fff;letter-spacing:.2em">DAVESLAB</b> · Ideen werden spielbar. © 2026</div>
+      <div>Gebaut mit <a href="https://claude.ai" target="_blank" rel="noopener">Claude</a> ✦</div>
+    </div>
+  </footer>
+</div>
+
+<script>
+/* DavesLab: Sprachen DE / EN (Texte werden im Browser getauscht, Deutsch steht im HTML) */
+(function(){
+var root=document.getElementById('dl');if(!root||root.dataset.spr)return;root.dataset.spr='1';
+var D={"Spiele":["Games"],
+"Kunst":["Art"],
+"Basteln":["Making"],
+"Software":["Software"],
+"Über":["About"],
+"SOFTWARE":["SOFTWARE"],
+"Open Source · frei zum Mitmachen":["Open source · free to join in"],
+"Programme, die":["Programs that are"],
+"Spaß machen.":["fun."],
+"Eigene Software aus dem Lab – offen auf GitHub, zum Ausprobieren, Weiterbauen und Mitmachen.":["Home-made software from the lab – open on GitHub, to try out, build on and join in."],
+"In Entwicklung":["In development"],
+"Open Source · GPL-3.0":["Open source · GPL-3.0"],
+"Die Spielkiste für DOS-Klassiker.":["The game box for DOS classics."],
+"Eine eigene Spielkonsolen-Oberfläche für alte PC-Spiele: einschalten, Spiel aussuchen, losspielen – mit Maus, Gamepad oder Touch, im Röhrenmonitor-Look. Die Dave Box läuft als eigenes SD-Karten-Image auf dem Raspberry Pi 5 und startet die Spiele in DOSBox Staging und ScummVM.":["A games-console interface of its own for old PC games: switch on, pick a game, play – with mouse, gamepad or touch, in a CRT-monitor look. Dave Box runs as its own SD card image on the Raspberry Pi 5 and starts the games in DOSBox Staging and ScummVM."],
+"Spiele hinzufügen ohne Gefummel – ZIP, CD-Abbild oder Diskette, die Box findet alles selbst":["Add games without fiddling – ZIP, CD image or floppy disk, the box figures it all out"],
+"Echte Cover, Originalnamen und die „Rückseite der Packung“ zu jedem Spiel":["Real covers, original names and the “back of the box” for every game"],
+"Pause mit Handbuch, Gamepad als Maus, LAN-Party mit Freunden":["Pause with the manual, gamepad as a mouse, LAN party with friends"],
+"Deutsch und Englisch, Updates direkt aus GitHub":["German and English, updates straight from GitHub"],
+"Die Dave Box enthält keine Spiele – bitte nur eigene Spiele, Shareware oder Freeware verwenden. Das fertige SD-Image folgt.":["Dave Box contains no games – please only use your own games, shareware or freeware. The finished SD image is coming."],
+"Quellcode auf GitHub →":["Source code on GitHub →"],
+"· Ideen werden spielbar. © 2026":["· Ideas become playable. © 2026"],
+"Gebaut mit":["Built with"]};
+var IDX={en:0};
+var links=root.querySelector('.dl-nav .dl-links');
+if(links&&!root.querySelector('.dl-lang')){var r=document.createElement('div');r.className='dl-rechts';links.parentNode.insertBefore(r,links);r.appendChild(links);
+  var g=document.createElement('div');g.className='dl-lang';g.innerHTML='<button type="button" data-l="de">DE</button><button type="button" data-l="en">EN</button>';r.appendChild(g);}
+function knoten(f){var w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),n;while(n=w.nextNode()){if(n.parentNode.closest('script,style'))continue;f(n);}}
+var sprache='de';
+function setze(l){sprache=l;var i=IDX[l];
+  knoten(function(n){if(n.deText===undefined){var k=n.nodeValue.replace(/\s+/g,' ').trim();if(!D[k])return;n.deText=n.nodeValue;n.deKey=k;}
+    n.nodeValue=(i===undefined)?n.deText:n.deText.replace(/\S[\s\S]*\S|\S/,D[n.deKey][i]);});
+  root.querySelectorAll('.dl-lang button').forEach(function(b){b.classList.toggle('on',b.dataset.l===l);});
+  document.documentElement.lang=l;}
+try{sprache=localStorage.getItem('dl-sprache')||'';}catch(e){}
+if(!/^(de|en)$/.test(sprache)){var b=(navigator.language||'de').slice(0,2).toLowerCase();sprache=/^(de|en)$/.test(b)?b:'en';}
+root.querySelectorAll('.dl-lang button').forEach(function(b){b.addEventListener('click',function(){setze(b.dataset.l);try{localStorage.setItem('dl-sprache',b.dataset.l);}catch(e){}});});
+setze(sprache);
+})();
+</script>
