@@ -1045,17 +1045,52 @@ async function spielInfo(s) {
   }
 }
 
-/** Video zum Spiel (YouTube, ohne Werbe-Cookies) in einem grossen Fenster. */
+/** Video zum Spiel (YouTube, ohne Werbe-Cookies) in einem grossen Fenster.
+ *  Gesteuert wird der Player von aussen (YouTube-IFrame-Schnittstelle per postMessage): Der schlanke
+ *  Browser cog erzeugt in fremden Rahmen keine Klicks, dort liesse sich nichts antippen. Darum startet
+ *  das Video von selbst (stumm, dann Ton an), und ein Tipp aufs Bild schaltet Pause/Weiter. */
 function videoAnsehen(video, spielname) {
-  const d = el(`<div class="video-gross"><iframe allow="autoplay; encrypted-media; fullscreen" allowfullscreen
-      referrerpolicy="strict-origin-when-cross-origin"></iframe><div class="video-quelle"></div></div>`);
-  $("iframe", d).src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(video.id)}?autoplay=1&rel=0&modestbranding=1&playsinline=1` +
+  const d = el(`<div class="video-gross"><div class="video-rahmen"><iframe allow="autoplay; encrypted-media; fullscreen" allowfullscreen
+      referrerpolicy="strict-origin-when-cross-origin"></iframe><button class="video-tipp" aria-label="Pause / Weiter"></button></div>
+      <div class="video-quelle"></div></div>`);
+  const rahmen = $("iframe", d), tipp = $(".video-tipp", d);
+  rahmen.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(video.id)}?autoplay=1&mute=1&enablejsapi=1` +
+    `&origin=${encodeURIComponent(location.origin)}&rel=0&modestbranding=1&playsinline=1&controls=0` +
     (video.start ? `&start=${Math.round(video.start)}` : "");
   $(".video-quelle", d).textContent = (video.titel || "") + (video.kanal ? "  ·  YouTube: " + video.kanal : "");
   // Ohne Internet bleibt der Rahmen leer – dann lieber ehrlich Bescheid sagen
   if (zustand.wlan && zustand.wlan.an === false) {
     d.innerHTML = '<p class="pk-leer" style="padding:40px;text-align:center">Für das Video braucht die Dave Box Internet (WLAN ist aus).</p>';
+    fenster({ titel: spielname + " – Video", inhalt: d, breite: 1000, modal: true, knoepfe: [{ text: "Schließen", haupt: true }] });
+    return;
   }
+  const befehl = (func, args = []) => {
+    try { rahmen.contentWindow.postMessage(JSON.stringify({ event: "command", func, args }), "*"); } catch (e) { /* Rahmen weg */ }
+  };
+  let spielt = true;
+  const zeigen = () => tipp.classList.toggle("pause", !spielt);
+  // Zustand vom Player mitlesen (1 = spielt, 2 = Pause, 0 = Ende)
+  const post = e => {
+    if (!d.isConnected) { removeEventListener("message", post); return; }
+    if (e.source !== rahmen.contentWindow) return;
+    let m; try { m = typeof e.data === "string" ? JSON.parse(e.data) : e.data; } catch (x) { return; }
+    const st = m && m.info && m.info.playerState;
+    if (typeof st === "number") { spielt = st === 1 || st === 3; zeigen(); }
+  };
+  addEventListener("message", post);
+  rahmen.addEventListener("load", () => {
+    // anmelden, damit der Player seinen Zustand schickt; dann starten und Ton an (mehrmals, bis er bereit ist)
+    [300, 1200, 2500, 4500].forEach(t => setTimeout(() => {
+      try { rahmen.contentWindow.postMessage(JSON.stringify({ event: "listening", id: 1, channel: "widget" }), "*"); } catch (e) { /* */ }
+      befehl("playVideo"); befehl("unMute"); befehl("setVolume", [100]);
+    }, t));
+  });
+  tipp.onclick = () => {
+    klang.klick();
+    befehl("unMute");
+    befehl(spielt ? "pauseVideo" : "playVideo");
+    spielt = !spielt; zeigen();
+  };
   fenster({ titel: spielname + " – Video", inhalt: d, breite: 1000, modal: true, knoepfe: [{ text: "Schließen", haupt: true }] });
 }
 
