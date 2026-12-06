@@ -39,6 +39,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+import pause
+
 MAX_SCHRITTE = 40
 MAX_SEKUNDEN = 600
 
@@ -217,18 +219,23 @@ class Fern:
     def bild(self, notausgang):
         """Screenshot ueber DOSBox (Strg+F5) -> PNG-Bytes oder None."""
         vorher = set(self.ordner.glob("*.png"))
-        if not notausgang.tasten([("kombi", ["strg", "f5"])]):
+        neu = []
+        # auf dem Pi steht waehrenddessen die Oberflaeche vorn: DOSBox nur fuer Strg+F5 nach vorn holen
+        with pause.KurzVorn():
+            if not notausgang.tasten([("kombi", ["strg", "f5"])]):
+                return None
+            for _ in range(40):
+                neu = [p for p in self.ordner.glob("*.png") if p not in vorher]
+                if neu:
+                    break
+                time.sleep(0.1)
+        if not neu:
             return None
-        for _ in range(40):
-            neu = [p for p in self.ordner.glob("*.png") if p not in vorher]
-            if neu:
-                time.sleep(0.25)              # fertig schreiben lassen
-                daten = neu[0].read_bytes()
-                for p in neu:
-                    p.unlink(missing_ok=True)
-                return daten
-            time.sleep(0.1)
-        return None
+        time.sleep(0.25)                      # fertig schreiben lassen
+        daten = neu[0].read_bytes()
+        for p in neu:
+            p.unlink(missing_ok=True)
+        return daten
 
     # ---------------------------------------------------------- Tastatur
     def _puffer(self):
@@ -484,6 +491,8 @@ class KiInstallation:
         if not fern.bereit():
             raise RuntimeError("DOSBox meldet sich nicht (HTTP-Schnittstelle). Ist DOSBox Staging 0.83 oder neuer da?")
         self._schlafen(2.5)
+        # Pi: die Oberflaeche mit Live-Bild und Schritten vorn lassen, DOSBox arbeitet dahinter
+        pause.oberflaeche_vorn()
 
     def _installer_starten(self, sid, fern):
         s = self._eintrag(sid)
@@ -671,7 +680,9 @@ class KiInstallation:
                 return "Getippt."
         # Das Programm holt die Tasten nicht aus dem BIOS-Puffer: als echte Tastendruecke schicken
         fern.puffer_leeren()
-        if SRV.STARTER.notausgang.tasten(echt):
+        with pause.KurzVorn():
+            ok = SRV.STARTER.notausgang.tasten(echt)
+        if ok:
             return "Getippt (als echte Tastendrücke, das Programm liest den Tastaturpuffer nicht)."
         return "Das Programm hat die Tasten nicht angenommen (vielleicht beschäftigt – erst warten)."
 

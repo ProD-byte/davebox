@@ -78,6 +78,41 @@ def _linux_befehl(*args):
 
 
 APP_IDS = ("dosbox", "dosbox-staging", "scummvm")
+# Fenster der Oberflaeche: cog (WPE WebKit, Standard auf dem Pi) oder Chromium
+OBERFLAECHE_IDS = ("com.igalia.Cog", "chromium")
+
+
+def _wlrctl():
+    return sys.platform != "win32" and shutil.which("wlrctl")
+
+
+def oberflaeche_vorn():
+    """Die Dave-Box-Oberflaeche nach vorn holen (Pi/Wayland)."""
+    return bool(_wlrctl()) and any(
+        _linux_befehl("wlrctl", "toplevel", "focus", f"app_id:{a}") for a in OBERFLAECHE_IDS)
+
+
+def spiel_vorn():
+    """Das Spielfenster nach vorn holen (Pi/Wayland), ohne es wiederherzustellen."""
+    return bool(_wlrctl()) and any(
+        _linux_befehl("wlrctl", "toplevel", "focus", f"app_id:{a}") for a in APP_IDS)
+
+
+class KurzVorn:
+    """Spielfenster nur fuer einen echten Tastendruck nach vorn, danach wieder die Oberflaeche.
+    Echte Tasten (uinput) gehen immer an das Fenster im Vordergrund. Am PC wirkungslos."""
+
+    def __enter__(self):
+        self.aktiv = spiel_vorn()
+        if self.aktiv:
+            time.sleep(0.2)              # labwc den Fokus wechseln lassen
+        return self
+
+    def __exit__(self, *_):
+        if self.aktiv:
+            time.sleep(0.1)
+            oberflaeche_vorn()
+        return False
 
 
 def fenster_weg(pid):
@@ -89,7 +124,7 @@ def fenster_weg(pid):
         return bool(fenster)
     if shutil.which("wlrctl"):
         ok = any(_linux_befehl("wlrctl", "toplevel", "minimize", f"app_id:{a}") for a in APP_IDS)
-        _linux_befehl("wlrctl", "toplevel", "focus", "app_id:chromium")
+        oberflaeche_vorn()
         return ok
     if shutil.which("xdotool"):
         return _linux_befehl("xdotool", "search", "--pid", str(pid), "windowminimize")

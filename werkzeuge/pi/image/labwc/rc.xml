@@ -12,8 +12,9 @@
     <raiseOnFocus>yes</raiseOnFocus>
   </focus>
   <windowRules>
-    <!-- alle Fenster: ohne Rahmen, maximiert -->
-    <windowRule identifier="*" serverDecoration="no" skipTaskbar="yes">
+    <!-- alle Fenster: ohne Rahmen, maximiert. Kein skipTaskbar: das versteckt die Fenster auch vor
+         wlrctl, dann klappen Pause (Spiel minimieren) und "KI installiert" (Oberflaeche vorn) nicht. -->
+    <windowRule identifier="*" serverDecoration="no">
       <action name="Maximize"/>
     </windowRule>
     <!-- Spiele (DOSBox, ScummVM) im Vollbild -->
