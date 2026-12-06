@@ -7,3 +7,4 @@ werkzeuge/pi/authorized_keys* text eol=lf
 *.ttf binary
 *.png binary
 *.jpg binary
+werkzeuge/pi/image/labwc/* text eol=lf

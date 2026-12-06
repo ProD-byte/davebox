@@ -1,0 +1,8 @@
+# Dave Box – wird von labwc beim Start der Sitzung ausgefuehrt.
+# 1. Bildschirm drehen / Touch (aus dem Anzeige-Baustein, falls eingerichtet)
+[ -f /etc/davebox/anzeige-sitzung.sh ] && sh /etc/davebox/anzeige-sitzung.sh
+# 2. Server in der Sitzung starten (bekommt Bild und Ton fuer DOSBox/ScummVM)
+systemctl --user import-environment WAYLAND_DISPLAY DISPLAY XDG_RUNTIME_DIR XDG_CURRENT_DESKTOP XDG_SESSION_TYPE
+systemctl --user restart davebox.service
+# 3. Oberflaeche im Vollbild
+/opt/davebox/werkzeuge/pi/image/kiosk.sh &

@@ -1,0 +1,3 @@
+# Dave Box – Umgebung der labwc-Sitzung
+XKB_DEFAULT_LAYOUT=de
+XDG_CURRENT_DESKTOP=labwc:wlroots

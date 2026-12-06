@@ -1,0 +1,24 @@
+# Dave Box – Server als Dienst der Benutzersitzung (systemd --user).
+# Laeuft in der grafischen Sitzung von "dave", damit DOSBox und ScummVM das Bild
+# (Wayland/labwc) und den Ton (pipewire) bekommen. Gestartet aus labwc/autostart.
+# Log ansehen:  journalctl --user -u davebox -f
+[Unit]
+Description=Dave Box Server
+After=pipewire.service wireplumber.service
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/davebox
+Environment=DAVEBOX_DATEN=%h/davebox
+Environment=PYTHONUNBUFFERED=1
+# SDL (DOSBox, ScummVM): Wayland bevorzugen, sonst Xwayland; feste Fensterkennung,
+# damit pause.py die Fenster per wlrctl findet (app_id "dosbox")
+Environment=SDL_VIDEODRIVER=wayland,x11
+Environment=SDL_VIDEO_WAYLAND_WMCLASS=dosbox
+Environment=SDL_VIDEO_X11_WMCLASS=dosbox
+ExecStart=/usr/bin/python3 /opt/davebox/server.py --port 8642
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=default.target

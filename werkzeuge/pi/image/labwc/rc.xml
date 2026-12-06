@@ -1,0 +1,39 @@
+<?xml version="1.0"?>
+<!-- Dave Box – labwc als Kiosk: keine Fensterrahmen, jedes Fenster bildschirmfuellend.
+     Anders als cage kann labwc Fenster minimieren und nach vorn holen (wlrctl),
+     das brauchen Pause, Tastatur im Spiel und "KI installiert". -->
+<labwc_config>
+  <core>
+    <decoration>server</decoration>
+    <gap>0</gap>
+  </core>
+  <focus>
+    <followMouse>no</followMouse>
+    <raiseOnFocus>yes</raiseOnFocus>
+  </focus>
+  <windowRules>
+    <!-- alle Fenster: ohne Rahmen, maximiert -->
+    <windowRule identifier="*" serverDecoration="no" skipTaskbar="yes">
+      <action name="Maximize"/>
+    </windowRule>
+    <!-- Spiele (DOSBox, ScummVM) im Vollbild -->
+    <windowRule identifier="dosbox*">
+      <action name="ToggleFullscreen"/>
+    </windowRule>
+    <windowRule identifier="scummvm*">
+      <action name="ToggleFullscreen"/>
+    </windowRule>
+  </windowRules>
+  <!-- kein Desktop-Menue per Rechtsklick, keine Standard-Tastenkuerzel (Alt+Tab bleibt) -->
+  <mouse>
+    <default/>
+    <context name="Root">
+      <mousebind button="Left" action="Press"/>
+      <mousebind button="Right" action="Press"/>
+      <mousebind button="Middle" action="Press"/>
+    </context>
+  </mouse>
+  <keyboard>
+    <keybind key="A-Tab"><action name="NextWindow"/></keybind>
+  </keyboard>
+</labwc_config>
