@@ -89,6 +89,25 @@ ersatz() {   # ersatz <fehlendes Paket> <Ersatz>
 }
 ersatz chromium chromium-browser
 ersatz 7zip p7zip-full
+# Chromium-Richtlinien fuer den Kiosk: kein Uebersetzer, kein Kennwort-Speichern, keine Hinweise.
+# (Startschalter wie --disable-features=Translate ignoriert Chromium inzwischen teils.)
+for d in /etc/chromium/policies/managed /etc/chromium-browser/policies/managed; do
+  install -d "$d"
+  cat > "$d/davebox.json" <<'POLICY'
+{
+  "TranslateEnabled": false,
+  "PasswordManagerEnabled": false,
+  "AutofillAddressEnabled": false,
+  "AutofillCreditCardEnabled": false,
+  "BrowserSignin": 0,
+  "SyncDisabled": true,
+  "PromotionsEnabled": false,
+  "DefaultBrowserSettingEnabled": false,
+  "MetricsReportingEnabled": false,
+  "SpellcheckEnabled": false
+}
+POLICY
+done
 for p in "${FEHLT[@]}"; do
   if [ -n "$p" ]; then warn "Paket $p liess sich nicht installieren."; fi
 done
@@ -217,6 +236,7 @@ pruefe "DOSBox Staging"        "[ -x $CODE/dosbox/linux/dosbox ]"
 pruefe "ScummVM"               "command -v scummvm || test -x /usr/games/scummvm"
 pruefe "labwc + wlrctl"        "command -v labwc && command -v wlrctl"
 pruefe "Chromium"              "command -v chromium || command -v chromium-browser"
+pruefe "Chromium ohne Uebersetzer" "[ -f /etc/chromium/policies/managed/davebox.json ]"
 pruefe "Lautstaerke (wpctl)"   "command -v wpctl"
 pruefe "WLAN (nmcli)"          "command -v nmcli"
 pruefe "Bluetooth"             "command -v bluetoothctl"
