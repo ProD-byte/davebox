@@ -66,6 +66,8 @@ say "Pakete installieren"
 PAKETE=(
   # Oberflaeche: labwc (Kiosk, kann Fenster wechseln), Steuerung, Drehung, Browser
   labwc wlrctl wlr-randr xwayland chromium fonts-dejavu fonts-noto-color-emoji
+  # schlanker Browser (WPE WebKit, ~200 MB weniger RAM als Chromium) mit Ton/Video fuer YouTube
+  cog gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav gstreamer1.0-pipewire
   # Ton
   pipewire pipewire-pulse pipewire-alsa wireplumber alsa-utils libspa-0.2-bluetooth
   # Netz, Bluetooth, Fernwartung
@@ -171,7 +173,7 @@ systemctl enable davebox-wlan-datei.service >/dev/null 2>&1
 # Notbremse: bei knappem Speicher zuerst Chromium beenden (der Kiosk startet ihn sofort neu),
 # nie Server, Oberflaeche, DOSBox oder SSH. Und Protokolle dauerhaft (fuer die Fehlersuche).
 cat > /etc/default/earlyoom <<'OOM'
-EARLYOOM_ARGS="-m 6 -s 10 -r 0 --prefer '^(chromium|chrome|7z|7zz)$' --avoid '^(labwc|python3|dosbox|scummvm|sshd|systemd|wayvnc|Xwayland)$'"
+EARLYOOM_ARGS="-m 6 -s 10 -r 0 --prefer '^(chromium|chrome|WPEWebProcess|7z|7zz)$' --avoid '^(labwc|python3|dosbox|scummvm|sshd|systemd|wayvnc|Xwayland)$'"
 OOM
 systemctl enable earlyoom >/dev/null 2>&1; systemctl restart earlyoom >/dev/null 2>&1 || true
 # Debian startet mit fluidsynth einen MIDI-Dienst fuer jeden Benutzer - DOSBox hat FluidSynth selbst
@@ -257,6 +259,7 @@ pruefe "DOSBox Staging"        "[ -x $CODE/dosbox/linux/dosbox ]"
 pruefe "ScummVM"               "command -v scummvm || test -x /usr/games/scummvm"
 pruefe "labwc + wlrctl"        "command -v labwc && command -v wlrctl"
 pruefe "Chromium"              "command -v chromium || command -v chromium-browser"
+pruefe "cog (schlanker Browser)" "command -v cog && gst-inspect-1.0 avdec_h264 >/dev/null"
 pruefe "Chromium ohne Uebersetzer" "[ -f /etc/chromium/policies/managed/davebox.json ]"
 pruefe "Lautstaerke (wpctl)"   "command -v wpctl"
 pruefe "WLAN (nmcli)"          "command -v nmcli"
