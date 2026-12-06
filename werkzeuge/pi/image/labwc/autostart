@@ -6,3 +6,7 @@ systemctl --user import-environment WAYLAND_DISPLAY DISPLAY XDG_RUNTIME_DIR XDG_
 systemctl --user restart davebox.service
 # 3. Oberflaeche im Vollbild
 /opt/davebox/werkzeuge/pi/image/kiosk.sh &
+# 4. Bekannte Bluetooth-Geraete (Lautsprecher, Controller) wieder verbinden –
+#    viele Lautsprecher verbinden sich nicht von selbst mit dem Pi
+( sleep 8; for m in $(bluetoothctl devices Trusted | awk '{print $2}'); do
+    bluetoothctl --timeout 10 connect "$m"; done ) >/dev/null 2>&1 &

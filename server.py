@@ -830,6 +830,16 @@ def addon_nach_inhalt(name, cds, dateien_ordner=None):
     return None
 
 
+def erweiterung_einordnen(eintrag, addon):
+    """Erweiterung merkt sich ihr Hauptspiel (die Oberflaeche zeigt sie direkt dahinter)
+    und uebernimmt dessen Art, solange sie noch keine eigene hat."""
+    eintrag["erweiterung_von"] = addon["id"]
+    if eintrag.get("genre") in (None, "", "Neu"):
+        haupt = next((x for x in lade_spiele() if x["id"] == addon["id"]), None)
+        if haupt and haupt.get("genre"):
+            eintrag["genre"] = haupt["genre"]
+
+
 def addon_nachtragen(eintrag):
     """Fuer Spiele, die schon vor dieser Erkennung hinzugefuegt wurden: Startet der Installer einer
     Erweiterung auf einem leeren C:, bekommt sie jetzt das C: des Hauptspiels (c_von, gespeichert)."""
@@ -846,10 +856,11 @@ def addon_nachtragen(eintrag):
     if not addon or not (LAUFWERKE / addon["c"]).is_dir():
         return None
     eintrag["c_von"] = addon["c"]
+    erweiterung_einordnen(eintrag, addon)
     spiele = lade_spiele()
     for s in spiele:
         if s["id"] == eintrag.get("id"):
-            s["c_von"] = addon["c"]
+            s.update({k: eintrag[k] for k in ("c_von", "erweiterung_von", "genre") if k in eintrag})
     speichere_spiele(spiele)
     sys.stderr.write(f"Erweiterung erkannt: {eintrag.get('id')} nutzt C: von {addon['name']}\n")
     return addon
@@ -1918,6 +1929,7 @@ def hinzufuegen_starten(daten):
         addon = daten["addon_von"] if "addon_von" in daten else r.get("addon_von")
         if addon and (LAUFWERKE / addon["c"]).is_dir():
             eintrag["c_von"] = addon["c"]          # Erweiterung: C: des Hauptspiels mitbenutzen
+            erweiterung_einordnen(eintrag, addon)
         c = c_wurzel(eintrag)
         c.mkdir(parents=True, exist_ok=True)
 

@@ -381,25 +381,46 @@ const ist_pseudo = s => s && (s.ordner_kachel || s.zurueck || s.download);
 
 const ZULETZT = "Weiterspielen";
 
+// Alphabetisch (ohne Der/Die/Das/The vorne), Erweiterungen direkt hinter ihrem Hauptspiel
+const titelSchluessel = n => (n || "").toLowerCase().replace(/^(der|die|das|the|a|an)\s+/, "");
+function hauptspielVon(s) {
+  if (s.erweiterung_von) return zustand.spiele.find(x => x.id === s.erweiterung_von && x.id !== s.id);
+  if (s.c_von) return zustand.spiele.find(x => x.c_ordner === s.c_von && x.id !== s.id);
+  return null;
+}
+function sortiert(liste) {
+  const schluessel = s => {
+    const h = hauptspielVon(s);
+    return h ? [titelSchluessel(h.name), 1, titelSchluessel(s.name)] : [titelSchluessel(s.name), 0, ""];
+  };
+  const k = new Map(liste.map(s => [s, schluessel(s)]));
+  const vgl = (a, b) => a.localeCompare(b, "de", { numeric: true, sensitivity: "base" });
+  return [...liste].sort((a, b) => {
+    const x = k.get(a), y = k.get(b);
+    return vgl(x[0], y[0]) || x[1] - y[1] || vgl(x[2], y[2]);
+  });
+}
+
 function gefiltert() {
   if (zustand.suche != null) return suchTreffer();      // Suchfeld offen (suche.js)
   if (zustand.filter === ZULETZT) {
     return zustand.spiele.filter(s => s.zuletzt).sort((a, b) => b.zuletzt - a.zuletzt);
   }
   if (zustand.filter !== "Alle") {
-    const l = zustand.spiele.filter(s => (s.genre || "Sonstiges") === zustand.filter);
+    const l = sortiert(zustand.spiele.filter(s => (s.genre || "Sonstiges") === zustand.filter));
     return ORDNER_GENRES.includes(zustand.filter) ? [{ zurueck: true, id: "_zurueck", name: "Zurück" }, ...l] : l;
   }
   const aus = zustand.downloads.map(d => ({ ...d, download: true, aufgabe: d.id, id: "_dl_" + d.id })), ordner = {};
-  zustand.spiele.forEach(s => {
+  const ordnerKacheln = [];
+  sortiert(zustand.spiele).forEach(s => {
     if (!ORDNER_GENRES.includes(s.genre)) { aus.push(s); return; }
     if (!ordner[s.genre]) {
       ordner[s.genre] = { ordner_kachel: true, id: "_ordner_" + s.genre, name: s.genre, genre: s.genre, inhalt: [] };
-      aus.push(ordner[s.genre]);
+      ordnerKacheln.push(ordner[s.genre]);
     }
     ordner[s.genre].inhalt.push(s);
   });
-  return aus;
+  return [...aus, ...ordnerKacheln];          // Sammel-Ordner (Demos) ans Ende
 }
 
 function ordnerOeffnen(genre) {
@@ -440,7 +461,10 @@ function zeichneFilter() {
   zustand.spiele.forEach(s => { const g = s.genre || "Sonstiges"; zaehl[g] = (zaehl[g] || 0) + 1; });
   // "Weiterspielen" ganz vorne, sobald schon etwas gespielt wurde (zuletzt gespielte zuerst)
   const gespielt = zustand.spiele.some(s => s.zuletzt);
-  const genres = [...(gespielt ? [ZULETZT] : []), "Alle", ...Object.keys(zaehl).sort((a, b) => zaehl[b] - zaehl[a])];
+  // Arten alphabetisch; "Neu" (noch nicht einsortiert) und Sammel-Arten wie Demoszene hinten
+  const hinten = g => (ORDNER_GENRES.includes(g) ? 2 : g === "Neu" || g === "Sonstiges" ? 1 : 0);
+  const arten = Object.keys(zaehl).sort((a, b) => hinten(a) - hinten(b) || a.localeCompare(b, "de"));
+  const genres = [...(gespielt ? [ZULETZT] : []), "Alle", ...arten];
   if (!gespielt && zustand.filter === ZULETZT) zustand.filter = "Alle";
   const f = $("#filter"); f.innerHTML = "";
   if (typeof suchLeiste === "function" && suchLeiste(f)) return;   // Suchfeld statt Reitern (suche.js)

@@ -67,7 +67,7 @@ PAKETE=(
   # Oberflaeche: labwc (Kiosk, kann Fenster wechseln), Steuerung, Drehung, Browser
   labwc wlrctl wlr-randr xwayland chromium fonts-dejavu fonts-noto-color-emoji
   # Ton
-  pipewire pipewire-pulse pipewire-alsa wireplumber alsa-utils
+  pipewire pipewire-pulse pipewire-alsa wireplumber alsa-utils libspa-0.2-bluetooth
   # Netz, Bluetooth, Fernwartung
   network-manager bluez openssh-server avahi-daemon
   # Werkzeuge der Box
