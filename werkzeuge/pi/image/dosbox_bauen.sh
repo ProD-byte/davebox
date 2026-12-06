@@ -21,9 +21,27 @@ say() { echo "[dosbox] $*"; }
 
 [ "$(id -u)" -eq 0 ] || { echo "Bitte als root starten (sudo)." >&2; exit 1; }
 
-if [ -x "$ZIEL/dosbox" ] && "$ZIEL/dosbox" --version 2>/dev/null | grep -q "version ${VERSION#v}"; then
-  say "DOSBox Staging ${VERSION#v} ist schon da ($ZIEL)."
-  exit 0
+# Selbst gebaute Bibliotheken (FluidSynth 2.5, munt, zlib-ng) neben DOSBox legen: das Programm
+# sucht sie per RUNPATH zuerst in $ZIEL/lib. Sonst laedt es Debians aeltere libfluidsynth.so.3
+# (gleicher Name, Version 2.4) und bricht beim Spielstart mit "undefined symbol" ab.
+libs_einbauen() {
+  mkdir -p "$ZIEL/lib"
+  for l in libfluidsynth.so.3 libmt32emu.so.2 libz-ng.so.2; do
+    [ -e "/usr/local/lib/$l" ] && cp -L "/usr/local/lib/$l" "$ZIEL/lib/$l"
+  done
+  return 0
+}
+# laeuft DOSBox wirklich? LD_BIND_NOW loest alle Symbole sofort auf (findet falsche Bibliotheken)
+dosbox_ok() {
+  [ -x "$ZIEL/dosbox" ] && LD_BIND_NOW=1 "$ZIEL/dosbox" --version 2>/dev/null | grep -q "version ${VERSION#v}"
+}
+
+if [ -x "$ZIEL/dosbox" ]; then
+  libs_einbauen
+  if dosbox_ok; then
+    say "DOSBox Staging ${VERSION#v} ist schon da ($ZIEL)."
+    exit 0
+  fi
 fi
 
 export DEBIAN_FRONTEND=noninteractive
@@ -134,7 +152,9 @@ mkdir -p "$ZIEL/licenses"; cp -r licenses/. "$ZIEL/licenses/" 2>/dev/null || tru
 cp LICENSE "$ZIEL/LICENSE" 2>/dev/null || true
 echo "DOSBox Staging $VERSION, gebaut am $(date +%F) aus https://github.com/dosbox-staging/dosbox-staging ($AUSGABE)" > "$ZIEL/HERKUNFT.txt"
 strip "$ZIEL/dosbox" 2>/dev/null || true
+libs_einbauen
 
+dosbox_ok || { say "FEHLER: DOSBox startet nicht (Bibliotheken?):"; LD_BIND_NOW=1 "$ZIEL/dosbox" --version; exit 1; }
 "$ZIEL/dosbox" --version | head -1
 cd /; rm -rf "$BAU"
 say "fertig."
