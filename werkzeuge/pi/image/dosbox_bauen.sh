@@ -84,6 +84,15 @@ if ! ls /usr/local/lib/cmake/MT32Emu* /usr/lib/*/cmake/MT32Emu* >/dev/null 2>&1;
   klein_bauen munt https://github.com/munt/munt.git libmt32emu_2_8_6 mt32emu \
     -Dlibmt32emu_SHARED=ON || true
 fi
+# DOSBox 0.83 braucht FluidSynth >= 2.5 (Portamento-Zeitmodus); Trixie hat 2.4
+if ! pkg-config --atleast-version=2.5 fluidsynth 2>/dev/null \
+   && [ ! -f /usr/local/lib/cmake/fluidsynth/FluidSynthConfig.cmake ]; then
+  klein_bauen fluidsynth https://github.com/FluidSynth/fluidsynth.git v2.5.7 . \
+    -Dosal=cpp11 -Denable-pulseaudio=off -Denable-jack=off -Denable-pipewire=off -Denable-sdl3=off \
+    -Denable-sdl2=off -Denable-readline=off -Denable-dbus=off -Denable-ladspa=off \
+    -Denable-libinstpatch=off -Denable-systemd=off || true
+fi
+[ -f /usr/local/lib/cmake/fluidsynth/FluidSynthConfig.cmake ] && EXTRA+=("-DFluidSynth_DIR=/usr/local/lib/cmake/fluidsynth")
 ldconfig
 IIR=/usr/lib/$(gcc -dumpmachine)/cmake/iir
 if [ -f "$IIR/iirTargets.cmake" ] && grep -q libiir_static "$IIR"/iirTargets-*.cmake 2>/dev/null \
