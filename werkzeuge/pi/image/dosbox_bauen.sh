@@ -47,9 +47,19 @@ git clone --depth 1 --branch "$VERSION" https://github.com/dosbox-staging/dosbox
 cd "$BAU/src"
 
 JOBS="$(nproc)"
-# Pi 5 mit 2 GB: nicht zu viele Compiler gleichzeitig, sonst geht der Speicher aus
+# Pi 5 mit 1–2 GB: wenige Compiler gleichzeitig und vorübergehend Auslagerungsdatei, sonst geht der Speicher aus
 SPEICHER_MB="$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)"
-if [ "$SPEICHER_MB" -lt 3000 ] && [ "$JOBS" -gt 2 ]; then JOBS=2; fi
+SWAP_MB="$(awk '/SwapTotal/ {print int($2/1024)}' /proc/meminfo)"
+if [ "$SPEICHER_MB" -lt 1500 ]; then JOBS=1
+elif [ "$SPEICHER_MB" -lt 3000 ] && [ "$JOBS" -gt 2 ]; then JOBS=2; fi
+HILFSSWAP=""
+if [ "$SPEICHER_MB" -lt 3000 ] && [ "$SWAP_MB" -lt 2000 ]; then
+  HILFSSWAP=/var/tmp/davebox-bau.swap
+  say "Nur ${SPEICHER_MB} MB RAM – lege vorübergehend 2 GB Auslagerung an."
+  fallocate -l 2G "$HILFSSWAP" && chmod 600 "$HILFSSWAP" && mkswap "$HILFSSWAP" >/dev/null && swapon "$HILFSSWAP" || HILFSSWAP=""
+fi
+aufraeumen() { if [ -n "$HILFSSWAP" ]; then swapoff "$HILFSSWAP" 2>/dev/null; rm -f "$HILFSSWAP"; fi; }
+trap aufraeumen EXIT
 
 AUSGABE=""
 say "Bauen mit den Systembibliotheken ($JOBS Kerne, dauert einige Minuten) …"
