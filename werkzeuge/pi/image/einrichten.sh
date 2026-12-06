@@ -48,6 +48,15 @@ als_benutzer() { sudo -u "$BENUTZER" -H "$@"; }
 
 say "Dave Box wird eingerichtet (Benutzer $BENUTZER, Log: $LOG)"
 
+# Der Pi hat keine Batterie-Uhr: ohne richtige Zeit lehnt apt die Paketquellen ab ("Not live until …")
+timedatectl set-ntp true >/dev/null 2>&1 || true
+for i in $(seq 1 60); do
+  [ "$(timedatectl show -p NTPSynchronized --value 2>/dev/null)" = "yes" ] && break
+  [ "$i" = 1 ] && echo "Warte auf die Uhrzeit aus dem Internet …"
+  sleep 2
+done
+[ "$(timedatectl show -p NTPSynchronized --value 2>/dev/null)" = "yes" ] || warn "Uhrzeit nicht synchronisiert ($(date)) – apt kann Paketquellen ablehnen."
+
 # ---------------------------------------------------------------- Pakete
 say "Paketlisten und Updates"
 apt-get update

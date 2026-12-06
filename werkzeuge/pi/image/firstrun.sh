@@ -124,6 +124,7 @@ ExecStart=/bin/bash -c 'for i in $(seq 1 60); do curl -fsSL https://raw.githubus
 [Install]
 WantedBy=multi-user.target
 UNIT
+systemctl enable systemd-time-wait-sync.service
 systemctl enable davebox-erststart.service
 
 # Sich selbst aus der Kernel-Kommandozeile entfernen
