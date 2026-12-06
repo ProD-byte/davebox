@@ -22,6 +22,9 @@ done
 
 if [ -n "$COG" ]; then
   export COG_PLATFORM_WL_VIEW_FULLSCREEN=1
+  # groesserer Tonpuffer: die Menue-Musik (WebAudio-Synthesizer) stottert sonst, sobald der Pi
+  # unter Last steht oder auslagert
+  export PULSE_LATENCY_MSEC=150
   while true; do
     "$COG" --platform=wl \
       --media-playback-requires-user-gesture=false \
