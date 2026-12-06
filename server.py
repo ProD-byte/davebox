@@ -48,8 +48,10 @@ ATTRAPPE = os.environ.get("DAVEBOX_ATTRAPPE") == "1" or sys.platform == "win32"
 DATEN = Path(os.environ.get("DAVEBOX_DATEN", HIER / "dev" if ATTRAPPE else "/home/dave/davebox"))
 SPIELE_JSON = DATEN / "spiele.json"
 # Zusatz-Pakete (z.B. der Offline-Uebersetzer ctranslate2/sentencepiece) duerfen im Datenordner liegen
+# vorn einreihen: sonst gewinnen Debians aeltere Pakete (z. B. typing_extensions ohne "Sentinel")
+# und "anthropic" laesst sich nicht laden
 if (DATEN / "pylibs").is_dir():
-    sys.path.append(str(DATEN / "pylibs"))
+    sys.path.insert(1, str(DATEN / "pylibs"))
 LAUFWERK_D = DATEN / "laufwerk_d"      # entspricht D: des alten DOS-PCs
 LAUFWERK_C = DATEN / "laufwerk_c"      # kleines C: fuer DOS-Werkzeuge
 CD_ORDNER = DATEN / "cd"
