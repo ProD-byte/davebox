@@ -542,10 +542,20 @@ def entpacken(archiv, ziel):
     if not programm:
         raise RuntimeError(f"Zum Auspacken von {archiv.suffix}-Dateien fehlt das Programm 7-Zip.")
     # -p- : nie nach einem Passwort fragen (sonst haengt es bei verschluesselten Archiven)
-    r = subprocess.run([programm, "x", "-y", "-p-", f"-o{ziel}", str(archiv)], capture_output=True, text=True,
+    # wenig Arbeitsspeicher (Pi mit 1-2 GB): nur ein Entpack-Thread, sonst friert der Pi ein
+    sparsam = ["-mmt1"] if _ram_mb() < 3000 else []
+    r = subprocess.run([programm, "x", "-y", "-p-", *sparsam, f"-o{ziel}", str(archiv)], capture_output=True, text=True,
                        encoding="utf-8", errors="replace")
     if r.returncode != 0:
         raise RuntimeError("Auspacken fehlgeschlagen: " + (r.stderr or r.stdout)[-300:])
+
+
+def _ram_mb():
+    try:
+        with open("/proc/meminfo") as f:
+            return int(f.readline().split()[1]) // 1024
+    except (OSError, ValueError, IndexError):
+        return 1 << 20   # Windows/unbekannt: genug
 
 
 def wurzel_ordner(ordner):

@@ -72,6 +72,8 @@ PAKETE=(
   network-manager polkitd bluez openssh-server avahi-daemon
   # Fernbedienung: Bildschirm live im Browser (nur ueber SSH-Tunnel erreichbar)
   wayvnc novnc python3-websockify
+  # Notbremse bei vollem Speicher (statt Einfrieren)
+  earlyoom
   # Werkzeuge der Box
   git curl 7zip util-linux libinput-tools
   python3 python3-pip python3-venv python3-evdev python3-pil
@@ -166,6 +168,16 @@ install -m 755 "$CODE/werkzeuge/pi/image/wlan-datei.sh" /usr/local/sbin/davebox-
 install -m 644 "$CODE/werkzeuge/pi/image/davebox-wlan-datei.service" /etc/systemd/system/
 systemctl enable davebox-wlan-datei.service >/dev/null 2>&1
 
+# Notbremse: bei knappem Speicher zuerst Chromium beenden (der Kiosk startet ihn sofort neu),
+# nie Server, Oberflaeche, DOSBox oder SSH. Und Protokolle dauerhaft (fuer die Fehlersuche).
+cat > /etc/default/earlyoom <<'OOM'
+EARLYOOM_ARGS="-m 6 -s 10 -r 0 --prefer '^(chromium|chrome|7z|7zz)$' --avoid '^(labwc|python3|dosbox|scummvm|sshd|systemd|wayvnc|Xwayland)$'"
+OOM
+systemctl enable earlyoom >/dev/null 2>&1; systemctl restart earlyoom >/dev/null 2>&1 || true
+install -d /var/log/journal
+systemd-tmpfiles --create --prefix /var/log/journal >/dev/null 2>&1 || true
+systemctl restart systemd-journald >/dev/null 2>&1 || true
+
 say "SSH"
 if [ -s "$HEIM/.ssh/authorized_keys" ] || [ -s "$CODE/werkzeuge/pi/authorized_keys" ]; then
   bash "$CODE/werkzeuge/pi_ssh_einrichten.sh" "$BENUTZER" || warn "SSH-Baustein meldet einen Fehler."
@@ -254,6 +266,8 @@ pruefe "Server-Code lesbar"    "python3 -c 'import ast,sys; ast.parse(open(sys.a
 pruefe "WLAN-Rechte (polkit)"    "[ -f /etc/polkit-1/rules.d/50-davebox-netz.rules ]"
 pruefe "WLAN-Rettungsdatei"     "systemctl is-enabled davebox-wlan-datei"
 pruefe "Fernbedienung (noVNC)"   "[ -d /usr/share/novnc ] && command -v wayvnc && ! systemctl is-enabled wayvnc.service"
+pruefe "Speicher-Notbremse"     "systemctl is-enabled earlyoom"
+pruefe "Protokolle dauerhaft"   "[ -d /var/log/journal ]"
 pruefe "Anmeldung tty1 an"       "systemctl is-enabled getty@tty1"
 pruefe "Autostart (labwc)"     "[ -f $HEIM/.config/labwc/autostart ]"
 

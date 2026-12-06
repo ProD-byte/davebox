@@ -4173,13 +4173,15 @@ class Handler(BaseHTTPRequestHandler):
         if not pfad.is_file():
             self.send_error(404)
             return
-        roh = pfad.read_bytes()
+        # stueckweise senden: Handbuch-PDFs koennen 100 MB+ haben, der Pi hat evtl. nur 1 GB RAM
+        groesse = pfad.stat().st_size
         self.send_response(200)
         self.send_header("Content-Type", TYPEN.get(pfad.suffix.lower(), "application/octet-stream"))
         self.send_header("Cache-Control", "no-store")
-        self.send_header("Content-Length", str(len(roh)))
+        self.send_header("Content-Length", str(groesse))
         self.end_headers()
-        self.wfile.write(roh)
+        with open(pfad, "rb") as f:
+            shutil.copyfileobj(f, self.wfile, 256 * 1024)
 
     def do_GET(self):
         url = urlparse(self.path)

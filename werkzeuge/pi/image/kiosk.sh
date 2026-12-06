@@ -14,6 +14,11 @@ while [ $i -lt 120 ]; do
 done
 
 PROFIL="$HOME/.config/davebox-chromium"
+# wenig Arbeitsspeicher (Pi mit 1-2 GB): Chromium sparsam, sonst friert der Pi beim Entpacken ein
+SPAR=()
+if [ "$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)" -lt 2500 ]; then
+  SPAR=(--enable-low-end-device-mode --renderer-process-limit=2 --disk-cache-size=33554432)
+fi
 while true; do
   # nach einem Absturz keine "Wiederherstellen?"-Leiste zeigen
   sed -i 's/"exited_cleanly":false/"exited_cleanly":true/; s/"exit_type":"[^"]*"/"exit_type":"Normal"/' \
