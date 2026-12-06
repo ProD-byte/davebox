@@ -195,7 +195,7 @@ als_benutzer env DAVEBOX_DATEN="$DATEN" python3 "$CODE/server.py" --demoszene \
 say "Pruefung"
 pruefe() { if eval "$2" >/dev/null 2>&1; then echo "  ok    $1"; else echo "  FEHLT $1"; WARNUNGEN+=("Pruefung: $1"); fi; }
 pruefe "DOSBox Staging"        "[ -x $CODE/dosbox/linux/dosbox ]"
-pruefe "ScummVM"               "command -v scummvm"
+pruefe "ScummVM"               "command -v scummvm || test -x /usr/games/scummvm"
 pruefe "labwc + wlrctl"        "command -v labwc && command -v wlrctl"
 pruefe "Chromium"              "command -v chromium || command -v chromium-browser"
 pruefe "Lautstaerke (wpctl)"   "command -v wpctl"

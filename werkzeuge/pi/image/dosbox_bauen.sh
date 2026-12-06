@@ -61,9 +61,44 @@ fi
 aufraeumen() { if [ -n "$HILFSSWAP" ]; then swapoff "$HILFSSWAP" 2>/dev/null; rm -f "$HILFSSWAP"; fi; }
 trap aufraeumen EXIT
 
+# Debian Trixie hat kein libmt32emu und kein zlib-ng, und libiir-dev verweist auf eine
+# fehlende statische Bibliothek. Die zwei fehlenden werden klein selbst gebaut
+# (nach /usr/local), fuer iir gibt es eine bereinigte CMake-Konfiguration.
+EXTRA=()
+klein_bauen() {   # klein_bauen <name> <git-url> <tag> <unterordner> [cmake-optionen...]
+  local name="$1" url="$2" tag="$3" sub="$4"; shift 4
+  say "$name $tag bauen …"
+  rm -rf "$BAU/$name"
+  git clone --depth 1 --branch "$tag" "$url" "$BAU/$name" >/dev/null 2>&1 \
+    && cmake -S "$BAU/$name/$sub" -B "$BAU/$name/bau" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+         -DCMAKE_INSTALL_PREFIX=/usr/local "$@" >"$BAU/$name.log" 2>&1 \
+    && cmake --build "$BAU/$name/bau" -j "$JOBS" >>"$BAU/$name.log" 2>&1 \
+    && cmake --install "$BAU/$name/bau" >>"$BAU/$name.log" 2>&1 \
+    || { say "  $name liess sich nicht bauen (siehe $BAU/$name.log)"; return 1; }
+}
+if ! pkg-config --exists zlib-ng 2>/dev/null; then
+  klein_bauen zlib-ng https://github.com/zlib-ng/zlib-ng.git 2.2.5 . \
+    -DZLIB_COMPAT=OFF -DZLIB_ENABLE_TESTS=OFF -DWITH_GTEST=OFF -DBUILD_SHARED_LIBS=ON || true
+fi
+if ! ls /usr/local/lib/cmake/MT32Emu* /usr/lib/*/cmake/MT32Emu* >/dev/null 2>&1; then
+  klein_bauen munt https://github.com/munt/munt.git libmt32emu_2_8_6 mt32emu \
+    -Dlibmt32emu_SHARED=ON || true
+fi
+ldconfig
+IIR=/usr/lib/$(gcc -dumpmachine)/cmake/iir
+if [ -f "$IIR/iirTargets.cmake" ] && grep -q libiir_static "$IIR"/iirTargets-*.cmake 2>/dev/null \
+   && [ ! -e "/usr/lib/$(gcc -dumpmachine)/libiir_static.a" ]; then
+  rm -rf "$BAU/iir-cmake"; cp -r "$IIR" "$BAU/iir-cmake"
+  # Pfad fest auf das echte Verzeichnis, Pruefung der fehlenden .a-Datei entfernen
+  sed -i "s|get_filename_component(_IMPORT_PREFIX \"\${CMAKE_CURRENT_LIST_FILE}\" PATH)|set(_IMPORT_PREFIX \"$IIR\")|" "$BAU/iir-cmake/iirTargets.cmake"
+  sed -i '/_cmake_import_check_targets iir::iir_static/d; /_cmake_import_check_files_for_iir::iir_static/d' "$BAU"/iir-cmake/iirTargets-*.cmake
+  EXTRA+=("-Diir_DIR=$BAU/iir-cmake")
+fi
+export PKG_CONFIG_PATH="/usr/local/lib/pkgconfig:/usr/local/lib/$(gcc -dumpmachine)/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+
 AUSGABE=""
 say "Bauen mit den Systembibliotheken ($JOBS Kerne, dauert einige Minuten) …"
-if cmake --preset=release-linux -DOPT_TESTS=OFF >"$BAU/cmake.log" 2>&1 \
+if cmake --preset=release-linux -DOPT_TESTS=OFF "${EXTRA[@]}" >"$BAU/cmake.log" 2>&1 \
    && cmake --build --preset=release-linux -j "$JOBS" >"$BAU/bau.log" 2>&1; then
   AUSGABE="build/release-linux"
 else
