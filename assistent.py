@@ -252,6 +252,42 @@ def iso_dateien(pfad, max_tiefe=3, max_anzahl=3000):
     return ergebnis
 
 
+def iso_kleine_dateien(pfad, max_groesse=2 << 20, max_tiefe=2, gesamt=24 << 20, endungen=None):
+    """Liest kleine Dateien einer CD -> [(pfad, bytes)], z. B. Installationsdaten zum Durchsuchen.
+    Hoechstens `gesamt` Bytes insgesamt; nur Dateien mit diesen Endungen (None = alle)."""
+    pfad = Path(pfad)
+    if pfad.suffix.lower() == ".cue":
+        datei, sektor, versatz = _cue_daten(pfad)
+    elif pfad.suffix.lower() == ".iso":
+        datei, sektor, versatz = pfad, 2048, 0
+    else:
+        datei = pfad
+        sektor, versatz = _rohformat(pfad)
+    if not datei or not Path(datei).exists():
+        return []
+    liste = [e for e in iso_dateien(pfad, max_tiefe=max_tiefe) if not e["ordner"] and 0 < e["groesse"] <= max_groesse
+             and (endungen is None or Path(e["pfad"]).suffix.lower() in endungen)]
+    liste.sort(key=lambda e: (e["pfad"].count("/"), e["groesse"]))
+    erg, summe = [], 0
+    with open(datei, "rb") as f:
+        for e in liste:
+            if summe + e["groesse"] > gesamt:
+                break
+            if sektor == 2048:
+                f.seek(e["lba"] * 2048)
+                daten = f.read(e["groesse"])
+            else:
+                teile, lba = [], e["lba"]
+                for _ in range((e["groesse"] + 2047) // 2048):
+                    f.seek(lba * sektor + versatz)
+                    teile.append(f.read(2048))
+                    lba += 1
+                daten = b"".join(teile)[:e["groesse"]]
+            erg.append((e["pfad"], daten))
+            summe += e["groesse"]
+    return erg
+
+
 def iso_auspacken(pfad, ziel, fortschritt=None):
     """Kopiert alle Dateien einer CD (ISO 9660) in einen Ordner – fuer ScummVM,
     das Spiele als Ordner braucht. fortschritt(prozent) wird zwischendurch gerufen."""

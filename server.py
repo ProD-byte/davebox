@@ -749,8 +749,6 @@ def addon_suchen(r):
     if r.get("dateien_ordner") and Path(r["dateien_ordner"]).is_dir():
         oben |= {d.name.upper() for d in Path(r["dateien_ordner"]).iterdir() if d.is_dir()}
     oben = {o for o in oben if len(o) >= 3 and o not in ALLGEMEINE_ORDNER}
-    if not oben:
-        return None
     eigener = assistent.name_vorschlag(r.get("name") or "").lower()
     for s in lade_spiele():
         if not s.get("c_ordner") or s.get("status") == "installieren" or s.get("engine") == "scummvm":
@@ -764,7 +762,97 @@ def addon_suchen(r):
         treffer = sorted(oben & auf_c)
         if treffer:
             return {"id": s["id"], "name": s["name"], "c": s.get("c_von") or s["c_ordner"], "ordner": treffer[0]}
+    return addon_nach_inhalt(r.get("name") or "", r.get("cds") or [], r.get("dateien_ordner"))
+
+
+# Startprogramme, die zu allgemein sind, um daran ein Hauptspiel zu erkennen
+ALLGEMEINE_PROGRAMME = {"INSTALL", "SETUP", "START", "GAME", "PLAY", "RUN", "GO", "MAIN", "MENU", "LOADER",
+                        "LOAD", "INTRO", "CONFIG", "SOUND", "SNDSETUP", "DOS4GW", "README", "HELP"}
+# Dateien, in denen ein Installer das Hauptspiel nennt (z. B. "WAR2.EXE fehlt")
+ERWEITERUNG_WORT = re.compile(r"(?i)\b(beyond|expansion|erweiterung|add-?on|zusatz|mission ?(pack|disk)|data ?disk|"
+                              r"scenario|szenari\w*|level ?pack|deeper dungeons)\b")
+_ADDON_ENDUNGEN = {".exe", ".com", ".ins", ".inf", ".dat", ".ini", ".cfg", ".bat", ".txt", ".scr", ".lst", ".msg"}
+
+
+def _name_woerter(name):
+    return {w[:5] for w in re.findall(r"[a-zäöüß]{4,}", assistent.name_vorschlag(name).lower())}
+
+
+def addon_nach_inhalt(name, cds, dateien_ordner=None):
+    """Erweiterungs-CDs ohne eigenen Spielordner (Warcraft II: Beyond the Dark Portal) erkennt man
+    daran, dass ihr Installer das Startprogramm des Hauptspiels nennt ("WAR2.EXE fehlt …").
+    Zur Sicherheit muessen die Namen ein Wort gemeinsam haben (Warcraft / Dungeon).
+    Rueckgabe wie addon_suchen oder None."""
+    eigener = assistent.name_vorschlag(name).lower()
+    woerter = _name_woerter(name)
+    kandidaten = []
+    for s in lade_spiele():
+        if not s.get("c_ordner") or s.get("status") == "installieren" or s.get("engine") == "scummvm" \
+                or s.get("windows") or not s.get("start"):
+            continue
+        if assistent.name_vorschlag(s["name"]).lower() == eigener or not (woerter & _name_woerter(s["name"])):
+            continue
+        if woerter <= _name_woerter(s["name"]):
+            continue        # "Warcraft II" neben "Warcraft II: Tides of Darkness": dasselbe Spiel
+        if s.get("c_von") or ERWEITERUNG_WORT.search(s["name"]):
+            continue        # selbst eine Erweiterung, kein Hauptspiel
+        prog = s["start"].upper()
+        if Path(prog).stem in ALLGEMEINE_PROGRAMME or len(Path(prog).stem) < 3:
+            continue
+        c = c_wurzel(s)
+        if c.is_dir() and any(c.iterdir()):
+            kandidaten.append((s, prog.encode("ascii", "ignore").lower()))
+    if not kandidaten:
+        return None
+    dateien = []
+    for cd in cds:
+        try:
+            dateien += assistent.iso_kleine_dateien(cd, endungen=_ADDON_ENDUNGEN)
+        except Exception:
+            continue
+    if dateien_ordner and Path(dateien_ordner).is_dir():
+        wurzel = Path(dateien_ordner)
+        for p in sorted(wurzel.rglob("*"), key=lambda p: len(p.parts))[:400]:
+            try:
+                if p.is_file() and p.suffix.lower() in _ADDON_ENDUNGEN and p.stat().st_size <= 2 << 20 \
+                        and len(p.relative_to(wurzel).parts) <= 2:
+                    dateien.append((p.relative_to(wurzel).as_posix(), p.read_bytes()))
+            except OSError:
+                continue
+    namen = {Path(p).name.upper() for p, _ in dateien}
+    for s, nadel in kandidaten:
+        if nadel.decode().upper() in namen:
+            continue        # die Quelle bringt das Programm selbst mit: eher das Spiel selbst
+        if any(nadel in daten.lower() for _, daten in dateien):
+            ordner = (s.get("ordner") or "").split("\\")[0].upper()
+            return {"id": s["id"], "name": s["name"], "c": s.get("c_von") or s["c_ordner"],
+                    "ordner": ordner or s["start"].upper()}
     return None
+
+
+def addon_nachtragen(eintrag):
+    """Fuer Spiele, die schon vor dieser Erkennung hinzugefuegt wurden: Startet der Installer einer
+    Erweiterung auf einem leeren C:, bekommt sie jetzt das C: des Hauptspiels (c_von, gespeichert)."""
+    if eintrag.get("c_von") or eintrag.get("status") != "installieren" or not eintrag.get("cds"):
+        return None
+    c = LAUFWERKE / eintrag["c_ordner"]
+    if c.is_dir() and any(c.iterdir()):
+        return None
+    try:
+        addon = addon_nach_inhalt(eintrag.get("name") or "", [str(CD_ORDNER / x) for x in eintrag["cds"]])
+    except Exception as e:
+        sys.stderr.write(f"Erweiterung pruefen ({eintrag.get('id')}): {e}\n")
+        return None
+    if not addon or not (LAUFWERKE / addon["c"]).is_dir():
+        return None
+    eintrag["c_von"] = addon["c"]
+    spiele = lade_spiele()
+    for s in spiele:
+        if s["id"] == eintrag.get("id"):
+            s["c_von"] = addon["c"]
+    speichere_spiele(spiele)
+    sys.stderr.write(f"Erweiterung erkannt: {eintrag.get('id')} nutzt C: von {addon['name']}\n")
+    return addon
 
 
 def soundkarte_angleichen(eintrag):
@@ -933,6 +1021,7 @@ def baue_dosbox_conf(eintrag, befehl, mounts_extra=None, nach_ende=None, schirm=
     if schirm:
         zeilen.append(f'mount {absturz.LAUFWERK} "{schirm}" > NUL')
     if eintrag.get("c_ordner"):
+        addon_nachtragen(eintrag)          # Erweiterung auf leerem C:? Dann das C: des Hauptspiels
         c = c_wurzel(eintrag)
         c.mkdir(parents=True, exist_ok=True)
         zeilen.append(f'mount c "{c}"')

@@ -92,6 +92,16 @@ class Anzeige:
         self._puffer = None
         return erg
 
+    def _sofort_drehen(self):
+        """Laufende Sitzung gleich mitdrehen (der Server laeuft in der labwc-Sitzung)."""
+        skript = Path("/etc/davebox/anzeige-sitzung.sh")
+        if self.attrappe or not skript.exists():
+            return
+        try:
+            subprocess.run(["sh", str(skript)], capture_output=True, timeout=15)
+        except Exception:  # noqa: BLE001 - spaetestens beim naechsten Start wirkt es
+            pass
+
     # ------------------------------------------------------------ oeffentlich
     def status(self, frisch=False):
         if not self._verfuegbar():
@@ -139,6 +149,7 @@ class Anzeige:
             erg = self._schreiben("einrichten", daten.get("id") or "auto", daten.get("port"))
         elif was == "drehen":
             erg = self._schreiben("drehen", int(daten.get("grad", 0)))
+            self._sofort_drehen()
         elif was == "kalibrieren":
             m = daten.get("matrix")
             if not isinstance(m, list) or len(m) != 6:

@@ -350,10 +350,10 @@ def nachziehen(sy, z, erk=None):
         or next((a["anschluss"] for a in erk["anzeigen"] if a["verbunden"]), "")
     skript = f"""#!/bin/sh
 # Dave Box: Bildschirm-Drehung fuer die Kiosk-Sitzung – erzeugt von davebox_anzeige.py.
-# Der Kiosk-Start ruft das auf, bevor Chromium startet. Nicht von Hand aendern.
+# Der Kiosk-Start ruft das auf, bevor Chromium startet, der Server nach jeder Aenderung
+# (dann sofort wirksam). Bei 0 Grad wird ausdruecklich zurueckgestellt. Nicht von Hand aendern.
 AUSGANG="{ausgang}"
 DREHUNG={z["drehung"]}
-[ "$DREHUNG" = 0 ] && exit 0
 if [ -n "$WAYLAND_DISPLAY" ] && command -v wlr-randr >/dev/null 2>&1; then
   [ -n "$AUSGANG" ] || AUSGANG=$(wlr-randr | awk 'NR==1{{print $1}}')
   wlr-randr --output "$AUSGANG" --transform {WLR[z["drehung"]]}
