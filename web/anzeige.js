@@ -152,9 +152,14 @@ function bildlageEinstellen(start, fertig) {
   const SCHRITT = 10, MAX = 400, SEITEN = ["links", "rechts", "oben", "unten"];
   const alt = { ...start };
   let r = { ...start };
-  const o = el(`<div class="bildlage"><div class="bildlage-rahmen"></div><div class="bildlage-mitte">
+  const o = el(`<div class="bildlage"><div class="bildlage-rahmen">
+        <div class="bildlage-kante links"><button class="knopf" data-kante="links" data-d="-1">◀</button><button class="knopf" data-kante="links" data-d="1">▶</button></div>
+        <div class="bildlage-kante rechts"><button class="knopf" data-kante="rechts" data-d="1">◀</button><button class="knopf" data-kante="rechts" data-d="-1">▶</button></div>
+        <div class="bildlage-kante oben"><button class="knopf" data-kante="oben" data-d="-1">▲</button><button class="knopf" data-kante="oben" data-d="1">▼</button></div>
+        <div class="bildlage-kante unten"><button class="knopf" data-kante="unten" data-d="1">▲</button><button class="knopf" data-kante="unten" data-d="-1">▼</button></div>
+      </div><div class="bildlage-mitte">
       <b>Bildlage einstellen</b>
-      <span>Der weiße Rahmen muss ringsum ganz zu sehen sein. Verschieben mit den Pfeilen, Größe mit + und −.</span>
+      <span>Der weiße Rahmen muss ringsum ganz zu sehen sein. Verschieben mit den Pfeilen hier, Größe mit + und −. Die Pfeile an jedem Rand schieben nur diese eine Kante.</span>
       <div class="bildlage-tasten">
         <button class="knopf" data-k="oben">▲</button>
         <div><button class="knopf" data-k="links">◀</button><button class="knopf" data-k="rechts">▶</button></div>
@@ -195,6 +200,10 @@ function bildlageEinstellen(start, fertig) {
   };
   addEventListener("keydown", taste, true);
   $$(".bildlage-tasten button, .bildlage-tasten2 button", o).forEach(b => b.onclick = () => schieben(b.dataset.k));
+  $$(".bildlage-kante button", o).forEach(b => b.onclick = () => {
+    const k = b.dataset.kante;
+    r = { ...r, [k]: begrenzen(r[k] + Number(b.dataset.d) * SCHRITT) }; klang.wahl(); malen();
+  });
   $('[data-k="null"]', o).onclick = () => { r = { links: 0, rechts: 0, oben: 0, unten: 0 }; klang.wahl(); malen(); };
   $('[data-k="ab"]', o).onclick = schliessen;
   $('[data-k="ok"]', o).onclick = () => { schliessen(); fertig(SEITEN.map(x => r[x])); };
