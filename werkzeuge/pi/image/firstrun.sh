@@ -81,15 +81,25 @@ NM
   # Datei mit Passwort sofort wieder loeschen (liegt auf der FAT-Partition)
   shred -u "$WLANDATEI" 2>/dev/null || rm -f "$WLANDATEI"
 fi
-# WLAN freigeben (Pi OS sperrt es, solange kein Land gesetzt ist)
+# WLAN einschalten: Pi OS liefert NetworkManager mit "WLAN aus" aus und stellt die rfkill-Sperre wieder her
+install -d /var/lib/NetworkManager
+printf '[main]
+NetworkingEnabled=true
+WirelessEnabled=true
+WWANEnabled=true
+' > /var/lib/NetworkManager/NetworkManager.state
+for f in /var/lib/systemd/rfkill/*wlan*; do [ -e "$f" ] && echo 0 > "$f"; done
+grep -q "cfg80211.ieee80211_regdom" $BOOT/cmdline.txt || sed -i 's/$/ cfg80211.ieee80211_regdom=DE/' $BOOT/cmdline.txt
 cat > /etc/systemd/system/davebox-wlan-an.service <<'UNIT'
 [Unit]
-Description=Dave Box: WLAN freigeben (Land DE)
-Before=NetworkManager.service
+Description=Dave Box: WLAN einschalten (Land DE)
+After=NetworkManager.service
+Wants=NetworkManager.service
 [Service]
 Type=oneshot
 ExecStart=-/usr/sbin/rfkill unblock wifi
 ExecStart=-/usr/sbin/iw reg set DE
+ExecStart=-/usr/bin/nmcli radio wifi on
 [Install]
 WantedBy=multi-user.target
 UNIT
