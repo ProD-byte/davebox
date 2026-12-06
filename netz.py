@@ -51,9 +51,24 @@ class Wlan:
                 return f[0]
         return None
 
-    def _bekannte(self):
+    def _profile(self):
+        """SSID -> Namen der gespeicherten WLAN-Profile. Der Profilname ist oft nicht die SSID
+        (z. B. "davebox-wlan" aus der Ersteinrichtung oder "Heimnetz 1")."""
         _, aus, _ = _lauf(["nmcli", "-t", "-f", "NAME,TYPE", "connection", "show"], 5)
-        return {f[0] for f in map(_felder, aus.splitlines()) if len(f) >= 2 and f[1] == "802-11-wireless"}
+        profile = {}
+        for f in map(_felder, aus.splitlines()):
+            if len(f) >= 2 and f[1] == "802-11-wireless":
+                _, ssid, _ = _lauf(["nmcli", "-g", "802-11-wireless.ssid", "connection", "show", "id", f[0]], 5)
+                profile.setdefault(ssid.strip() or f[0], []).append(f[0])
+        return profile
+
+    def _bekannte(self):
+        return set(self._profile())
+
+    def _aktiv(self):
+        """Name des gerade aktiven WLAN-Profils (oder None)."""
+        _, aus, _ = _lauf(["nmcli", "-t", "-f", "NAME,TYPE", "connection", "show", "--active"], 5)
+        return next((f[0] for f in map(_felder, aus.splitlines()) if len(f) >= 2 and f[1] == "802-11-wireless"), None)
 
     # ---------------------------------------------------------- Status (fuer die Leiste, gepuffert)
     def status(self):
@@ -151,22 +166,38 @@ class Wlan:
             self._a_bekannt.add(ssid)
             self._a_verbunden = ssid
             return self.status()
-        if ssid in self._bekannte() and not kennwort:
-            befehl = ["nmcli", "connection", "up", "id", ssid]
+        profile = self._profile()
+        vorher = self._aktiv()
+        alte = profile.get(ssid, [])
+        if alte and not kennwort:
+            code, aus, fehler = _lauf(["nmcli", "connection", "up", "id", alte[0]], 45)
+            neu_name = None
         else:
-            if ssid in self._bekannte():                      # neues Kennwort: altes Profil ersetzen
-                _lauf(["nmcli", "connection", "delete", "id", ssid], 10)
-            befehl = ["nmcli", "device", "wifi", "connect", ssid]
+            # Neues Profil unter eigenem Namen anlegen. Alte Profile (auch das laufende!) bleiben,
+            # bis das neue wirklich verbunden ist - ein Tippfehler kappt so nie das Netz.
+            neu_name = f"{ssid} (Dave Box)"
+            if neu_name in alte:
+                _lauf(["nmcli", "connection", "delete", "id", neu_name], 10)
+                alte = [a for a in alte if a != neu_name]
+            befehl = ["nmcli", "device", "wifi", "connect", ssid, "name", neu_name]
             if kennwort:
                 befehl += ["password", kennwort]
             if verborgen:
                 befehl += ["hidden", "yes"]
-        code, aus, fehler = _lauf(befehl, 45)
+            code, aus, fehler = _lauf(befehl, 45)
+            if not code:
+                for a in alte:                                   # erst jetzt die alten ersetzen
+                    _lauf(["nmcli", "connection", "delete", "id", a], 10)
         self._neu()
         if code:
+            if neu_name:                                         # misslungenes Profil weg, altes Netz zurueck
+                _lauf(["nmcli", "connection", "delete", "id", neu_name], 10)
+            if vorher:
+                _lauf(["nmcli", "connection", "up", "id", vorher], 45)
             text = (fehler or aus).lower()
+            if "not authorized" in text or "insufficient privileges" in text:
+                raise RuntimeError("Die Dave Box darf das WLAN nicht ändern (Rechte fehlen – Einrichtung neu laufen lassen).")
             if "secrets were required" in text or "802-1x" in text or "password" in text:
-                _lauf(["nmcli", "connection", "delete", "id", ssid], 10)
                 raise RuntimeError("Das Kennwort stimmt nicht.")
             if "no network with ssid" in text:
                 raise RuntimeError("Das Netz ist nicht mehr zu sehen.")
@@ -188,7 +219,8 @@ class Wlan:
             if self._a_verbunden == ssid:
                 self._a_verbunden = None
             return self.status()
-        _lauf(["nmcli", "connection", "delete", "id", ssid], 10)
+        for name in self._profile().get(ssid, [ssid]):
+            _lauf(["nmcli", "connection", "delete", "id", name], 10)
         return self._jetzt()
 
 

@@ -69,7 +69,7 @@ PAKETE=(
   # Ton
   pipewire pipewire-pulse pipewire-alsa wireplumber alsa-utils libspa-0.2-bluetooth
   # Netz, Bluetooth, Fernwartung
-  network-manager bluez openssh-server avahi-daemon
+  network-manager polkitd bluez openssh-server avahi-daemon
   # Werkzeuge der Box
   git curl 7zip util-linux libinput-tools
   python3 python3-pip python3-venv python3-evdev python3-pil
@@ -128,6 +128,18 @@ chmod 440 /etc/sudoers.d/davebox
 visudo -cf /etc/sudoers.d/davebox >/dev/null || { rm -f /etc/sudoers.d/davebox; warn "sudo-Regel fehlerhaft – entfernt."; }
 
 # ---------------------------------------------------------------- Bausteine aus dem Repo
+# WLAN aus der Oberflaeche aendern: der Server laeuft als user-Dienst und gilt fuer polkit
+# nicht als "aktive Sitzung" -> NetworkManager wuerde "Not authorized" melden.
+install -d /etc/polkit-1/rules.d
+cat > /etc/polkit-1/rules.d/50-davebox-netz.rules <<'POLKIT'
+// Dave Box: Mitglieder von netdev duerfen NetworkManager steuern (WLAN waehlen, Profile anlegen)
+polkit.addRule(function(action, subject) {
+  if (action.id.indexOf("org.freedesktop.NetworkManager.") === 0 && subject.isInGroup("netdev")) {
+    return polkit.Result.YES;
+  }
+});
+POLKIT
+
 say "SSH"
 if [ -s "$HEIM/.ssh/authorized_keys" ] || [ -s "$CODE/werkzeuge/pi/authorized_keys" ]; then
   bash "$CODE/werkzeuge/pi_ssh_einrichten.sh" "$BENUTZER" || warn "SSH-Baustein meldet einen Fehler."
@@ -207,6 +219,7 @@ pruefe "7-Zip"                 "command -v 7zz || command -v 7z"
 pruefe "uinput fuer Gamepads"  "[ -f /etc/udev/rules.d/60-davebox-uinput.rules ]"
 pruefe "sudo-Regel"            "[ -f /etc/sudoers.d/davebox ]"
 pruefe "Server-Code lesbar"    "python3 -c 'import ast,sys; ast.parse(open(sys.argv[1]).read())' $CODE/server.py"
+pruefe "WLAN-Rechte (polkit)"    "[ -f /etc/polkit-1/rules.d/50-davebox-netz.rules ]"
 pruefe "Anmeldung tty1 an"       "systemctl is-enabled getty@tty1"
 pruefe "Autostart (labwc)"     "[ -f $HEIM/.config/labwc/autostart ]"
 
