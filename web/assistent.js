@@ -752,10 +752,11 @@ function archivFenster(start) {
     }
     $(".netz-mehr", liste)?.remove();
     erg.treffer.forEach(t => {
-      const b = el(`<button class="netz-kachel"><div class="nk-bild"><img loading="lazy" alt=""></div><div class="nk-titel kein-tr"></div><div class="nk-neben"></div></button>`);
+      const b = el(`<button class="netz-kachel"><div class="nk-bild"><img loading="lazy" alt=""><div class="nk-voll kein-tr"></div></div><div class="nk-titel kein-tr"></div><div class="nk-neben"></div></button>`);
       const img = $("img", b);
       img.src = t.bild; img.onerror = () => { img.src = SYMBOLE[t.demo ? "ton" : "spiele"]; img.classList.add("ersatz"); };
       $(".nk-titel", b).textContent = t.titel;
+      $(".nk-voll", b).textContent = t.titel;
       $(".nk-neben", b).textContent = [t.jahr, t.quelle === "scummvm" ? (t.gruppe.includes("Deutsch") ? "auch auf Deutsch" : "") : t.gruppe,
         t.art && t.art !== "software" ? ({ texts: "Text/Buch", movies: "Film", audio: "Ton", image: "Bilder", data: "Daten" }[t.art] || t.art) : "",
         t.downloads ? t.downloads.toLocaleString("de-DE") + "× geladen" : ""].filter(Boolean).join(" · ");
@@ -763,6 +764,8 @@ function archivFenster(start) {
       b.onclick = () => { klang.wahl(); $$(".netz-kachel", liste).forEach(x => x.classList.remove("gewaehlt")); b.classList.add("gewaehlt"); auswahl = t; kLaden.disabled = false; };
       b.ondblclick = () => t.demo ? demoAusArchiv(t) : archivDateiWahl(t);
       liste.appendChild(b);
+      // abgeschnittener Name: beim Zeigen/Auswaehlen ganz ueber dem Bild einblenden
+      requestAnimationFrame(() => { const ti = $(".nk-titel", b); b.classList.toggle("lang", ti.scrollHeight > ti.clientHeight + 8); });
     });
     const da = $$(".netz-kachel", liste).length;
     anzahlFeld.textContent = erg.anzahl ? `${da < erg.anzahl ? da + " von " : ""}${erg.anzahl.toLocaleString("de-DE")} ${erg.anzahl === 1 ? "Treffer" : "Treffern"}`.replace(/^(\d[\d.]*) Treffern$/, "$1 Treffer") : "";

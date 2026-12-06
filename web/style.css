@@ -394,6 +394,11 @@ label.check.unten { align-self: end; padding-bottom: 8px; }
 .nk-bild { aspect-ratio: 16 / 10; background: #222; display: flex; align-items: center; justify-content: center; overflow: hidden; margin-bottom: 6px; }
 .nk-bild img { width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
 .nk-bild img.ersatz { width: 48px; height: 48px; object-fit: contain; opacity: .7; }
+/* voller Name ueber dem Bild, wenn er unten abgeschnitten ist (Zeigen oder Auswaehlen) */
+.nk-bild { position: relative; }
+.nk-voll { position: absolute; inset: 0; display: none; align-items: flex-end; padding: 8px; color: #fff; font-size: 17px; font-weight: 700; line-height: 1.2;
+  background: linear-gradient(to top, rgba(0,0,0,.88) 0%, rgba(0,0,0,.7) 60%, rgba(0,0,0,.35) 100%); overflow: hidden; text-align: left; }
+.netz-kachel.lang:hover .nk-voll, .netz-kachel.lang.gewaehlt .nk-voll, .netz-kachel.lang:focus-visible .nk-voll { display: flex; }
 .nk-titel { font-size: 18px; font-weight: 700; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .nk-neben { font-size: 14px; color: #8b8475; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .netz-kachel.gewaehlt .nk-neben { color: #cfe6f0; }
