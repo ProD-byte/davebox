@@ -986,6 +986,16 @@ img.art.scheibe-foto { object-fit: contain; image-rendering: auto; }
 .kalib-knoepfe { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); display: flex; gap: 16px; }
 .kalib-knoepfe .knopf { min-height: 64px; min-width: 170px; font-size: 22px; }
 .kalib-knoepfe.versteckt { display: none; }
+.bildlage { position: fixed; inset: 0; z-index: 5000; background: #0b1626; color: #fff; user-select: none; font-family: var(--schrift); }
+.bildlage-rahmen { position: absolute; inset: 0; border: 6px solid #fff; box-shadow: inset 0 0 0 3px var(--orange); pointer-events: none; }
+.bildlage-mitte { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; max-width: 80%; font-size: clamp(15px, 2vw, 22px); }
+.bildlage-mitte > b { font-size: 1.4em; color: var(--gelb); }
+.bildlage-tasten { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.bildlage-tasten div, .bildlage-tasten2, .bildlage-knoepfe { display: flex; gap: 12px; justify-content: center; }
+.bildlage-tasten div { gap: 84px; }
+.bildlage .knopf { min-height: 60px; min-width: 76px; font-size: 22px; }
+.bildlage-knoepfe .knopf { min-width: 150px; }
+.bildlage-werte { opacity: .75; }
 
 /* ---------- Touch-Bedienung (touch.js setzt html.touch) ---------- */
 html, body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }

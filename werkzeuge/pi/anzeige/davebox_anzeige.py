@@ -17,6 +17,7 @@ Aufruf (als root fuer alles, was schreibt):
   davebox_anzeige.py status                      Erkennung + Zustand als JSON
   davebox_anzeige.py einrichten [--modell ID] [--port dsi0|dsi1] [--trocken]
   davebox_anzeige.py drehen 0|90|180|270
+  davebox_anzeige.py rand LINKS RECHTS OBEN UNTEN   Bildlage (HDMI-Rand in Pixeln, nach Neustart)
   davebox_anzeige.py kalibrieren "a b c d e f"   Korrektur (im Bildschirmraum gemessen)
   davebox_anzeige.py kalibrieren --zuruecksetzen
   davebox_anzeige.py modelle                     Datenbank kurz auflisten
@@ -51,6 +52,11 @@ DREH_MATRIX = {
     180: [-1, 0, 1, 0, -1, 1],
     270: [0, 1, 0, -1, 0, 1],
 }
+# Bildlage (HDMI): schwarzer Rand je Seite in Pixeln -> video=...,margin_left=... in cmdline.txt
+RAND_SEITEN = ("links", "rechts", "oben", "unten")
+RAND_KERNEL = {"links": "margin_left", "rechts": "margin_right", "oben": "margin_top", "unten": "margin_bottom"}
+RAND_MAX = 400
+
 # Drehung -> Wayland-Transform (wlr-randr) und xrandr-Name
 WLR = {0: "normal", 90: "90", 180: "180", 270: "270"}
 XRANDR = {0: "normal", 90: "right", 180: "inverted", 270: "left"}
@@ -328,6 +334,9 @@ def zustand_lesen(sy):
     z.setdefault("kalibrierung", DREH_MATRIX[0])
     z.setdefault("port", "dsi1")
     z.setdefault("modell", None)
+    z.setdefault("rand", {})
+    for k in RAND_SEITEN:
+        z["rand"].setdefault(k, 0)
     return z
 
 
@@ -400,9 +409,39 @@ def einrichten(sy, modell=None, port=None, trocken=False):
     if trocken:
         return {"config_txt": config_setzen(sy, zeilen, aus, trocken=True), "modell": e and e["id"], "cmdline": cmd}
     neu_boot = config_setzen(sy, zeilen, aus)
-    neu_boot |= cmdline_video(sy, cmd)
+    neu_boot |= cmdline_video(sy, video_mit_rand(z, erk, cmd))
     nachziehen(sy, z, erk)
     return {"ok": True, "modell": e and e["id"], "overlays": zeilen, "neustart_noetig": neu_boot}
+
+
+def video_mit_rand(z, erk, cmd):
+    """Haengt die Raender an den video=-Eintrag des HDMI-Ausgangs (oder legt ihn an)."""
+    rand = {k: int(z["rand"].get(k, 0)) for k in RAND_SEITEN}
+    if not any(rand.values()):
+        return cmd
+    zusatz = ",".join(f"{RAND_KERNEL[k]}={v}" for k, v in rand.items() if v)
+    if cmd:
+        return cmd + "," + zusatz
+    hd = next((a for a in erk["anzeigen"] if a["art"] == "hdmi" and a["verbunden"]), None)
+    if not hd:
+        return None
+    modus = (hd.get("modi") or [None])[0] or (hd.get("edid") or {}).get("bevorzugt")
+    if not modus:
+        return None
+    return f"video={hd['anschluss']}:{modus}," + zusatz
+
+
+def rand_setzen(sy, werte):
+    """werte: links rechts oben unten (Pixel). Wirkt nach einem Neustart."""
+    w = [int(x) for x in werte]
+    if len(w) != 4 or any(v < 0 or v > RAND_MAX for v in w):
+        raise RuntimeError(f"Der Rand muss je Seite zwischen 0 und {RAND_MAX} Pixeln liegen.")
+    z = zustand_lesen(sy)
+    z["rand"] = dict(zip(RAND_SEITEN, w))
+    nachziehen(sy, z)
+    erg = einrichten(sy)
+    erg["rand"] = z["rand"]
+    return erg
 
 
 def drehen(sy, grad):
@@ -453,6 +492,8 @@ def main(argv=None):
     e.add_argument("--trocken", action="store_true", help="nur zeigen, nichts schreiben")
     d = sub.add_parser("drehen")
     d.add_argument("grad", type=int, choices=[0, 90, 180, 270])
+    r = sub.add_parser("rand", help="Bildlage: Rand links rechts oben unten in Pixeln")
+    r.add_argument("werte", nargs=4, type=int)
     k = sub.add_parser("kalibrieren")
     k.add_argument("matrix", nargs="?")
     k.add_argument("--zuruecksetzen", action="store_true")
@@ -474,6 +515,8 @@ def main(argv=None):
                 return 0
         elif a.befehl == "drehen":
             erg = drehen(sy, a.grad)
+        elif a.befehl == "rand":
+            erg = rand_setzen(sy, a.werte)
         else:
             if not a.zuruecksetzen and not a.matrix:
                 ap.error("Matrix oder --zuruecksetzen angeben")

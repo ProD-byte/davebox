@@ -65,6 +65,8 @@ class Anzeige:
                 erg = self.mod.einrichten(sy, *rest)
             elif befehl == "drehen":
                 erg = self.mod.drehen(sy, *rest)
+            elif befehl == "rand":
+                erg = self.mod.rand_setzen(sy, *rest)
             else:
                 erg = self.mod.kalibrieren(sy, *rest)
         else:
@@ -78,6 +80,8 @@ class Anzeige:
                        + (["--port", rest[1]] if len(rest) > 1 and rest[1] else [])
             elif befehl == "drehen":
                 cmd += ["drehen", str(rest[0])]
+            elif befehl == "rand":
+                cmd += ["rand"] + [str(int(v)) for v in rest[0]]
             else:
                 cmd += ["kalibrieren"] + ([" ".join(map(str, rest[0]))] if rest and rest[0] else ["--zuruecksetzen"])
             r = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
@@ -150,6 +154,11 @@ class Anzeige:
         elif was == "drehen":
             erg = self._schreiben("drehen", int(daten.get("grad", 0)))
             self._sofort_drehen()
+        elif was == "rand":
+            w = daten.get("rand")
+            if not isinstance(w, list) or len(w) != 4:
+                raise RuntimeError("Ungültige Bildlage.")
+            erg = self._schreiben("rand", [int(v) for v in w])
         elif was == "kalibrieren":
             m = daten.get("matrix")
             if not isinstance(m, list) or len(m) != 6:
@@ -164,8 +173,8 @@ class Anzeige:
             erg = {"ok": True}
         else:
             raise RuntimeError("Unbekannte Aktion.")
-        if was != "demo_zuruecksetzen":
-            # config.txt wirkt erst nach dem Neustart, Drehung/Touch-Matrix beim naechsten Start der Oberflaeche
+        if was not in ("demo_zuruecksetzen", "drehen"):
+            # config.txt/cmdline.txt wirken erst nach dem Neustart (Drehung wirkt sofort)
             self.neustart_noetig = True
         st = self.status(frisch=True)
         st["ergebnis"] = erg

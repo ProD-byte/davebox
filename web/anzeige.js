@@ -101,6 +101,17 @@ function anzeigeFenster() {
     });
     box.appendChild(dr);
 
+    // ---- Bildlage (HDMI): Bild verschieben/verkleinern, passend zu Gehaeuse und Monitor
+    if (verbunden.some(a => a.art === "hdmi")) {
+      const r = st.zustand.rand || { links: 0, rechts: 0, oben: 0, unten: 0 };
+      const bl = el(`<div class="anzeige-abschnitt"><h3>Bildlage <small>(Bild verschieben oder verkleinern, passend zu Gehäuse und Monitor)</small></h3>
+          <div class="anzeige-reihe"><button class="knopf haupt gross-touch">Bildlage einstellen</button><span class="anzeige-matrix"></span></div></div>`);
+      $(".anzeige-matrix", bl).textContent = Object.values(r).some(v => v)
+        ? `Rand: links ${r.links}, rechts ${r.rechts}, oben ${r.oben}, unten ${r.unten} Pixel` : "kein Rand eingestellt";
+      $("button", bl).onclick = () => { klang.klick(); bildlageEinstellen(r, w => senden({ aktion: "rand", rand: w }, true)); };
+      box.appendChild(bl);
+    }
+
     // ---- Display-Modell (wichtig fuer DSI, die sich nicht selbst melden)
     const mo = el(`<div class="anzeige-abschnitt"><h3>Display-Modell <small>(für Displays am Flachbandkabel nötig)</small></h3>
         <div class="anzeige-reihe"><select class="anzeige-wahl"></select>
@@ -130,6 +141,64 @@ function anzeigeFenster() {
   }
   laden();
   return f;
+}
+
+/* ---------------------------------------------------------------- Bildlage
+   Vollbild mit Rahmen: Mit den Pfeilen schiebt man das Bild, mit +/- macht man es
+   kleiner/groesser, bis der Rahmen ringsum ganz zu sehen ist (z. B. im Gehaeuse-Ausschnitt).
+   Die Vorschau verschiebt nur den Rahmen; der Pi uebernimmt es als Rand (cmdline.txt)
+   beim naechsten Start - dann gilt es fuer alles, auch DOSBox und ScummVM. */
+function bildlageEinstellen(start, fertig) {
+  const SCHRITT = 10, MAX = 400, SEITEN = ["links", "rechts", "oben", "unten"];
+  const alt = { ...start };
+  let r = { ...start };
+  const o = el(`<div class="bildlage"><div class="bildlage-rahmen"></div><div class="bildlage-mitte">
+      <b>Bildlage einstellen</b>
+      <span>Der weiße Rahmen muss ringsum ganz zu sehen sein. Verschieben mit den Pfeilen, Größe mit + und −.</span>
+      <div class="bildlage-tasten">
+        <button class="knopf" data-k="oben">▲</button>
+        <div><button class="knopf" data-k="links">◀</button><button class="knopf" data-k="rechts">▶</button></div>
+        <button class="knopf" data-k="unten">▼</button>
+      </div>
+      <div class="bildlage-tasten2"><button class="knopf" data-k="kleiner">− kleiner</button><button class="knopf" data-k="groesser">+ größer</button></div>
+      <small class="bildlage-werte"></small>
+      <div class="bildlage-knoepfe"><button class="knopf haupt" data-k="ok">Übernehmen</button>
+        <button class="knopf" data-k="null">Kein Rand</button><button class="knopf" data-k="ab">Abbrechen</button></div>
+      </div></div>`);
+  document.body.appendChild(o);
+  const rahmen = $(".bildlage-rahmen", o), werte = $(".bildlage-werte", o);
+  const begrenzen = v => Math.max(0, Math.min(MAX, v));
+  function malen() {
+    // Vorschau: nur der Unterschied zur jetzt aktiven Einstellung ist sichtbar
+    const f = devicePixelRatio || 1;
+    for (const [seite, css] of [["links", "left"], ["rechts", "right"], ["oben", "top"], ["unten", "bottom"]])
+      rahmen.style[css] = Math.max(0, (r[seite] - alt[seite]) / f) + "px";
+    werte.textContent = `Rand: links ${r.links}, rechts ${r.rechts}, oben ${r.oben}, unten ${r.unten} Pixel`;
+  }
+  function schieben(k) {
+    const n = { ...r };
+    if (k === "links") { n.links -= SCHRITT; n.rechts += SCHRITT; }
+    if (k === "rechts") { n.links += SCHRITT; n.rechts -= SCHRITT; }
+    if (k === "oben") { n.oben -= SCHRITT; n.unten += SCHRITT; }
+    if (k === "unten") { n.oben += SCHRITT; n.unten -= SCHRITT; }
+    if (k === "kleiner") SEITEN.forEach(x => n[x] += SCHRITT / 2);
+    if (k === "groesser") SEITEN.forEach(x => n[x] -= SCHRITT / 2);
+    SEITEN.forEach(x => n[x] = begrenzen(n[x]));
+    r = n; klang.wahl(); malen();
+  }
+  const schliessen = () => { removeEventListener("keydown", taste, true); o.parentNode && o.parentNode.removeChild(o); };
+  const TASTEN = { ArrowLeft: "links", ArrowRight: "rechts", ArrowUp: "oben", ArrowDown: "unten", "+": "groesser", "-": "kleiner" };
+  const taste = e => {
+    if (e.key === "Escape") { e.stopPropagation(); schliessen(); }
+    else if (e.key === "Enter") { e.stopPropagation(); schliessen(); fertig(SEITEN.map(x => r[x])); }
+    else if (TASTEN[e.key]) { e.preventDefault(); e.stopPropagation(); schieben(TASTEN[e.key]); }
+  };
+  addEventListener("keydown", taste, true);
+  $$(".bildlage-tasten button, .bildlage-tasten2 button", o).forEach(b => b.onclick = () => schieben(b.dataset.k));
+  $('[data-k="null"]', o).onclick = () => { r = { links: 0, rechts: 0, oben: 0, unten: 0 }; klang.wahl(); malen(); };
+  $('[data-k="ab"]', o).onclick = schliessen;
+  $('[data-k="ok"]', o).onclick = () => { schliessen(); fertig(SEITEN.map(x => r[x])); };
+  malen();
 }
 
 /* ---------------------------------------------------------------- Kalibrierung
