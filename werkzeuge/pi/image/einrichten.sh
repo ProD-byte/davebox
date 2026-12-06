@@ -140,6 +140,11 @@ polkit.addRule(function(action, subject) {
 });
 POLKIT
 
+# Rettungsweg: WLAN aus davebox-wlan.txt auf der Bootpartition (root-eigene Kopie, nicht aus /opt)
+install -m 755 "$CODE/werkzeuge/pi/image/wlan-datei.sh" /usr/local/sbin/davebox-wlan-datei
+install -m 644 "$CODE/werkzeuge/pi/image/davebox-wlan-datei.service" /etc/systemd/system/
+systemctl enable davebox-wlan-datei.service >/dev/null 2>&1
+
 say "SSH"
 if [ -s "$HEIM/.ssh/authorized_keys" ] || [ -s "$CODE/werkzeuge/pi/authorized_keys" ]; then
   bash "$CODE/werkzeuge/pi_ssh_einrichten.sh" "$BENUTZER" || warn "SSH-Baustein meldet einen Fehler."
@@ -220,6 +225,7 @@ pruefe "uinput fuer Gamepads"  "[ -f /etc/udev/rules.d/60-davebox-uinput.rules ]
 pruefe "sudo-Regel"            "[ -f /etc/sudoers.d/davebox ]"
 pruefe "Server-Code lesbar"    "python3 -c 'import ast,sys; ast.parse(open(sys.argv[1]).read())' $CODE/server.py"
 pruefe "WLAN-Rechte (polkit)"    "[ -f /etc/polkit-1/rules.d/50-davebox-netz.rules ]"
+pruefe "WLAN-Rettungsdatei"     "systemctl is-enabled davebox-wlan-datei"
 pruefe "Anmeldung tty1 an"       "systemctl is-enabled getty@tty1"
 pruefe "Autostart (labwc)"     "[ -f $HEIM/.config/labwc/autostart ]"
 

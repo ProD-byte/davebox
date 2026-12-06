@@ -1,0 +1,15 @@
+[Unit]
+Description=Dave Box: WLAN aus davebox-wlan.txt (Bootpartition) uebernehmen
+DefaultDependencies=no
+After=local-fs.target
+RequiresMountsFor=/boot/firmware
+Before=NetworkManager.service network-pre.target
+Wants=network-pre.target
+ConditionPathExists=/boot/firmware/davebox-wlan.txt
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/davebox-wlan-datei
+
+[Install]
+WantedBy=multi-user.target
