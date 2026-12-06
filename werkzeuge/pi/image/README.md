@@ -8,6 +8,16 @@ Ein frisches Raspberry Pi OS wird per Skript zur Dave Box. Das hat drei Gründe:
 
 Später lässt sich eine fertig eingerichtete Karte als Image-Datei sichern und weitergeben.
 
+## Ohne Imager-Einstellungen: firstrun.sh
+
+Bei manchen Karten übernimmt Pi OS die Einstellungen aus dem Imager nicht (cloud-init). Dann:
+1. Das Abbild ohne Anpassungen schreiben.
+2. `firstrun.sh` auf die Bootpartition kopieren und `__SSH_KEY__` durch den öffentlichen Schlüssel ersetzen.
+3. An `cmdline.txt` (eine Zeile) anhängen: `systemd.run=/boot/firmware/firstrun.sh systemd.run_success_action=reboot systemd.unit=kernel-command-line.target`
+4. Optional `davebox-wlan.txt` mit `WLAN_NAME=` und `WLAN_PASSWORT=` auf die Bootpartition legen. Die Datei wird beim Start sofort gelöscht.
+
+Beim ersten Start legt firstrun.sh den Benutzer `dave` an (nur SSH-Schlüssel) und setzt den Hostnamen `davebox`. Außerdem richtet es einen einmaligen Dienst ein, der nach dem Neustart `einrichten.sh` von GitHub holt und ausführt und danach neu startet. **Danach läuft alles ohne Zutun.**
+
 ## 1. Karte schreiben (Raspberry Pi Imager, am PC)
 
 1. **Gerät:** Raspberry Pi 5 · **Betriebssystem:** *Raspberry Pi OS (other) → Raspberry Pi OS Lite (64-bit)* (Trixie) · **Speicher:** die SD-Karte
