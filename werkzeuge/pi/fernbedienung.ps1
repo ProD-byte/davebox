@@ -4,18 +4,22 @@
 #
 # Baut einen SSH-Tunnel zum Pi (Port 6080) und oeffnet noVNC im Browser. Der Pi stellt das
 # Bild nur auf sich selbst bereit; ohne SSH-Zugang kommt niemand im Netz daran.
-# Fenster offen lassen, solange die Fernbedienung laufen soll. Strg+C beendet sie.
+# Reisst die Verbindung ab (Pi neu gestartet, WLAN weg), baut das Skript sie von selbst
+# wieder auf; noVNC verbindet sich dann ebenfalls neu. Strg+C beendet die Fernbedienung.
 param([string]$Ziel = "davebox")
 
-$url = "http://127.0.0.1:6080/vnc.html?autoconnect=true&resize=scale&reconnect=true"
-Write-Host "Tunnel zu $Ziel wird aufgebaut ..."
-$ssh = Start-Process ssh -ArgumentList "-N", "-o", "ExitOnForwardFailure=yes", "-L", "6080:127.0.0.1:6080", $Ziel -NoNewWindow -PassThru
-Start-Sleep -Seconds 3
-if ($ssh.HasExited) {
-    Write-Host "Der Tunnel liess sich nicht aufbauen (Pi aus? SSH-Schluessel? Port 6080 schon belegt?)."
-    exit 1
+$url = "http://127.0.0.1:6080/vnc.html?autoconnect=true&resize=scale&reconnect=true&reconnect_delay=3000"
+$offen = $false
+Write-Host "Fernbedienung fuer $Ziel - Strg+C beendet sie."
+while ($true) {
+    $ssh = Start-Process ssh -ArgumentList "-N", "-o", "ExitOnForwardFailure=yes", "-o", "ServerAliveInterval=10",
+        "-o", "ServerAliveCountMax=3", "-o", "ConnectTimeout=8", "-L", "6080:127.0.0.1:6080", $Ziel -NoNewWindow -PassThru
+    Start-Sleep -Seconds 3
+    if (-not $ssh.HasExited) {
+        Write-Host "$(Get-Date -Format HH:mm:ss)  verbunden"
+        if (-not $offen) { Start-Process $url; $offen = $true }
+        $ssh.WaitForExit()
+    }
+    Write-Host "$(Get-Date -Format HH:mm:ss)  Verbindung weg - neuer Versuch in 5 s ..."
+    Start-Sleep -Seconds 5
 }
-Start-Process $url
-Write-Host "Fernbedienung laeuft: $url"
-Write-Host "Zum Beenden Strg+C druecken."
-try { Wait-Process -Id $ssh.Id } finally { if (-not $ssh.HasExited) { Stop-Process -Id $ssh.Id } }
