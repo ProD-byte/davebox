@@ -174,6 +174,8 @@ cat > /etc/default/earlyoom <<'OOM'
 EARLYOOM_ARGS="-m 6 -s 10 -r 0 --prefer '^(chromium|chrome|7z|7zz)$' --avoid '^(labwc|python3|dosbox|scummvm|sshd|systemd|wayvnc|Xwayland)$'"
 OOM
 systemctl enable earlyoom >/dev/null 2>&1; systemctl restart earlyoom >/dev/null 2>&1 || true
+# Debian startet mit fluidsynth einen MIDI-Dienst fuer jeden Benutzer - DOSBox hat FluidSynth selbst
+systemctl --global disable fluidsynth.service >/dev/null 2>&1 || true
 install -d /var/log/journal
 systemd-tmpfiles --create --prefix /var/log/journal >/dev/null 2>&1 || true
 systemctl restart systemd-journald >/dev/null 2>&1 || true
