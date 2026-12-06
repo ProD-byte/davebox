@@ -325,6 +325,9 @@ Antwortformat (aktion):
   wie Alt+X, Strg+C, Umschalt+Tab. Hoechstens 20 Eintraege; lieber wenige und dann schauen, was passiert.
 - „warten“: das Programm arbeitet (kopiert, laedt) – „warten_sekunden“ 2 bis 30.
 - „cd“: andere CD einlegen („cd_nummer“ ab 1), wenn das Programm danach fragt.
+- „diskette“: andere Diskette in A: einlegen („diskette_nummer“ ab 1), wenn das Programm nach der naechsten
+  Diskette fragt. Erst einlegen, DANN die Meldung des Programms (meist mit Enter) bestaetigen. Welche Diskette
+  gerade drin ist, steht in der Lage unter „diskette_im_laufwerk“.
 - „installer“: Installationsprogramm neu starten (z. B. nach einem Fehler).
 - „dos“: DOSBox neu starten mit der DOS-Eingabe auf C: (CDs eingelegt). Dort kannst du DIR, CD, ein Setup des
   Spiels (SETUP, SETSOUND, INSTALL …) oder das Spiel selbst aufrufen.
@@ -350,18 +353,19 @@ SCHEMA = {
     "properties": {
         "schritt": {"type": "string"},
         "notiz": {"type": "string"},
-        "aktion": {"type": "string", "enum": ["eingabe", "warten", "cd", "installer", "dos", "fertig", "gescheitert"]},
+        "aktion": {"type": "string", "enum": ["eingabe", "warten", "cd", "diskette", "installer", "dos", "fertig", "gescheitert"]},
         "eingaben": {"type": "array", "items": {
             "type": "object",
             "properties": {"art": {"type": "string", "enum": ["text", "taste"]}, "wert": {"type": "string"}},
             "required": ["art", "wert"], "additionalProperties": False}},
         "warten_sekunden": {"anyOf": [{"type": "integer"}, {"type": "null"}]},
         "cd_nummer": {"anyOf": [{"type": "integer"}, {"type": "null"}]},
+        "diskette_nummer": {"anyOf": [{"type": "integer"}, {"type": "null"}]},
         "start_pfad": _TEXT_ODER_NULL,
         "setup_pfad": _TEXT_ODER_NULL,
         "grund": _TEXT_ODER_NULL,
     },
-    "required": ["schritt", "notiz", "aktion", "eingaben", "warten_sekunden", "cd_nummer", "start_pfad",
+    "required": ["schritt", "notiz", "aktion", "eingaben", "warten_sekunden", "cd_nummer", "diskette_nummer", "start_pfad",
                  "setup_pfad", "grund"],
     "additionalProperties": False,
 }
@@ -575,6 +579,8 @@ class KiInstallation:
             "cd_im_laufwerk": ((SRV.STARTER.laeuft or {}).get("cd_reihe") or [None])[(SRV.STARTER.laeuft or {}).get("cd_pos", 0)]
                               if (SRV.STARTER.laeuft or {}).get("cd_reihe") else None,
             "disketten": len(s.get("disketten") or []),
+            "diskette_im_laufwerk": ((SRV.STARTER.laeuft or {}).get("disk_pos", 0) + 1
+                                     if (SRV.STARTER.laeuft or {}).get("disketten") else None),
             "phase": {"installieren": "Installationsprogramm läuft", "dos": "DOS-Eingabe auf C:",
                       "spieltest": "Das Spiel wurde sichtbar gestartet – läuft es richtig?"}[phase],
             "dosbox_laeuft": dosbox_an,
@@ -614,7 +620,7 @@ class KiInstallation:
                 v["schritt"] = (f"Probe: Auf dem Bildschirm steht „{erste[:60]}“." if erste
                                 else "Probe: Der Bildschirm zeigt Grafik – das Bild ist oben zu sehen.")
             time.sleep(1)
-            return {"eingaben": [], "warten_sekunden": None, "cd_nummer": None, "start_pfad": None,
+            return {"eingaben": [], "warten_sekunden": None, "cd_nummer": None, "diskette_nummer": None, "start_pfad": None,
                     "setup_pfad": None, "grund": None, "notiz": "", **v}
         return SRV.ki_anfrage(SYSTEM, text, SCHEMA, bilder=bilder, effort="low")
 
@@ -735,10 +741,20 @@ class KiInstallation:
                 ergebnis = "Gewartet."
             elif aktion == "cd":
                 try:
-                    SRV.STARTER.cd_wechseln(int(v.get("cd_nummer") or 1) - 1)
+                    with pause.KurzVorn():        # Strg+F4 muss bei DOSBox ankommen
+                        SRV.STARTER.cd_wechseln(int(v.get("cd_nummer") or 1) - 1)
                     ergebnis = f"CD {v.get('cd_nummer')} eingelegt."
                 except Exception as e:
                     ergebnis = f"CD-Wechsel ging nicht: {e}"
+                self._schlafen(1.5)
+            elif aktion == "diskette":
+                try:
+                    with pause.KurzVorn():
+                        SRV.STARTER.diskette_wechseln(int(v.get("diskette_nummer") or 1) - 1)
+                    ergebnis = (f"Diskette {v.get('diskette_nummer')} liegt jetzt in A:. "
+                                "Jetzt die Meldung des Programms bestätigen.")
+                except Exception as e:
+                    ergebnis = f"Diskettenwechsel ging nicht: {e}"
                 self._schlafen(1.5)
             elif aktion == "installer":
                 phase = "installieren"
