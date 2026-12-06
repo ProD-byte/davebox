@@ -1,0 +1,144 @@
+"""Dave Box – LAN-Party.
+
+Alte DOS-Spiele spielen im Netzwerk ueber IPX. DOSBox Staging tunnelt IPX ueber
+UDP: eine Dave Box ist Server ("ipxnet startserver"), die anderen verbinden sich
+("ipxnet connect"). Damit man keine IP-Adressen tippen muss, ruft eine Dave Box,
+die ein Spiel eroeffnet hat, alle 2 Sekunden per UDP-Rundruf ins Heimnetz:
+"Hier laeuft Warcraft II, kommt mit!" Die anderen Dave Boxen hoeren zu und zeigen
+die offenen Spiele an.
+
+Am PC (Attrappe) laeuft alles nur ueber 127.0.0.1 – so kann man mit zwei
+Dave-Box-Servern auf einem Rechner testen, ohne Firewall-Freigaben.
+"""
+import json
+import re
+import socket
+import struct
+import threading
+import time
+import uuid
+
+IPX_PORT = 21213        # DOSBox-IPX-Server (nicht 213: auf dem Pi duerfte das nur root)
+RUF_PORT = 21214        # Rundruf "hier laeuft ein Spiel"
+GRUPPE = "239.255.42.99"  # nur am PC: Multicast ueber 127.0.0.1
+ABLAUF = 7              # Sekunden ohne Rundruf -> Spiel gilt als geschlossen
+
+
+def normal(name):
+    return re.sub(r"[^a-z0-9]", "", (name or "").lower())
+
+
+class LanParty:
+    def __init__(self, nur_lokal=False):
+        self.nur_lokal = nur_lokal
+        self.ich = uuid.uuid4().hex[:12]                 # um eigene Rundrufe zu erkennen
+        self.box_name = "Dave Box " + (socket.gethostname().split(".")[0][:20] or "")
+        self.offen = {}                                  # schluessel -> {daten, ip, zuletzt}
+        self.eroeffnet = None                            # {"spiel","archiv","seit"} solange wir Server sind
+        self.sperre = threading.Lock()
+        self._gestartet = False
+        self.weitere_ziele = lambda: []                  # z.B. Broadcast-Adressen der Freunde-Netze
+        self.ist_freunde = lambda ip: False
+
+    # ------------------------------------------------------------ Hintergrund
+    def starten(self):
+        if self._gestartet:
+            return
+        self._gestartet = True
+        threading.Thread(target=self._zuhoeren, daemon=True).start()
+        threading.Thread(target=self._rufen, daemon=True).start()
+
+    def _socket(self):
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        return s
+
+    def _zuhoeren(self):
+        while True:
+            try:
+                s = self._socket()
+                if self.nur_lokal:
+                    s.bind(("127.0.0.1", RUF_PORT))
+                    s.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP,
+                                 struct.pack("4s4s", socket.inet_aton(GRUPPE), socket.inet_aton("127.0.0.1")))
+                else:
+                    s.bind(("", RUF_PORT))
+                while True:
+                    roh, (ip, _) = s.recvfrom(4096)
+                    try:
+                        d = json.loads(roh.decode("utf-8"))
+                    except Exception:
+                        continue
+                    if d.get("dave") != 1 or d.get("ich") == self.ich:
+                        continue
+                    with self.sperre:
+                        if d.get("zu"):
+                            self.offen.pop(d.get("ich"), None)
+                        else:
+                            self.offen[d["ich"]] = {"daten": d, "ip": ip, "zuletzt": time.time()}
+            except OSError:
+                time.sleep(3)                          # Netz weg / Port belegt: spaeter nochmal
+
+    def _senden(self, nachricht):
+        roh = json.dumps(nachricht).encode("utf-8")
+        ziele = [GRUPPE] if self.nur_lokal else ["255.255.255.255"]
+        try:
+            ziele += [z for z in self.weitere_ziele() if z not in ziele]
+        except Exception:
+            pass
+        s = self._socket()
+        if self.nur_lokal:
+            s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_IF, socket.inet_aton("127.0.0.1"))
+            s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_LOOP, 1)
+        try:
+            for z in ziele:
+                try:
+                    s.sendto(roh, (z, RUF_PORT))
+                except OSError:
+                    pass
+        finally:
+            s.close()
+
+    def _rufen(self):
+        while True:
+            e = self.eroeffnet
+            if e:
+                self._senden({"dave": 1, "ich": self.ich, "box": self.box_name, "spiel": e["spiel"],
+                              "archiv": e.get("archiv"), "port": IPX_PORT, "seit": e["seit"]})
+            time.sleep(2)
+
+    # ------------------------------------------------------------ Steuerung
+    def eroeffnen(self, eintrag):
+        self.eroeffnet = {"spiel": eintrag.get("name"), "archiv": eintrag.get("archiv"), "seit": time.time()}
+
+    def schliessen(self):
+        if self.eroeffnet:
+            self.eroeffnet = None
+            self._senden({"dave": 1, "ich": self.ich, "zu": True})
+
+    def liste(self, spiele):
+        """Offene Spiele im Netz; 'spiel_id' ist das passende eigene Spiel (oder None)."""
+        jetzt = time.time()
+        with self.sperre:
+            for k in [k for k, v in self.offen.items() if jetzt - v["zuletzt"] > ABLAUF]:
+                del self.offen[k]
+            eintraege = list(self.offen.values())
+        aus = []
+        for v in eintraege:
+            d = v["daten"]
+            passend = next((s for s in spiele if d.get("archiv") and s.get("archiv") == d.get("archiv")), None) \
+                or next((s for s in spiele if normal(s.get("name")) == normal(d.get("spiel"))), None)
+            aus.append({"box": d.get("box"), "spiel": d.get("spiel"), "ip": v["ip"], "port": d.get("port", IPX_PORT),
+                        "seit": d.get("seit"), "spiel_id": passend["id"] if passend else None,
+                        "freunde": bool(self.ist_freunde(v["ip"]))})
+        aus.sort(key=lambda x: x.get("seit") or 0)
+        return {"offen": aus, "ich": self.box_name, "eroeffnet": self.eroeffnet}
+
+
+def ip_gueltig(text):
+    try:
+        socket.inet_aton(text)
+        return text.count(".") == 3
+    except OSError:
+        return False

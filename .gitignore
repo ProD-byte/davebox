@@ -1,0 +1,19 @@
+# Testdaten und Laufzeitdaten am PC (Spiele, Cover-Cache, Uebersetzer-Modelle, Python-Pakete)
+dev/
+Spiele/
+status/
+__pycache__/
+*.pyc
+
+# Fremde Programme (kommen beim Image-Bau / als Release-Download dazu, nicht ins Quell-Repo)
+dosbox/
+scummvm/
+7zip/
+
+# nie: Schluessel, Passwoerter, lokale Einstellungen
+*.key
+*.pem
+id_*
+.env
+# persoenliche SSH-Schluessel fuer die eigene Box (Vorlage: authorized_keys.beispiel)
+werkzeuge/pi/authorized_keys

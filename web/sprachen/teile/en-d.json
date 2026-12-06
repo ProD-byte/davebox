@@ -1,0 +1,228 @@
+{
+ "texte": {
+  "Gerade ist keine Diskette eingelegt.": "There's no floppy disk inserted right now.",
+  "Diese Diskette gibt es nicht.": "That floppy disk doesn't exist.",
+  "Gerade ist keine CD eingelegt.": "There's no CD inserted right now.",
+  "Diese CD gibt es nicht.": "That CD doesn't exist.",
+  "Die Diskette ließ sich nicht wechseln. Im Spiel geht es auch mit Strg + F4.": "Couldn't switch the floppy disk. In the game you can also press Ctrl + F4.",
+  "Die CD ließ sich nicht wechseln. Im Spiel geht es auch mit Strg + F4.": "Couldn't switch the CD. In the game you can also press Ctrl + F4.",
+  "Diskette": "Floppy disk",
+  "Es läuft schon ein Spiel.": "A game is already running.",
+  "Es läuft gerade schon ein Spiel.": "A game is already running.",
+  "Ein Spiel": "A game",
+  "Das Spiel": "The game",
+  "Für dieses Spiel braucht die Dave Box Windows 3.11. Bitte zuerst im Dave-Menü „Windows 3.11 einrichten“ wählen.": "This game needs Windows 3.11 on the Dave Box. Please choose “Set up Windows 3.11” in the Dave menu first.",
+  "ScummVM fehlt in dieser Dave Box.": "ScummVM is missing from this Dave Box.",
+  "Die Spieldateien fehlen.": "The game files are missing.",
+  "Lese die CD für ScummVM …": "Reading the CD for ScummVM …",
+  "Frage ScummVM …": "Asking ScummVM …",
+  "ScummVM kennt diese Ausgabe noch nicht genau. Es kann sein, dass sie (noch) nicht startet.": "ScummVM doesn't know this edition exactly yet. It might not start (yet).",
+  "Spiel nicht gefunden.": "Game not found.",
+  "Windows 3.11 ist schon eingerichtet.": "Windows 3.11 is already set up.",
+  "Windows 3.11 einrichten": "Set up Windows 3.11",
+  "Kopiere Windows-Dateien": "Copying Windows files",
+  "Packe aus …": "Unpacking …",
+  "Bitte die Windows-Disketten (Abbilder) oder einen Ordner mit den Windows-Dateien wählen.": "Please choose the Windows floppy disks (images) or a folder with the Windows files.",
+  "In den Dateien ist kein Windows-Setup (SETUP.EXE). Sind das die Windows-3.11-Disketten?": "There's no Windows setup (SETUP.EXE) in these files. Are these the Windows 3.11 floppy disks?",
+  "Starte Windows-Setup …": "Starting Windows Setup …",
+  "USB-Stick nicht gefunden.": "USB stick not found.",
+  "Ungültiger Pfad.": "Invalid path.",
+  "Eingang": "Inbox",
+  "Dieser Speicherort ist nicht mehr da (USB-Stick abgezogen?).": "This storage location is gone (USB stick unplugged?).",
+  "Nichts ausgewählt.": "Nothing selected.",
+  "Gerade läuft ein Programm von hier. Bitte erst beenden.": "A program from here is running right now. Please quit it first.",
+  "Der ganze Speicherort lässt sich nicht löschen.": "You can't delete the whole storage location.",
+  "Löschen ging nicht.": "Couldn't delete.",
+  "Bitte warten …": "Please wait …",
+  "Unbekannte Aufgabe": "Unknown task",
+  "Unbekannte Aktion.": "Unknown action.",
+  "Ungültig": "Invalid",
+  "Ungültige Spiel-ID.": "Invalid game ID.",
+  "Spiel prüfen": "Checking game",
+  "Schaue mir die Dateien an …": "Looking at the files …",
+  "Schaue nach dem Originaltitel …": "Looking up the original title …",
+  "Achtung: Auf der Dave Box ist dafür kaum noch Platz.": "Careful: there's hardly enough space left on the Dave Box for this.",
+  "Ungültiger Name.": "Invalid name.",
+  "Die Prüfung ist abgelaufen. Bitte das Spiel noch einmal auswählen.": "The check has expired. Please select the game again.",
+  "Lege die Spieldateien ab …": "Putting the game files in place …",
+  "Kopiere Spieldateien": "Copying game files",
+  "Kopiere Installationsdateien": "Copying installation files",
+  "Starte das Installationsprogramm …": "Starting the installer …",
+  "Spiel hinzufügen": "Add game",
+  "Neues Spiel": "New game",
+  "Neu": "New",
+  "Für dieses Spiel kennt die Dave Box kein Installationsprogramm.": "The Dave Box doesn't know an installer for this game.",
+  "Die Installationsdateien sind nicht mehr da. Bitte das Spiel entfernen und neu hinzufügen.": "The installation files are gone. Please remove the game and add it again.",
+  "Für dieses Spiel gibt es kein Setup.": "There's no setup for this game.",
+  "Dieses Spiel gibt es bei scummvm.org nicht (mehr).": "This game isn't available on scummvm.org (any more).",
+  "Kein Bild": "No picture",
+  "Freeware von scummvm.org": "Freeware from scummvm.org",
+  "auch auf Deutsch": "also in German",
+  "Freeware von scummvm.org · auch auf Deutsch": "Freeware from scummvm.org · also in German",
+  "Bitte mindestens eine Datei auswählen.": "Please select at least one file.",
+  "Packe aus und sortiere ein …": "Unpacking and sorting …",
+  "Zum Spiel dazuladen": "Download extras for the game",
+  "Von scummvm.org laden": "Download from scummvm.org",
+  "Von Archive.org laden": "Download from Archive.org",
+  "Handbuch (Scans)": "Manual (scans)",
+  "Packung & Scans": "Box & scans",
+  "Suche ein Cover …": "Looking for a cover …",
+  "Cover suchen": "Find covers",
+  "Kein passendes Cover gefunden.": "No matching cover found.",
+  "Demoszene": "Demoscene",
+  "Keine Demo gewählt.": "No demo selected.",
+  "Demoszene einbinden": "Add demoscene",
+  "Die berühmteste PC-Demo überhaupt.": "The most famous PC demo of all time.",
+  "Der erste große Wurf von Future Crew.": "Future Crew's first big hit.",
+  "Frühe Future-Crew-Demo voller Effekte.": "Early Future Crew demo packed with effects.",
+  "Von Triton – den Machern von FastTracker.": "By Triton – the makers of FastTracker.",
+  "Der spanische Klassiker.": "The Spanish classic.",
+  "Stimmungsvolle Bilder und Musik.": "Atmospheric pictures and music.",
+  "Ruhige, schwebende Effekte.": "Calm, floating effects.",
+  "Finnische Demo-Kunst.": "Finnish demo art.",
+  "Schräg, bunt und künstlerisch.": "Quirky, colorful and artistic.",
+  "Saftige Farben, treibende Musik.": "Juicy colors, driving music.",
+  "Eine Reise zu den Sternen.": "A journey to the stars.",
+  "Flug durch eine 3D-Welt.": "A flight through a 3D world.",
+  "Der Roboter ist zurück.": "The robot is back.",
+  "Völlig verrückt und lustig.": "Totally crazy and funny.",
+  "Noch mehr Unsinn mit Stil.": "Even more nonsense – with style.",
+  "Wild zusammengeschnittene Kunst.": "Wildly cut-together art.",
+  "Elegante Effekte mit Gefühl.": "Elegant effects with feeling.",
+  "Das Musikprogramm der Szene.": "The scene's music program.",
+  "Tracker für ausgefeilte Stücke.": "A tracker for sophisticated tunes.",
+  "Der Tracker von Future Crew.": "Future Crew's tracker.",
+  "Lernen": "Learning",
+  "Jump & Run": "Platformer",
+  "Rennen": "Racing",
+  "Rollenspiel": "Role-playing",
+  "Sport": "Sports",
+  "Knobeln": "Puzzles",
+  "Strategie": "Strategy",
+  "Simulation": "Simulation",
+  "Abenteuer": "Adventure",
+  "Action": "Action"
+ },
+ "muster": [
+  [
+   "„(.+?)“ ist nur pausiert\\. Bitte erst weiterspielen oder beenden\\.",
+   "“$1” is only paused. Please resume or quit it first."
+  ],
+  [
+   "(.+) wurde mit dem Notausgang beendet\\.",
+   "$1 was closed with the emergency exit."
+  ],
+  [
+   "Diskette (\\d+)",
+   "Floppy disk $1"
+  ],
+  [
+   "Erkannt: (.+)\\. Läuft mit ScummVM – ohne Windows und ohne Installation\\.",
+   "Detected: $1. Runs with ScummVM – no Windows and no installation needed."
+  ],
+  [
+   "Lese Diskette (\\d+) von (\\d+) …",
+   "Reading floppy disk $1 of $2 …"
+  ],
+  [
+   "Kopiere CD (\\d+) …",
+   "Copying CD $1 …"
+  ],
+  [
+   "(Kopiere Windows-Dateien|Kopiere Spieldateien|Kopiere Installationsdateien) \\((\\d+) von (\\d+) MB\\)",
+   "$1 ($2 of $3 MB)"
+  ],
+  [
+   "Löschen ging nicht\\. „(.+?)“: nicht erlaubt \\(Stick schreibgeschützt oder Datei in Benutzung\\?\\)",
+   "Couldn't delete. “$1”: not allowed (stick write-protected or file in use?)"
+  ],
+  [
+   "„(.+?)“: nicht erlaubt \\(Stick schreibgeschützt oder Datei in Benutzung\\?\\)",
+   "“$1”: not allowed (stick write-protected or file in use?)"
+  ],
+  [
+   "Löschen ging nicht\\. (.+)",
+   "Couldn't delete. $1"
+  ],
+  [
+   "„(.+?)“ gibt es schon in der Dave Box\\.",
+   "“$1” is already in the Dave Box."
+  ],
+  [
+   "Startprogramm von Archive\\.org übernommen: (.+)",
+   "Start program taken from Archive.org: $1"
+  ],
+  [
+   "Lade (.+) herunter \\((\\d+) von (\\d+)\\) … (\\d+) MB von (\\d+) MB",
+   "Downloading $1 ($2 of $3) … $4 MB of $5 MB"
+  ],
+  [
+   "Lade (.+) herunter \\((\\d+) von (\\d+)\\) … (\\d+) MB",
+   "Downloading $1 ($2 of $3) … $4 MB"
+  ],
+  [
+   "Lade (.+) herunter … (\\d+) MB von (\\d+) MB",
+   "Downloading $1 … $2 MB of $3 MB"
+  ],
+  [
+   "Lade (.+) herunter … (\\d+) MB",
+   "Downloading $1 … $2 MB"
+  ],
+  [
+   "Lade (.+) \\((\\d+) von (\\d+)\\) … (\\d+) MB von (\\d+) MB",
+   "Downloading $1 ($2 of $3) … $4 MB of $5 MB"
+  ],
+  [
+   "Lade (.+) \\((\\d+) von (\\d+)\\) … (\\d+) MB",
+   "Downloading $1 ($2 of $3) … $4 MB"
+  ],
+  [
+   "Lade (.+) … (\\d+) MB von (\\d+) MB",
+   "Downloading $1 … $2 MB of $3 MB"
+  ],
+  [
+   "Lade (.+) … (\\d+) MB",
+   "Downloading $1 … $2 MB"
+  ],
+  [
+   "\\((\\d+) von (\\d+)\\) Lade „(.+?)“ …",
+   "($1 of $2) Downloading “$3” …"
+  ],
+  [
+   "Lade „(.+?)“ …",
+   "Downloading “$1” …"
+  ],
+  [
+   "\\((\\d+) von (\\d+)\\) Packe „(.+?)“ aus …",
+   "($1 of $2) Unpacking “$3” …"
+  ],
+  [
+   "Packe „(.+?)“ aus …",
+   "Unpacking “$1” …"
+  ],
+  [
+   "Packe (.+) aus …",
+   "Unpacking $1 …"
+  ],
+  [
+   "„(.+?)“: keine ladbare Datei gefunden\\.",
+   "“$1”: no downloadable file found."
+  ],
+  [
+   "„(.+?)“: kein Startprogramm gefunden\\.",
+   "“$1”: no start program found."
+  ],
+  [
+   "„(.+?)“ gibt es bei scummvm\\.org nicht\\.",
+   "“$1” isn't available on scummvm.org."
+  ],
+  [
+   "Prüfe das Cover von „(.+?)“ …",
+   "Checking the cover of “$1” …"
+  ],
+  [
+   "Suche Cover, CDs und Disketten für „(.+?)“ …",
+   "Looking for covers, CDs and floppy disks for “$1” …"
+  ]
+ ]
+}

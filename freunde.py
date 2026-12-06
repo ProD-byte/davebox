@@ -1,0 +1,128 @@
+"""Dave Box – Freunde-Netz (ZeroTier).
+
+ZeroTier verbindet die Dave Boxen von Freunden ueber das Internet zu einem
+gemeinsamen virtuellen Heimnetz – auch bei DS-Lite/CGNAT, ohne Portfreigabe.
+Die LAN-Party funktioniert darin wie zu Hause (inkl. automatischem Finden).
+
+Einer aus der Freundesgruppe legt einmal kostenlos ein Netz auf
+my.zerotier.com an; alle tragen die 16-stellige Netz-ID in der Dave Box ein,
+und der Ersteller schaltet die Boxen dort frei.
+
+Auf dem Pi spricht die Dave Box mit dem ZeroTier-Dienst ueber dessen lokale
+Schnittstelle (http://127.0.0.1:9993, Schluessel aus authtoken.secret). Am PC
+gibt es nur eine Attrappe zum Ausprobieren der Oberflaeche.
+"""
+import ipaddress
+import json
+import re
+import time
+import urllib.request
+from pathlib import Path
+
+API = "http://127.0.0.1:9993"
+SCHLUESSEL = [Path("/var/lib/zerotier-one/authtoken.secret"), Path.home() / ".zeroTierOneAuthToken"]
+
+
+def id_gueltig(text):
+    return bool(re.fullmatch(r"[0-9a-f]{16}", (text or "").strip().lower()))
+
+
+class FreundeNetz:
+    def __init__(self, attrappe=False):
+        self.attrappe = attrappe
+        self._netze = {}            # nur Attrappe: id -> {"seit": t}
+
+    # ------------------------------------------------------------ ZeroTier-Dienst
+    def _token(self):
+        for p in SCHLUESSEL:
+            try:
+                return p.read_text().strip()
+            except OSError:
+                continue
+        return None
+
+    def _api(self, pfad, methode="GET", daten=None):
+        token = self._token()
+        if not token:
+            raise RuntimeError("Der ZeroTier-Dienst ist nicht eingerichtet (Schlüssel fehlt).")
+        req = urllib.request.Request(API + pfad, method=methode, headers={"X-ZT1-Auth": token},
+                                     data=json.dumps(daten).encode() if daten is not None else None)
+        with urllib.request.urlopen(req, timeout=4) as r:
+            roh = r.read()
+        return json.loads(roh) if roh else {}
+
+    # ------------------------------------------------------------ Attrappe
+    def _attrappe_netze(self):
+        aus = []
+        for nid, n in self._netze.items():
+            alter = time.time() - n["seit"]
+            if alter < 3:
+                aus.append({"id": nid, "name": "", "status": "REQUESTING_CONFIGURATION", "adressen": []})
+            elif alter < 12:
+                aus.append({"id": nid, "name": "Daves Freunde", "status": "ACCESS_DENIED", "adressen": []})
+            else:
+                aus.append({"id": nid, "name": "Daves Freunde", "status": "OK", "adressen": ["10.147.17.23/24"]})
+        return aus
+
+    # ------------------------------------------------------------ Schnittstelle
+    def status(self):
+        if self.attrappe:
+            return {"da": True, "online": True, "adresse": "a1b2c3d4e5", "netze": self._attrappe_netze()}
+        try:
+            info = self._api("/status")
+            netze = [{"id": n.get("id") or n.get("nwid"), "name": n.get("name", ""), "status": n.get("status", ""),
+                      "adressen": n.get("assignedAddresses", [])} for n in self._api("/network")]
+            return {"da": True, "online": bool(info.get("online")), "adresse": info.get("address"), "netze": netze}
+        except Exception as e:
+            return {"da": False, "fehler": str(e), "netze": []}
+
+    def beitreten(self, nid):
+        nid = (nid or "").strip().lower()
+        if not id_gueltig(nid):
+            raise RuntimeError("Die Netz-ID hat 16 Zeichen (Ziffern 0–9 und Buchstaben a–f), z.B. a0b1c2d3e4f56789.")
+        if self.attrappe:
+            self._netze.setdefault(nid, {"seit": time.time()})
+        else:
+            self._api(f"/network/{nid}", "POST", {"allowManaged": True})
+        return self.status()
+
+    def verlassen(self, nid):
+        nid = (nid or "").strip().lower()
+        if not id_gueltig(nid):
+            raise RuntimeError("Ungültige Netz-ID.")
+        if self.attrappe:
+            self._netze.pop(nid, None)
+        else:
+            self._api(f"/network/{nid}", "DELETE")
+        return self.status()
+
+    def rundruf_ziele(self):
+        """Broadcast-Adressen aller verbundenen Freunde-Netze (fuer die LAN-Party)."""
+        if self.attrappe:
+            return []
+        ziele = []
+        for n in self.status().get("netze", []):
+            if n.get("status") != "OK":
+                continue
+            for a in n.get("adressen", []):
+                try:
+                    netz = ipaddress.ip_interface(a).network
+                    if netz.version == 4:
+                        ziele.append(str(netz.broadcast_address))
+                except ValueError:
+                    pass
+        return ziele
+
+    def ist_freunde_ip(self, ip):
+        try:
+            adr = ipaddress.ip_address(ip)
+        except ValueError:
+            return False
+        for n in self.status().get("netze", []):
+            for a in n.get("adressen", []):
+                try:
+                    if adr in ipaddress.ip_interface(a).network:
+                        return True
+                except ValueError:
+                    pass
+        return False

@@ -1,0 +1,6 @@
+# Vorlage: als "authorized_keys" in diesen Ordner kopieren und die OEFFENTLICHEN Schluessel
+# (Inhalt deiner ~/.ssh/id_ed25519.pub) eintragen, die sich per SSH auf DEINER Dave Box anmelden duerfen.
+# Eine Zeile je Schluessel. Niemals einen privaten Schluessel hier hineinschreiben.
+# Die echte Datei "authorized_keys" ist per .gitignore vom Repo ausgeschlossen.
+#
+# ssh-ed25519 AAAA...dein-schluessel... name@pc

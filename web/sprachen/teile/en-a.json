@@ -1,0 +1,332 @@
+{
+ "texte": {
+  "Die Spielkiste für DOS-Klassiker": "The game box for DOS classics",
+  "Die Spielkiste für DOS-Klassiker.": "The game box for DOS classics.",
+  "Vorherige Seite": "Previous page",
+  "Nächste Seite": "Next page",
+  "läuft …": "is running …",
+  "läuft ...": "is running ...",
+  "⏸ Pause & Handbuch": "⏸ Pause & Manual",
+  "Pause & Handbuch": "Pause & Manual",
+  "Spiel beenden": "Quit game",
+  "USB-Stick": "USB stick",
+  "Diskettenlaufwerk": "Floppy drive",
+  "CD-Laufwerk": "CD drive",
+  "WLAN": "Wi-Fi",
+  "Lautstärke": "Volume",
+  "Alle Spiele": "All games",
+  "Deine Sammlung": "Your collection",
+  "Spiel hinzufügen": "Add game",
+  "Vom USB-Stick oder aus einem Ordner": "From a USB stick or a folder",
+  "Spiele aus dem Internet": "Games from the internet",
+  "Archive.org & ScummVM-Freeware": "Archive.org & ScummVM freeware",
+  "Demoszene": "Demoscene",
+  "Grafik- und Musik-Kunststücke": "Graphics and music artistry",
+  "LAN-Party": "LAN party",
+  "Zusammen spielen": "Play together",
+  "USB-Stick öffnen": "Open USB stick",
+  "Kein Stick eingesteckt": "No stick plugged in",
+  "Einstellungen": "Settings",
+  "Ton, Bildschirm, WLAN & mehr": "Sound, screen, Wi-Fi & more",
+  "Über Dave Box": "About Dave Box",
+  "Version & Hilfe": "Version & help",
+  "Neu starten": "Restart",
+  "Ausschalten": "Shut down",
+  "Noch leer – leg los!": "Still empty – let's go!",
+  "Alle": "All",
+  "Neu": "New",
+  "Action": "Action",
+  "Strategie": "Strategy",
+  "Abenteuer": "Adventure",
+  "Jump & Run": "Platformer",
+  "Knobeln": "Puzzle",
+  "Rennen": "Racing",
+  "Simulation": "Simulation",
+  "Rollenspiel": "Role-playing",
+  "Sport": "Sports",
+  "Lernen": "Learning",
+  "Sonstiges": "Other",
+  "Shooter": "Shooter",
+  "Adventure": "Adventure",
+  "Horror": "Horror",
+  "Aufbauspiel": "Building",
+  "Knobelspiel": "Puzzle",
+  "Jump ’n’ Run": "Platformer",
+  "Rennspiel": "Racing",
+  "Lernspiel": "Educational",
+  "Prügelspiel": "Fighting",
+  "Flugsimulation": "Flight sim",
+  "Brettspiel": "Board game",
+  "Kasino": "Casino",
+  "Sammlung": "Compilation",
+  "Beat ’em up": "Beat ’em up",
+  "Shoot ’em up": "Shoot ’em up",
+  "Schleichspiel": "Stealth",
+  "Musik": "Music",
+  "Quiz": "Quiz",
+  "Sandbox": "Sandbox",
+  "Lebenssimulation": "Life sim",
+  "Partyspiel": "Party game",
+  "Fahrzeugsimulation": "Vehicle sim",
+  "Flipper": "Pinball",
+  "Kartenspiel": "Card game",
+  "Noch keine Spiele.": "No games yet.",
+  "Steck einen USB-Stick ein, um welche hinzuzufügen.": "Plug in a USB stick to add some.",
+  "Zurück": "Back",
+  "zu allen Spielen": "to all games",
+  "Ordner": "Folder",
+  "ZIP · CD · Diskette": "ZIP · CD · Floppy",
+  "Diskette": "Floppy disk",
+  "NEU": "NEW",
+  "HALB FERTIG": "HALF DONE",
+  "FEHLER": "ERROR",
+  "VORLAGE": "READY",
+  "DOWNLOAD": "DOWNLOAD",
+  "Spielen": "Play",
+  "1 Spiel": "1 game",
+  "1 Stück": "1 piece",
+  "OK": "OK",
+  "Abbrechen": "Cancel",
+  "Schließen": "Close",
+  "Fertig": "Done",
+  "Fehler": "Error",
+  "Welches Handbuch?": "Which manual?",
+  "Handbuch": "Manual",
+  "📖 Handbuch": "📖 Manual",
+  "Zu diesem Spiel ist (noch) kein Handbuch da.": "There's no manual for this game (yet).",
+  "🗑 Entfernen": "🗑 Remove",
+  "Entfernen": "Remove",
+  "Löschen": "Delete",
+  "Lade …": "Loading …",
+  "Konnte die Datei nicht lesen.": "Couldn't read the file.",
+  "Klick ins Bild: vergrößern": "Click the picture: zoom in",
+  "Klick ins Bild: ganze Seite": "Click the picture: whole page",
+  "PDF": "PDF",
+  "Bilder": "Pictures",
+  "Text": "Text",
+  "Seite": "Page",
+  "Einstellungen (Setup)": "Settings (setup)",
+  "Download-Seite (scummvm.org)": "Download page (scummvm.org)",
+  "Download-Seite (Archive.org)": "Download page (Archive.org)",
+  "LAN-Party eröffnen": "Host a LAN party",
+  "Info": "Info",
+  "Bearbeiten": "Edit",
+  "Es ist kein USB-Stick eingesteckt.": "No USB stick is plugged in.",
+  "läuft mit DOSBox": "runs on DOSBox",
+  "Version 0.1 · läuft mit DOSBox": "Version 0.1 · runs on DOSBox",
+  "Maus, Tastatur und Gamepads (Xbox, PlayStation, 8BitDo) werden unterstützt.": "Mouse, keyboard and gamepads (Xbox, PlayStation, 8BitDo) are supported.",
+  "Spiel anklicken = markieren, noch einmal = Info · ▶ oben rechts startet (Gamepad: A = Info, Start = spielen, Select = Menü).": "Click a game = select it, click again = info · ▶ top right starts it (gamepad: A = info, Start = play, Select = menu).",
+  "In Maus-Spielen: linker Stick = Zeiger, A = Klick, B = Rechtsklick.": "In mouse games: left stick = pointer, A = click, B = right-click.",
+  "Spiel hängt? F12 zwei Sekunden halten (Gamepad: Select + Start).": "Game stuck? Hold F12 for two seconds (gamepad: Select + Start).",
+  "Soll die Dave Box neu gestartet werden?": "Restart the Dave Box?",
+  "Soll die Dave Box ausgeschaltet werden?": "Shut down the Dave Box?",
+  "Suche Cover für alle Spiele ohne Bild …": "Looking for covers for all games without a picture …",
+  "Bitte warten …": "Please wait …",
+  "Cover suchen": "Find covers",
+  "Alle Spiele haben schon ein Bild.": "All games already have a picture.",
+  "Vorschau": "Preview",
+  "Auf der echten Dave Box würde sie jetzt ausgehen.": "A real Dave Box would shut down now.",
+  "Auf der echten Dave Box würde sie jetzt neu starten.": "A real Dave Box would restart now.",
+  "Spiel pausiert": "Game paused",
+  "Spiel starten": "Start game",
+  "Läuft mit ScummVM. Menü im Spiel (Speichern, Laden, Beenden): Strg + F5.": "Running with ScummVM. In-game menu (save, load, quit): Ctrl + F5.",
+  "Notausgang: F12 zwei Sekunden halten (Gamepad: Select + Start).": "Emergency exit: hold F12 for two seconds (gamepad: Select + Start).",
+  "Pause & Handbuch: Pause-Taste oder F11 (Gamepad: Select + Y).": "Pause & manual: Pause key or F11 (gamepad: Select + Y).",
+  "(Vorschau: Auf der Dave Box läuft jetzt DOSBox im Vollbild – hier nur simuliert.)": "(Preview: on the Dave Box, DOSBox would now run full screen – only simulated here.)",
+  "Pause": "Pause",
+  "Weiterspielen": "Resume",
+  "▶ Weiterspielen": "▶ Resume",
+  "ist pausiert": "is paused",
+  "Beenden": "Quit",
+  "Download": "Download",
+  "Download fehlgeschlagen": "Download failed",
+  "Bereit zum Installieren": "Ready to install",
+  "Download läuft": "Downloading",
+  "Die Daten sind nicht mehr da. Bitte noch einmal laden.": "The data is gone. Please download it again.",
+  "Notausgang": "Emergency exit",
+  "USB-Stick erkannt": "USB stick detected",
+  "wurde eingesteckt.": "was plugged in.",
+  "Öffnen": "Open",
+  "Später": "Later",
+  "Echte Rückseite ansehen": "View the real back of the box",
+  "Ich lese die Packungsrückseite …": "Reading the back of the box …",
+  "▶ Spielen": "▶ Play",
+  "Setup": "Setup",
+  "Technik": "Tech",
+  "1 Spieler": "1 player",
+  "Maus": "Mouse",
+  "Tastatur / Gamepad": "Keyboard / gamepad",
+  "Maus + Tastatur": "Mouse + keyboard",
+  "Zu diesem Spiel habe ich keine Beschreibung gefunden.": "I couldn't find a description for this game.",
+  "Rückseite": "Back of the box",
+  "Erschienen": "Released",
+  "Art": "Genre",
+  "Gruppe": "Group",
+  "Steuerung": "Controls",
+  "Start": "Start",
+  "Bildschirm": "Screen",
+  "Röhren-Look": "CRT look",
+  "Bluetooth": "Bluetooth",
+  "Freunde-Netz": "Friends network",
+  "Fernwartung": "Remote access",
+  "Sprache": "Language",
+  "scharf": "sharp",
+  "Röhre": "CRT",
+  "Röhre kräftig": "Strong CRT",
+  "aus": "off",
+  "an": "on",
+  "nicht verbunden": "not connected",
+  "übers Internet": "over the internet",
+  "für alle Spiele": "for all games",
+  "Drehung & Touch": "Rotation & touch",
+  "nicht verfügbar": "not available",
+  "kein Bild?": "no picture?",
+  "SSH aus": "SSH off",
+  "SSH an": "SSH on",
+  "wartet …": "waiting …",
+  "Scharf (ohne Röhre)": "Sharp (no CRT)",
+  "Klare, scharfe Pixel wie auf einem heutigen Bildschirm.": "Clear, sharp pixels like on a modern screen.",
+  "Röhre (echter PC-Monitor)": "CRT (real PC monitor)",
+  "Wie damals: grobe Spiele bekommen Scanlines, hochauflösende bleiben scharf – genau wie am VGA-Monitor.": "Just like back then: low-res games get scanlines, high-res ones stay sharp – exactly like on a VGA monitor.",
+  "Röhre kräftig (Arcade)": "Strong CRT (arcade)",
+  "Dicke Scanlines und Leuchtpunkte bei jedem Spiel – wie am Spielautomaten.": "Thick scanlines and glowing dots in every game – like an arcade machine.",
+  "Wie sollen die Spiele aussehen? Gilt für alle Spiele – einzelne Spiele kannst du unter „Bearbeiten“ anders einstellen.": "How should games look? This applies to all games – you can set single games differently under “Edit”.",
+  "Monitor-Gehäuse": "Monitor case",
+  "Auf kleinen Displays ist es von selbst aus, damit alles groß bleibt.": "On small displays it's off automatically, so everything stays big.",
+  "Die Dave Box spricht Deutsch.": "Dave Box speaks German.",
+  "In welcher Sprache soll die Dave Box laufen?": "Which language should the Dave Box use?",
+  "Menüs, Meldungen und Spielbeschreibungen wechseln die Sprache. Spielnamen bleiben im Original. Weitere Sprachen folgen.": "Menus, messages and game descriptions switch language. Game names stay in the original. More languages coming soon.",
+  "Die Demoszene": "The demoscene",
+  "– Kunst aus Code und Musik, gebaut von Gruppen auf der ganzen Welt. Keine Spiele, sondern kleine Shows: Grafik und Trackermusik in Echtzeit, oft nur ein paar hundert Kilobyte groß.": "– art made of code and music, built by groups all over the world. Not games, but little shows: graphics and tracker music in real time, often just a few hundred kilobytes in size.",
+  "Alle Demos kommen direkt von archive.org (Sammlung „MS-DOS demoscene“). Gefällt dir eine nicht, lösch sie einfach wie ein Spiel.": "All demos come straight from archive.org (collection “MS-DOS demoscene”). Don't like one? Just delete it like a game.",
+  "Klassiker": "Classics",
+  "Musik machen wie damals (Tracker)": "Make music like back then (trackers)",
+  "★ Alle Klassiker einbinden": "★ Add all classics",
+  "Mehr Demos suchen": "Find more demos",
+  "▶ Abspielen": "▶ Play",
+  "⬇ Einbinden": "⬇ Add",
+  "Warte …": "Waiting …",
+  "Packe aus …": "Unpacking …",
+  "Binde „": "Adding “",
+  "“ ein …": "” …",
+  "Verbinde …": "Connecting …"
+ },
+ "muster": [
+  [
+   "(\\d+) Spiele · Ordner",
+   "$1 games · folder"
+  ],
+  [
+   "1 Stück · Ordner",
+   "1 piece · folder"
+  ],
+  [
+   "(\\d+) Stücke · Ordner",
+   "$1 pieces · folder"
+  ],
+  [
+   "(\\d+) Spiele",
+   "$1 games"
+  ],
+  [
+   "(\\d+) Stücke",
+   "$1 pieces"
+  ],
+  [
+   "1 Spiel in deiner Sammlung",
+   "1 game in your collection"
+  ],
+  [
+   "(\\d+) Spiele in deiner Sammlung",
+   "$1 games in your collection"
+  ],
+  [
+   "Lädt … (\\d+) %",
+   "Downloading … $1 %"
+  ],
+  [
+   "Fehler (\\d+)",
+   "Error $1"
+  ],
+  [
+   "Handbuch – (.+)",
+   "Manual – $1"
+  ],
+  [
+   "Technik – (.+)",
+   "Tech – $1"
+  ],
+  [
+   "(\\d+) von (\\d+) Cover gefunden\\.",
+   "Found $1 of $2 covers."
+  ],
+  [
+   "(\\d+) von (\\d+) Cover gefunden\\. Die übrigen behalten ihr Pixel-Symbol\\.",
+   "Found $1 of $2 covers. The rest keep their pixel icon."
+  ],
+  [
+   "„(.+?)“ ist nur pausiert\\. Erst weiterspielen oder beenden – dann kann ein anderes Spiel starten\\.",
+   "“$1” is only paused. Resume or quit it first – then another game can start."
+  ],
+  [
+   "„(.+?)“ beenden\\? Nicht gespeicherte Spielstände gehen verloren\\.",
+   "Quit “$1”? Unsaved progress will be lost."
+  ],
+  [
+   "„(.+?)“ konnte nicht geladen werden: (.+) – Kachel entfernen\\?",
+   "“$1” couldn't be downloaded: $2 – remove the tile?"
+  ],
+  [
+   "„(.+?)“ wird noch geladen \\((\\d+) %\\)\\. Du kannst solange weiter stöbern oder spielen\\.",
+   "“$1” is still downloading ($2 %). Meanwhile you can keep browsing or playing."
+  ],
+  [
+   "„(.+?)“ endgültig von der Dave Box löschen\\? Das lässt sich nicht rückgängig machen – über die Download-Seite kannst du es aber neu laden\\.",
+   "Delete “$1” from the Dave Box for good? This can't be undone – but you can download it again from the download page."
+  ],
+  [
+   "Die Spieleliste konnte nicht geladen werden: (.+)",
+   "Couldn't load the game list: $1"
+  ],
+  [
+   "1–(\\d+) Spieler",
+   "1–$1 players"
+  ],
+  [
+   "Text: ([^·]+)",
+   "Source: $1"
+  ],
+  [
+   "Verlag: ([^·]+)",
+   "Publisher: $1"
+  ],
+  [
+   "(Shooter|Strategie|Adventure|Action|Horror|Aufbauspiel|Knobelspiel|Jump ’n’ Run|Rennspiel|Sport|Rollenspiel|Simulation|Lernspiel|Prügelspiel|Flugsimulation|Brettspiel|Kasino|Sammlung|Beat ’em up|Shoot ’em up|Schleichspiel|Musik|Quiz|Sandbox|Lebenssimulation|Partyspiel|Fahrzeugsimulation|Flipper|Kartenspiel), (Shooter|Strategie|Adventure|Action|Horror|Aufbauspiel|Knobelspiel|Jump ’n’ Run|Rennspiel|Sport|Rollenspiel|Simulation|Lernspiel|Prügelspiel|Flugsimulation|Brettspiel|Kasino|Sammlung|Beat ’em up|Shoot ’em up|Schleichspiel|Musik|Quiz|Sandbox|Lebenssimulation|Partyspiel|Fahrzeugsimulation|Flipper|Kartenspiel), (Shooter|Strategie|Adventure|Action|Horror|Aufbauspiel|Knobelspiel|Jump ’n’ Run|Rennspiel|Sport|Rollenspiel|Simulation|Lernspiel|Prügelspiel|Flugsimulation|Brettspiel|Kasino|Sammlung|Beat ’em up|Shoot ’em up|Schleichspiel|Musik|Quiz|Sandbox|Lebenssimulation|Partyspiel|Fahrzeugsimulation|Flipper|Kartenspiel)",
+   "$1, $2, $3"
+  ],
+  [
+   "(Shooter|Strategie|Adventure|Action|Horror|Aufbauspiel|Knobelspiel|Jump ’n’ Run|Rennspiel|Sport|Rollenspiel|Simulation|Lernspiel|Prügelspiel|Flugsimulation|Brettspiel|Kasino|Sammlung|Beat ’em up|Shoot ’em up|Schleichspiel|Musik|Quiz|Sandbox|Lebenssimulation|Partyspiel|Fahrzeugsimulation|Flipper|Kartenspiel), (Shooter|Strategie|Adventure|Action|Horror|Aufbauspiel|Knobelspiel|Jump ’n’ Run|Rennspiel|Sport|Rollenspiel|Simulation|Lernspiel|Prügelspiel|Flugsimulation|Brettspiel|Kasino|Sammlung|Beat ’em up|Shoot ’em up|Schleichspiel|Musik|Quiz|Sandbox|Lebenssimulation|Partyspiel|Fahrzeugsimulation|Flipper|Kartenspiel)",
+   "$1, $2"
+  ],
+  [
+   "(.+?) – Rückseite",
+   "$1 – back of the box"
+  ],
+  [
+   "(\\d+) Bilder",
+   "$1 pictures"
+  ],
+  [
+   "(\\d+) verbunden",
+   "$1 connected"
+  ],
+  [
+   "SSH · (.+)",
+   "SSH · $1"
+  ],
+  [
+   "(.+?) verbunden",
+   "$1 connected"
+  ]
+ ]
+}

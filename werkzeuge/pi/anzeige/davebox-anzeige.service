@@ -1,0 +1,12 @@
+[Unit]
+Description=Dave Box: Bildschirm und Touch einrichten
+After=systemd-udev-settle.service local-fs.target
+Wants=systemd-udev-settle.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/davebox-anzeige einrichten
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

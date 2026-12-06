@@ -1,0 +1,443 @@
+{
+ "texte": {
+  "Soundkarte: Sound Blaster 16 · Port 220 · IRQ 5 · DMA 1 · HDMA 5 — Musik: General MIDI / MPU-401 · Port 330": "Sound card: Sound Blaster 16 · Port 220 · IRQ 5 · DMA 1 · HDMA 5 — Music: General MIDI / MPU-401 · Port 330",
+  "Pentium (schnell)": "Pentium (fast)",
+  "486er": "486",
+  "386er": "386",
+  "286er": "286",
+  "XT (ganz alt)": "XT (very old)",
+  "Neu": "New",
+  "Strategie": "Strategy",
+  "Abenteuer": "Adventure",
+  "Jump & Run": "Platformer",
+  "Knobeln": "Puzzle",
+  "Rennen": "Racing",
+  "Rollenspiel": "Role-playing",
+  "Sport": "Sports",
+  "Lernen": "Learning",
+  "Demoszene": "Demoscene",
+  "Doppelklick auf ein Spiel (ZIP, Ordner, CD- oder Disketten-Abbild) fügt es hinzu. Mehrere auswählen: Strg- oder Umschalt-Klick, oder „☑ Mehrere“.": "Double-click a game (ZIP, folder, CD or floppy disk image) to add it. To select several: Ctrl- or Shift-click, or “☑ Multiple”.",
+  "Spiel hinzufügen – Datei wählen": "Add game – Choose a file",
+  "Spiel hinzufügen": "Add game",
+  "Datei wählen": "Choose a file",
+  "＋ Als Spiel hinzufügen": "＋ Add as game",
+  "Nur mal starten": "Just try it",
+  "☑ Mehrere": "☑ Multiple",
+  "🗑 Löschen": "🗑 Delete",
+  "Löschen": "Delete",
+  "Schließen": "Close",
+  "Öffnen": "Open",
+  "Dateien": "Files",
+  "Starten": "Start",
+  "Hier liegt nichts.": "Nothing here.",
+  "Eine Ebene höher": "Up one level",
+  "Eingang": "Inbox",
+  "Ich schaue mir „": "Taking a look at “",
+  "“ an …": "” …",
+  "Bitte warten …": "Please wait …",
+  "Abbrechen": "Cancel",
+  "– keins –": "– none –",
+  "– keine Programme gefunden –": "– no programs found –",
+  "Art": "Genre",
+  "Tempo": "Speed",
+  "Direkt spielbar": "Ready to play",
+  "– Dateien kopieren, fertig": "– just copy the files, done",
+  "Erst installieren": "Install first",
+  "– Installationsprogramm starten": "– run the install program",
+  "Startprogramm": "Start program",
+  "Installationsprogramm": "Install program",
+  "Spiel braucht die Maus": "Game needs the mouse",
+  "CD-Abbild": "CD image",
+  "Disketten-Abbild": "Floppy disk image",
+  "Archiv": "Archive",
+  "Ordner": "Folder",
+  "1 Diskette": "1 floppy disk",
+  "Handbuch": "Manual",
+  "Spiel hinzufügen – Vorschlag": "Add game – Suggestion",
+  "Vorschlag": "Suggestion",
+  "＋ Hinzufügen": "＋ Add",
+  "Hinzufügen": "Add",
+  "Bitte ein Startprogramm auswählen.": "Please choose a start program.",
+  "“ kommt in die Dave Box …": "” is being added to the Dave Box …",
+  "Fragt das Programm nach dem Ziel: einfach so lassen (C:\\…) und Enter drücken.": "If the program asks for a destination: just leave it as it is (C:\\…) and press Enter.",
+  "Nächste Diskette oder CD: unten auf das Disketten- bzw. CD-Symbol klicken (oder im Spiel Strg + F4). Am Ende landest du wieder hier.": "Next floppy disk or CD: click the floppy or CD icon at the bottom (or press Ctrl + F4 in the game). When it's done, you'll be back here.",
+  "Installation": "Install",
+  "Tipp: Gibt es keinen Ton, im Setup diese Werte wählen:": "Tip: If there's no sound, choose these values in the Setup:",
+  "ist jetzt in der Dave Box. Gleich ausprobieren?": "is now in the Dave Box. Try it right away?",
+  "Fertig!": "Done!",
+  "Fertig": "Done",
+  "▶ Spielen": "▶ Play",
+  "Später": "Later",
+  "Bearbeiten": "Edit",
+  "Installation beendet. Jetzt nur noch sagen, womit das Spiel startet:": "Install finished. Now just choose what starts the game:",
+  "Auf der Spiel-Festplatte ist nichts angekommen – die Installation hat offenbar nicht geklappt. Mit „Nochmal installieren“ startet das Installationsprogramm noch einmal.": "Nothing arrived on the game hard drive – the install apparently didn't work. “Install again” runs the install program one more time.",
+  "Startparameter": "Start parameters",
+  "z.B. -nocutscenes": "e.g. -nocutscenes",
+  "braucht die Maus": "needs the mouse",
+  "Bildschirm": "Screen",
+  "Röhrenmonitor-Look nur für dieses Spiel. Für alle Spiele: Dave-Menü → Einstellungen.": "CRT monitor look for this game only. For all games: Dave menu → Settings.",
+  "CD beim Start": "CD at start",
+  "Filme": "Videos",
+  "Spiel": "Game",
+  "Daten": "Data",
+  "Das Spiel hat eine CD – die liegt immer drin.": "The game has one CD – it's always in the drive.",
+  "Diese CD liegt beim Spielstart im Laufwerk. Zum Installieren nimmt die Dave Box automatisch die CD mit dem Installationsprogramm.": "This CD is in the drive when the game starts. To install, the Dave Box automatically uses the CD with the install program.",
+  "Wie bei allen Spielen": "Same as all games",
+  "Scharf (ohne Röhre)": "Sharp (no CRT)",
+  "Röhre (echter PC-Monitor)": "CRT (real PC monitor)",
+  "Röhre kräftig (Arcade)": "Strong CRT (arcade)",
+  "Installation fertig": "Install complete",
+  "Speichern": "Save",
+  "Probestart": "Test run",
+  "Cover suchen": "Find cover",
+  "Nochmal installieren": "Install again",
+  "Entfernen": "Remove",
+  "Soll „": "Remove “",
+  "“ aus der Dave Box entfernt werden?": "” from the Dave Box?",
+  "auch alle Dateien löschen (Spielstände gehen verloren)": "also delete all files (saved games will be lost)",
+  "Freeware-Spiele": "Freeware games",
+  "DOS-Spiele": "DOS games",
+  "Überall suchen": "Search everywhere",
+  "ganz Archive.org": "all of Archive.org",
+  "DOS-Programme": "DOS programs",
+  "Ganz Archive.org": "All of Archive.org",
+  "Rohdaten (KryoFlux) – meist nicht nötig": "Raw data (KryoFlux) – usually not needed",
+  "Cover/Fotos – kein Spiel": "Covers/photos – not a game",
+  "Disketten-/CD-Abbilder": "Floppy disk/CD images",
+  "Zusatz (Musik/Sprache) – zum Spiel dazu": "Add-on (music/speech) – goes with the game",
+  "Deutsch": "German",
+  "Auf archive.org liegen auch Kopien von Originalspielen. Solche Kopien herunterzuladen ist ohne eigene Lizenz illegal. Erlaubt sind z.B. Shareware, Freeware und Demos. Die Dave Box zeigt nur, was archive.org anbietet – was du herunterlädst, verantwortest du selbst.": "Archive.org also has copies of original commercial games. Downloading such copies without your own license is illegal. Allowed are e.g. shareware, freeware and demos. The Dave Box only shows what archive.org offers – you are responsible for what you download.",
+  "Bevor es losgeht": "Before you start",
+  "Verstanden": "Got it",
+  "🔍 Suchen": "🔍 Search",
+  "Spiele aus dem Internet": "Games from the internet",
+  "⬇ Laden & hinzufügen": "⬇ Download & add",
+  "✔ Von den Herstellern verschenkt – völlig legal.": "✔ Given away by the makers – completely legal.",
+  "⚠ Ohne eigene Lizenz erlaubt: Freeware, Shareware und Demos.": "⚠ Allowed without your own license: freeware, shareware and demos.",
+  "Filtern, z.B. Steel Sky (leer = alle)": "Filter, e.g. Steel Sky (empty = all)",
+  "Demo oder Gruppe, z.B. Second Reality": "Demo or group, e.g. Second Reality",
+  "Spiel suchen, z.B. Lemmings": "Search for a game, e.g. Lemmings",
+  "Tippe oben einen Namen ein und drücke Enter.": "Type a name above and press Enter.",
+  "Suche …": "Searching …",
+  "Nichts gefunden. Probier ein anderes Wort.": "Nothing found. Try another word.",
+  "auch auf Deutsch": "also in German",
+  "Text/Buch": "Text/book",
+  "Film": "Movie",
+  "Ton": "Audio",
+  "Bilder": "Images",
+  "1 Treffer": "1 result",
+  "Mehr zeigen": "Show more",
+  "In diesem Eintrag gibt es keine Datei, die die Dave Box verwenden kann (ZIP, CD- oder Disketten-Abbild).": "This entry has no file the Dave Box can use (ZIP, CD or floppy disk image).",
+  "Hier gibt es mehrere Dateien. Kreuze an, was du laden willst (auch mehrere).": "There are several files here. Tick what you want to download (several are fine).",
+  "Diese Datei wird geladen:": "This file will be downloaded:",
+  "📖 Handbuch lädt automatisch mit": "📖 Manual downloads automatically too",
+  "⬇ Laden": "⬇ Download",
+  "Herunterladen": "Download",
+  "Alles, was es bei": "Everything at",
+  "zu „": "for “",
+  "“ gibt. Handbücher, Scans, Karten und Texte kommen zum Spiel unter": "”. Manuals, scans, maps and texts go with the game under",
+  "📖 Handbuch": "📖 Manual",
+  "Nichts ausgewählt": "Nothing selected",
+  "sehr groß – lädt lange": "very large – takes long to download",
+  "Handbücher, Scans & Extras": "Manuals, scans & extras",
+  "Spieldateien": "Game files",
+  "In diesem Eintrag gibt es keine weiteren Dateien.": "This entry has no other files.",
+  "Download-Seite": "Download page",
+  "⬇ Zum Spiel dazulegen": "⬇ Add to the game",
+  "Als neues Spiel laden": "Download as new game",
+  "Lade Extras zu „": "Downloading extras for “",
+  "Verbinde …": "Connecting …",
+  "Dazugelegt": "Added",
+  "Geladen – aber darin war nichts Neues zum Lesen oder Anschauen (oder es war schon da).": "Downloaded – but there was nothing new to read or look at (or it was already there).",
+  "Im Spiel: Strg + F4 oder Gamepad Select + R1 = nächste CD": "In game: Ctrl + F4 or gamepad Select + R1 = next CD",
+  "wird eingelegt": "inserting …",
+  "eingelegt": "inserted",
+  "ausgeworfen": "ejected",
+  "ausgeworfen – der USB-Stick kann jetzt entfernt werden": "ejected – you can now remove the USB stick",
+  "CD wechseln": "Change CD",
+  "Diskette wechseln": "Change floppy disk",
+  "Im Laufwerk:": "In the drive:",
+  "Im Laufwerk A:": "In drive A:",
+  "im Laufwerk": "in the drive",
+  "CD-Laufwerk": "CD drive",
+  "Diskettenlaufwerk A:": "Floppy drive A:",
+  "Tipp: Wechseln, sobald das Spiel nach der nächsten Diskette fragt – dann Enter drücken.": "Tip: Change it as soon as the game asks for the next floppy disk – then press Enter.",
+  "USB-Stick": "USB stick",
+  "Das Spiel ist beendet. Der USB-Stick kann jetzt entfernt werden.": "The game has ended. You can now remove the USB stick.",
+  "Die CD ließ sich nicht lesen.": "The CD couldn't be read.",
+  "Das CD-Abbild ist kürzer als in der CUE angegeben – es fehlen Spuren.": "The CD image is shorter than the CUE says – tracks are missing.",
+  "Diese Datei kann die Dave Box nicht verwenden. Erlaubt sind Ordner, ZIP/7z, CD- und Disketten-Abbilder.": "The Dave Box can't use this file. Allowed are folders, ZIP/7z, CD and floppy disk images.",
+  "Das CD-Abbild ließ sich nicht lesen. Es wird trotzdem eingelegt.": "The CD image couldn't be read. It will be inserted anyway.",
+  "Die Diskette ließ sich nicht lesen.": "The floppy disk couldn't be read.",
+  "Das sieht nach einem Windows-Spiel aus. Die Dave Box ist für DOS-Spiele gemacht – es startet wahrscheinlich nicht.": "This looks like a Windows game. The Dave Box is made for DOS games – it probably won't start.",
+  "Das Spiel muss erst installiert werden. Die Dave Box startet dafür das Installationsprogramm.": "The game has to be installed first. The Dave Box runs the install program for that.",
+  "Kein Startprogramm gefunden. Bitte selbst eins auswählen.": "No start program found. Please choose one yourself.",
+  "Neues Spiel": "New game"
+ },
+ "muster": [
+  [
+   "Den Ordner „(.+)“ mit allem darin vom Stick „(.+?)“ löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete the folder “$1” and everything in it from the stick “$2”? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "Die Datei „(.+)“ vom Stick „(.+?)“ löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete the file “$1” from the stick “$2”? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "Den Ordner „(.+)“ mit allem darin aus dem Eingang löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete the folder “$1” and everything in it from the Inbox? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "Die Datei „(.+)“ aus dem Eingang löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete the file “$1” from the Inbox? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "(\\d+) Dateien – (.+) und (\\d+) weitere – vom Stick „(.+?)“ löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete $1 files – $2 and $3 more – from the stick “$4”? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "(\\d+) Dateien – (.+) und (\\d+) weitere – aus dem Eingang löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete $1 files – $2 and $3 more – from the Inbox? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "(\\d+) Dateien – (.+) – vom Stick „(.+?)“ löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete $1 files – $2 – from the stick “$3”? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "(\\d+) Dateien – (.+) – aus dem Eingang löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete $1 files – $2 – from the Inbox? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "(\\d+) Ordner \\(mit allem darin\\) – (.+) und (\\d+) weitere – vom Stick „(.+?)“ löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete $1 folders (with everything in them) – $2 and $3 more – from the stick “$4”? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "(\\d+) Ordner \\(mit allem darin\\) – (.+) und (\\d+) weitere – aus dem Eingang löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete $1 folders (with everything in them) – $2 and $3 more – from the Inbox? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "(\\d+) Ordner \\(mit allem darin\\) – (.+) – vom Stick „(.+?)“ löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete $1 folders (with everything in them) – $2 – from the stick “$3”? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "(\\d+) Ordner \\(mit allem darin\\) – (.+) – aus dem Eingang löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete $1 folders (with everything in them) – $2 – from the Inbox? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "1 Datei und 1 Ordner \\(mit allem darin\\) – (.+) und (\\d+) weitere – vom Stick „(.+?)“ löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete 1 file and 1 folder (with everything in it) – $1 and $2 more – from the stick “$3”? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "1 Datei und 1 Ordner \\(mit allem darin\\) – (.+) und (\\d+) weitere – aus dem Eingang löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete 1 file and 1 folder (with everything in it) – $1 and $2 more – from the Inbox? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "1 Datei und 1 Ordner \\(mit allem darin\\) – (.+) – vom Stick „(.+?)“ löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete 1 file and 1 folder (with everything in it) – $1 – from the stick “$2”? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "1 Datei und 1 Ordner \\(mit allem darin\\) – (.+) – aus dem Eingang löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete 1 file and 1 folder (with everything in it) – $1 – from the Inbox? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "1 Datei und (\\d+) Ordner \\(mit allem darin\\) – (.+) und (\\d+) weitere – vom Stick „(.+?)“ löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete 1 file and $1 folders (with everything in them) – $2 and $3 more – from the stick “$4”? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "1 Datei und (\\d+) Ordner \\(mit allem darin\\) – (.+) und (\\d+) weitere – aus dem Eingang löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete 1 file and $1 folders (with everything in them) – $2 and $3 more – from the Inbox? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "1 Datei und (\\d+) Ordner \\(mit allem darin\\) – (.+) – vom Stick „(.+?)“ löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete 1 file and $1 folders (with everything in them) – $2 – from the stick “$3”? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "1 Datei und (\\d+) Ordner \\(mit allem darin\\) – (.+) – aus dem Eingang löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete 1 file and $1 folders (with everything in them) – $2 – from the Inbox? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "(\\d+) Dateien und 1 Ordner \\(mit allem darin\\) – (.+) und (\\d+) weitere – vom Stick „(.+?)“ löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete $1 files and 1 folder (with everything in it) – $2 and $3 more – from the stick “$4”? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "(\\d+) Dateien und 1 Ordner \\(mit allem darin\\) – (.+) und (\\d+) weitere – aus dem Eingang löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete $1 files and 1 folder (with everything in it) – $2 and $3 more – from the Inbox? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "(\\d+) Dateien und 1 Ordner \\(mit allem darin\\) – (.+) – vom Stick „(.+?)“ löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete $1 files and 1 folder (with everything in it) – $2 – from the stick “$3”? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "(\\d+) Dateien und 1 Ordner \\(mit allem darin\\) – (.+) – aus dem Eingang löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete $1 files and 1 folder (with everything in it) – $2 – from the Inbox? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "(\\d+) Dateien und (\\d+) Ordner \\(mit allem darin\\) – (.+) und (\\d+) weitere – vom Stick „(.+?)“ löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete $1 files and $2 folders (with everything in them) – $3 and $4 more – from the stick “$5”? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "(\\d+) Dateien und (\\d+) Ordner \\(mit allem darin\\) – (.+) und (\\d+) weitere – aus dem Eingang löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete $1 files and $2 folders (with everything in them) – $3 and $4 more – from the Inbox? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "(\\d+) Dateien und (\\d+) Ordner \\(mit allem darin\\) – (.+) – vom Stick „(.+?)“ löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete $1 files and $2 folders (with everything in them) – $3 – from the stick “$4”? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "(\\d+) Dateien und (\\d+) Ordner \\(mit allem darin\\) – (.+) – aus dem Eingang löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete $1 files and $2 folders (with everything in them) – $3 – from the Inbox? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "🗑 Löschen \\((\\d+)\\)",
+   "🗑 Delete ($1)"
+  ],
+  [
+   "(\\d+) gelöscht, aber nicht alles ging: (.*)",
+   "$1 deleted, but not everything worked: $2"
+  ],
+  [
+   "(Eingang):\\\\(.*)",
+   "$1:\\$2"
+  ],
+  [
+   "Diskette: (.+)",
+   "Floppy disk: $1"
+  ],
+  [
+   "(\\d+) Disketten",
+   "$1 floppy disks"
+  ],
+  [
+   "(\\d+) Handbücher",
+   "$1 manuals"
+  ],
+  [
+   "(\\S+ [MG]B|\\?) groß",
+   "$1 in size"
+  ],
+  [
+   "(\\S+ [MG]B) frei",
+   "$1 free"
+  ],
+  [
+   "„(.+)“ liegt jetzt als „HALB FERTIG“ im Menü\\. Installieren geht, sobald das pausierte Spiel beendet ist: Kachel anklicken\\.",
+   "“$1” is now in the menu as “HALF DONE”. You can install it once the paused game has ended: just click the tile."
+  ],
+  [
+   "(.+) \\((Installation|Filme|Spiel|Daten)\\)",
+   "$1 ($2)"
+  ],
+  [
+   "Wie bei allen Spielen \\((.+)\\)",
+   "Same as all games ($1)"
+  ],
+  [
+   "Eigene \\(([^)]+)\\)",
+   "Custom ($1)"
+  ],
+  [
+   "Gefunden: „(.+)“ \\((.+)\\)\\.",
+   "Found: “$1” ($2)."
+  ],
+  [
+   "Keine Verbindung: (.*)",
+   "No connection: $1"
+  ],
+  [
+   "Dort nichts gefunden – das hier kommt aus „(.+)“:",
+   "Nothing found there – these results are from “$1”:"
+  ],
+  [
+   "(\\d[\\d.]*)× geladen",
+   "$1 downloads"
+  ],
+  [
+   "(\\d[\\d.]*) von (\\d[\\d.]*) Treffern",
+   "$1 of $2 results"
+  ],
+  [
+   "(\\d[\\d.]*) Treffer",
+   "$1 results"
+  ],
+  [
+   "(\\d+) ausgewählt",
+   "$1 selected"
+  ],
+  [
+   "📖 (\\d+) Handbücher laden automatisch mit",
+   "📖 $1 manuals download automatically too"
+  ],
+  [
+   "📖 Handbuch: (.+)",
+   "📖 Manual: $1"
+  ],
+  [
+   "🖼 Scans: (.+)",
+   "🖼 Scans: $1"
+  ],
+  [
+   "„(.+)“ lädt jetzt im Hintergrund \\(mit Handbuch\\)\\. Die Kachel ganz vorne im Menü zeigt den Fortschritt – ist sie fertig, einfach anklicken und installieren\\.",
+   "“$1” is now downloading in the background (with manual). The first tile in the menu shows the progress – when it's done, just click it and install."
+  ],
+  [
+   "„(.+)“ lädt jetzt im Hintergrund\\. Die Kachel ganz vorne im Menü zeigt den Fortschritt – ist sie fertig, einfach anklicken und installieren\\.",
+   "“$1” is now downloading in the background. The first tile in the menu shows the progress – when it's done, just click it and install."
+  ],
+  [
+   "Neu unter 📖 Handbuch: (.+)\\.",
+   "New under 📖 Manual: $1."
+  ],
+  [
+   "Im Laufwerk A: (.+) \\(Klick: Diskette wechseln\\)",
+   "In drive A: $1 (click: change floppy disk)"
+  ],
+  [
+   "Im Laufwerk A: (.+)",
+   "In drive A: $1"
+  ],
+  [
+   "Im Laufwerk: (.+) \\(Klick: CD wechseln\\)",
+   "In the drive: $1 (click: change CD)"
+  ],
+  [
+   "Im Laufwerk: (.+)",
+   "In the drive: $1"
+  ],
+  [
+   "Laufwerk A: (.+)",
+   "Drive A: $1"
+  ],
+  [
+   "Diskette (\\d+)",
+   "Disk $1"
+  ],
+  [
+   "Zur CD fehlt die Datei „(.+)“\\. Das Abbild ist unvollständig\\.",
+   "The file “$1” for the CD is missing. The image is incomplete."
+  ],
+  [
+   "Zum Auspacken von (.+)-Dateien fehlt das Programm 7-Zip\\.",
+   "The 7-Zip program needed to unpack $1 files is missing."
+  ],
+  [
+   "Auspacken fehlgeschlagen: (.*)",
+   "Unpacking failed: $1"
+  ],
+  [
+   "CD konnte nicht gelesen werden \\((.*)\\)\\.",
+   "The CD couldn't be read ($1)."
+  ],
+  [
+   "(\\d+) CDs gefunden\\. Im Spiel wechselt Strg \\+ F4 zur nächsten CD\\.",
+   "$1 CDs found. In the game, Ctrl + F4 switches to the next CD."
+  ],
+  [
+   "(\\d+) Disketten gefunden\\. Wenn das Installationsprogramm nach der nächsten fragt: Strg \\+ F4 drücken\\.",
+   "$1 floppy disks found. When the install program asks for the next one: press Ctrl + F4."
+  ],
+  [
+   "startet (.+) mit den Einstellungen aus der Installation",
+   "starts $1 with the settings from the install"
+  ]
+ ]
+}

@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no">
+<title>Dave Box</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- Monitor-Gehaeuse um die Oberflaeche (Einstellungen → Röhren-Look) -->
+<div id="gehaeuse" aria-hidden="true">
+  <div class="geh-kinn"><span class="geh-logo"><b>DAVE</b>BOX</span><span class="geh-typ">VGA COLOR 14″</span>
+    <span class="geh-regler"><i></i><i></i></span><span class="geh-led"></span><span class="geh-knopf"></span></div>
+</div>
+<div id="glas" aria-hidden="true"></div>
+<div id="buehne">
+
+  <!-- Startbildschirm -->
+  <div id="start" class="vollbild">
+    <div class="logo gross"><span class="logo-dave">DAVE</span><span class="logo-box">BOX</span></div>
+    <div class="start-zeile">Die Spielkiste für DOS-Klassiker</div>
+    <div class="ladebalken"><div></div></div>
+  </div>
+
+  <!-- funkelnde Sterne im Hintergrund -->
+  <div id="sterne"></div>
+
+  <!-- Schreibtisch -->
+  <div id="schreibtisch">
+    <div id="kopf">
+      <div id="filter"></div>
+      <div id="seiteninfo"></div>
+    </div>
+    <button class="pfeil links" id="zurueck" aria-label="Vorherige Seite">&#9664;</button>
+    <div id="raster"></div>
+    <button class="pfeil rechts" id="weiter" aria-label="Nächste Seite">&#9654;</button>
+    <div id="punkte"></div>
+  </div>
+
+  <!-- Fenster-Ebene -->
+  <div id="fenster-ebene"></div>
+
+  <!-- Spiel laeuft -->
+  <div id="laeuft" class="vollbild versteckt">
+    <canvas id="laeuft-icon" width="32" height="32"></canvas>
+    <div class="laeuft-titel kein-tr"></div>
+    <div class="laeuft-text">läuft &hellip;</div>
+    <div class="laeuft-cd"></div>
+    <div class="laeuft-hinweis"></div>
+    <div class="laeuft-knoepfe">
+      <button class="knopf gross" id="laeuft-pause">⏸ Pause &amp; Handbuch</button>
+      <button class="knopf gross" id="laeuft-beenden">Spiel beenden</button>
+    </div>
+  </div>
+
+  <!-- Taskleiste -->
+  <div id="leiste">
+    <button id="dave-knopf" class="knopf leiste-knopf"><span class="mini-logo">D</span>Dave</button>
+    <div id="leiste-aufgabe"></div>
+    <div id="leiste-rechts">
+      <button id="usb-knopf" class="leiste-symbol versteckt" title="USB-Stick"></button>
+      <button id="disk-knopf" class="leiste-symbol versteckt" title="Diskettenlaufwerk"></button>
+      <button id="cd-knopf" class="leiste-symbol versteckt" title="CD-Laufwerk"></button>
+      <button id="bt-knopf" class="leiste-symbol versteckt" title="Bluetooth"></button>
+      <button id="wlan-knopf" class="leiste-symbol versteckt" title="WLAN"></button>
+      <button id="ton-knopf" class="leiste-symbol" title="Lautstärke"></button>
+      <div id="uhr"></div>
+    </div>
+  </div>
+
+  <!-- Dave-Menue -->
+  <div id="dave-menue" class="menue versteckt">
+    <div class="menue-seite"><i class="menue-logo">D</i><span>DAVE BOX</span></div>
+    <div class="menue-rechts">
+      <div class="menue-eintraege">
+        <button data-aktion="alle"><i class="sym sym-spiele"></i><span class="m-text"><b>Alle Spiele</b><small data-unter="alle">Deine Sammlung</small></span></button>
+        <button data-aktion="neu"><i class="sym"></i><span class="m-text"><b>Spiel hinzufügen</b><small>Vom USB-Stick oder aus einem Ordner</small></span></button>
+        <button data-aktion="archiv"><i class="sym"></i><span class="m-text"><b>Spiele aus dem Internet</b><small>Archive.org &amp; ScummVM-Freeware</small></span></button>
+        <hr>
+        <button data-aktion="demoszene"><i class="sym"></i><span class="m-text"><b>Demoszene</b><small>Grafik- und Musik-Kunststücke</small></span></button>
+        <button data-aktion="lan"><i class="sym"></i><span class="m-text"><b>LAN-Party</b><small>Zusammen spielen</small></span></button>
+        <hr>
+        <button data-aktion="usb"><i class="sym sym-usb"></i><span class="m-text"><b>USB-Stick öffnen</b><small data-unter="usb">Kein Stick eingesteckt</small></span></button>
+        <button data-aktion="einstellungen"><i class="sym"></i><span class="m-text"><b>Einstellungen</b><small>Ton, Bildschirm, WLAN &amp; mehr</small></span></button>
+        <button data-aktion="ueber"><i class="sym sym-info"></i><span class="m-text"><b>Über Dave Box</b><small>Version &amp; Hilfe</small></span></button>
+      </div>
+      <div class="menue-strom">
+        <button data-aktion="neustart"><i class="sym sym-neu"></i><span class="m-text"><b>Neu starten</b></span></button>
+        <button data-aktion="aus"><i class="sym sym-aus"></i><span class="m-text"><b>Ausschalten</b></span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Kontextmenue -->
+  <div id="kontext" class="menue klein versteckt"></div>
+</div>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+<script src="assistent.js"></script>
+<script src="netz.js"></script>
+<script src="laufwerk.js"></script>
+<script src="effekte.js"></script>
+<script src="anzeige.js"></script>
+<script src="touch.js"></script>
+  <script src="demoszene.js"></script>
+  <script src="roehre.js"></script>
+  <script src="sprache.js"></script>
+  <script src="update.js"></script>
+  <script src="lan.js"></script>
+  <script src="freunde.js"></script>
+  <script src="fernwartung.js"></script>
+  <script src="handbuch.js"></script>
+</body>
+</html>

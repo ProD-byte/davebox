@@ -1,0 +1,3606 @@
+#!/usr/bin/env python3
+"""Dave Box - Server.
+
+Liefert die Oberflaeche (web/) aus und bietet eine kleine JSON-API:
+Spieleliste, Spiele starten (DOSBox), USB-Sticks, Lautstaerke, Ausschalten.
+
+Auf dem Raspberry Pi steuert er echte Programme. Auf dem Entwicklungs-PC
+(Windows oder DAVEBOX_ATTRAPPE=1) laeuft alles als Attrappe, damit die
+Oberflaeche in der Vorschau getestet werden kann.
+
+Start:  python server.py [--port 8642]
+"""
+import argparse
+import re
+import json
+import os
+import shutil
+import subprocess
+import sys
+import threading
+import time
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+from pathlib import Path
+from urllib.parse import urlparse, parse_qs, unquote
+
+import assistent
+import netz
+import demoszene
+import lan
+import freunde
+import fernwartung
+import anzeige
+import handbuch
+import scummvm_frei
+from notausgang import Notausgang
+from padmaus import PadMaus
+import pause
+
+HIER = Path(__file__).resolve().parent
+WEB = HIER / "web"
+ATTRAPPE = os.environ.get("DAVEBOX_ATTRAPPE") == "1" or sys.platform == "win32"
+
+# Datenordner: auf dem Pi /home/dave/davebox, am PC der Ordner dev/
+DATEN = Path(os.environ.get("DAVEBOX_DATEN", HIER / "dev" if ATTRAPPE else "/home/dave/davebox"))
+SPIELE_JSON = DATEN / "spiele.json"
+# Zusatz-Pakete (z.B. der Offline-Uebersetzer ctranslate2/sentencepiece) duerfen im Datenordner liegen
+if (DATEN / "pylibs").is_dir():
+    sys.path.append(str(DATEN / "pylibs"))
+LAUFWERK_D = DATEN / "laufwerk_d"      # entspricht D: des alten DOS-PCs
+LAUFWERK_C = DATEN / "laufwerk_c"      # kleines C: fuer DOS-Werkzeuge
+CD_ORDNER = DATEN / "cd"
+DISKETTEN = DATEN / "disketten"
+LAUFWERKE = DATEN / "laufwerke"       # je neues Spiel ein eigenes C:
+ARBEIT = DATEN / "arbeit"
+INSTALLQ = DATEN / "installquellen"   # Installationsdateien, beim Installieren als A: eingelegt
+EINGANG = Path(os.environ.get("DAVEBOX_EINGANG", HIER.parent / "Spiele" if ATTRAPPE else DATEN / "eingang"))
+ICONS = DATEN / "icons"
+SCUMMVM_SPIELE = DATEN / "scummvm"     # je ScummVM-Spiel ein Ordner (z.B. Löwenzahn)
+SPIELSTAENDE = DATEN / "spielstaende"
+WINDOWS_C = DATEN / "windows"        # gemeinsames C: mit Windows 3.11 fuer alle Windows-Spiele
+WINDOWS_QUELLE = INSTALLQ / "_windows"
+USB_WURZEL = Path("/media/davebox")
+
+
+def lade_spiele():
+    try:
+        with open(SPIELE_JSON, encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return []
+
+
+def speichere_spiele(spiele):
+    tmp = SPIELE_JSON.with_suffix(".tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(spiele, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, SPIELE_JSON)
+
+
+def dos_name(text):
+    """Macht aus einem Namen einen 8-Zeichen-DOS-Ordnernamen."""
+    erlaubt = "".join(c for c in text.upper() if c.isascii() and c.isalnum())
+    return (erlaubt or "SPIEL")[:8]
+
+
+# ---------------------------------------------------------------- DOSBox
+
+class Spielstarter:
+    """Startet genau ein Spiel gleichzeitig und merkt sich, was laeuft."""
+
+    def __init__(self):
+        self.prozess = None
+        self.laeuft = None          # {"id":..., "name":..., "seit":...}
+        self.sperre = threading.Lock()
+        self.notausgang = Notausgang(self.notbeenden, self._cd_gewechselt, self._cd_naechste, self.pause_umschalten)
+        self.padmaus = PadMaus()    # Gamepad steuert die Maus (DOS-/Windows-Spiele mit Maus)
+        self.letzte_meldung = None  # wird einmal an die Oberflaeche gemeldet
+        self.auswurf = None         # nach Spielende einmal melden: CD ausgeworfen / Stick frei
+
+    def _ende(self):
+        """Spiel ist vorbei: CD 'auswerfen' und melden (Prozess ist weg = Abbilder sind frei)."""
+        l = self.laeuft
+        self.laeuft = None
+        LAN.schliessen()
+        if l and (l.get("cds") or l.get("stick") or l.get("disketten")):
+            cd = l["cds"][l["cd_reihe"][l["cd_pos"]]] if l.get("cds") else None
+            disk = l["disketten"][l["disk_pos"]] if l.get("disketten") else None
+            self.auswurf = {"cd": cd, "diskette": disk, "stick": l.get("stick"), "name": l.get("name")}
+
+    def status(self):
+        with self.sperre:
+            if self.prozess is not None and self.prozess.poll() is not None:
+                self.prozess = None
+                self._ende()
+            if SIMULIERT and self.laeuft and not self.laeuft.get("pausiert") and time.time() > self.laeuft.get("ende", 0):
+                self._ende()
+            if self.laeuft is None:
+                self.notausgang.stop()
+                self.padmaus.stop()
+            return self.laeuft
+
+    def meldung_abholen(self):
+        m, self.letzte_meldung = self.letzte_meldung, None
+        return m
+
+    def auswurf_abholen(self):
+        a, self.auswurf = self.auswurf, None
+        return a
+
+    # ---------------------------------------------------------- CD-Wechsel
+    def _weiterzaehlen(self, l, schritte):
+        """DOSBox wechselt mit jedem Strg+F4 CD und Diskette um eins weiter – beides mitzaehlen."""
+        jetzt = time.time()
+        if l.get("cds") and len(l["cds"]) > 1 and schritte % len(l["cds"]):
+            l["cd_pos"] = (l["cd_pos"] + schritte) % len(l["cds"])
+            l["cd_wechsel"] = jetzt
+        if l.get("disketten") and len(l["disketten"]) > 1 and schritte % len(l["disketten"]):
+            l["disk_pos"] = (l["disk_pos"] + schritte) % len(l["disketten"])
+            l["disk_wechsel"] = jetzt
+
+    def _cd_gewechselt(self):
+        """Strg+F4 auf der Tastatur: DOSBox hat selbst gewechselt, wir zaehlen mit."""
+        l = self.laeuft
+        if l:
+            self._weiterzaehlen(l, 1)
+
+    def _cd_naechste(self):
+        """Gamepad Select + R1: naechste CD (oder Diskette, wenn das Spiel keine CDs hat)."""
+        l = self.laeuft
+        if l and l.get("cds") and len(l["cds"]) > 1:
+            self.cd_wechseln(l["cd_reihe"][(l["cd_pos"] + 1) % len(l["cds"])])
+        elif l and l.get("disketten") and len(l["disketten"]) > 1:
+            self.diskette_wechseln((l["disk_pos"] + 1) % len(l["disketten"]))
+
+    def _strg_f4(self, l, schritte, was):
+        if schritte and not SIMULIERT:
+            if not self.notausgang.strg_f4(schritte):
+                raise RuntimeError(f"Die {was} ließ sich nicht wechseln. Im Spiel geht es auch mit Strg + F4.")
+        self._weiterzaehlen(l, schritte)
+
+    def diskette_wechseln(self, nr):
+        """Legt Diskette nr ein (DOSBox: Strg+F4 schaltet reihum 1 -> 2 -> 3 -> 1)."""
+        l = self.laeuft
+        if not l or not l.get("disketten"):
+            raise RuntimeError("Gerade ist keine Diskette eingelegt.")
+        n = len(l["disketten"])
+        if not 0 <= int(nr) < n:
+            raise RuntimeError("Diese Diskette gibt es nicht.")
+        schritte = (int(nr) - l["disk_pos"]) % n
+        self._strg_f4(l, schritte, "Diskette")
+        l["disk_pos"] = int(nr)
+        l["disk_wechsel"] = time.time()
+        return l
+
+    def cd_wechseln(self, nr):
+        """Legt CD nr (Index in eintrag["cds"]) ein, indem DOSBox oft genug Strg+F4 bekommt."""
+        l = self.laeuft
+        if not l or not l.get("cds"):
+            raise RuntimeError("Gerade ist keine CD eingelegt.")
+        n = len(l["cds"])
+        if not 0 <= int(nr) < n:
+            raise RuntimeError("Diese CD gibt es nicht.")
+        ziel = l["cd_reihe"].index(int(nr))
+        schritte = (ziel - l["cd_pos"]) % n
+        self._strg_f4(l, schritte, "CD")
+        l["cd_pos"] = ziel
+        l["cd_wechsel"] = time.time()
+        return l
+
+    # ---------------------------------------------------------- Pause
+    def pausieren(self):
+        """Spiel einfrieren und Fenster wegschieben: die Oberflaeche ist zu sehen
+        (Handbuch, Downloads). Ein anderes Spiel kann solange nicht starten."""
+        with self.sperre:
+            l = self.laeuft
+            if not l or l.get("pausiert"):
+                return l
+            self.padmaus.stop()
+            if self.prozess is not None:
+                pause.fenster_weg(self.prozess.pid)
+                time.sleep(0.15)                         # Fenster erst minimieren, dann einfrieren
+                pause.anhalten(self.prozess.pid)
+            l["pausiert"] = time.time()
+            return l
+
+    def weiterspielen(self):
+        with self.sperre:
+            l = self.laeuft
+            if not l or not l.get("pausiert"):
+                return l
+            if SIMULIERT and l.get("ende"):
+                l["ende"] += time.time() - l["pausiert"]  # Vorschau: die Pause zaehlt nicht mit
+            l.pop("pausiert", None)
+            if self.prozess is not None:
+                pause.fortsetzen(self.prozess.pid)
+                pause.fenster_her(self.prozess.pid)
+            if l.get("padmaus"):
+                self.padmaus.start()
+            return l
+
+    def pause_umschalten(self):
+        """Pause-Taste (Pause/F11, Gamepad Select + Y oder Home)."""
+        l = self.laeuft
+        if l and l.get("pausiert"):
+            self.weiterspielen()
+        elif l:
+            self.pausieren()
+
+    def beenden(self):
+        """Beendet das laufende Spiel: erst freundlich, nach 3 s hart."""
+        self.notausgang.stop()
+        self.padmaus.stop()
+        with self.sperre:
+            p = self.prozess
+            if p is not None and self.laeuft and self.laeuft.get("pausiert"):
+                pause.fortsetzen(p.pid)                  # eingefroren laesst er sich nicht beenden
+            self.prozess = None
+            self._ende()
+        if p is not None and p.poll() is None:
+            p.terminate()
+            try:
+                p.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                p.kill()
+
+    def notbeenden(self):
+        name = (self.laeuft or {}).get("name", "Das Spiel")
+        self.beenden()
+        self.letzte_meldung = f"{name} wurde mit dem Notausgang beendet."
+
+    def starte(self, eintrag, befehl, mounts_extra=None, desktop=False, lan_rolle=None):
+        """desktop=True (nur Windows-Spiele): Windows mit Programm-Manager starten und
+        befehl darin ausfuehren (fuer Installationsprogramme). Sonst ist das Spiel
+        selbst die Windows-Oberflaeche und Windows endet mit dem Spiel."""
+        if self.status():
+            l = self.laeuft or {}
+            raise RuntimeError(f"„{l.get('name', 'Ein Spiel')}“ ist nur pausiert. Bitte erst weiterspielen oder beenden."
+                               if l.get("pausiert") else "Es läuft schon ein Spiel.")
+        if eintrag.get("engine") == "scummvm":
+            return self._starte_scummvm(eintrag)
+        if eintrag.get("windows"):
+            if not windows_bereit():
+                raise RuntimeError("Für dieses Spiel braucht die Dave Box Windows 3.11. "
+                                   "Bitte zuerst im Dave-Menü „Windows 3.11 einrichten“ wählen.")
+            if desktop:
+                windows_shell("progman.exe")
+            else:
+                windows_shell(befehl)
+                befehl = None
+        # Die passende CD zuerst einlegen, die anderen dahinter (Strg+F4 wechselt reihum)
+        cds = eintrag.get("cds") or []
+        infos = cd_infos(eintrag) if cds else []
+        start = start_cd(eintrag, befehl, infos) if cds else 0
+        reihe = list(range(start, len(cds))) + list(range(0, start))
+        laufend = dict(eintrag, cds=[cds[i] for i in reihe]) if cds else dict(eintrag)
+        if lan_rolle:
+            laufend["_lan"] = lan_rolle
+        conf = baue_dosbox_conf(laufend, befehl, mounts_extra)
+        soundkarte_angleichen(eintrag)
+        stick = any(str(o).startswith(u["pfad"]) for o in (mounts_extra or {}).values() for u in usb_sticks())
+        with self.sperre:
+            self.auswurf = None
+            self.laeuft = {"id": eintrag.get("id"), "name": eintrag.get("name"), "seit": time.time(),
+                           "cds": [i["titel"] for i in infos], "cd_rollen": [i["rolle"] for i in infos],
+                           "cd_reihe": reihe, "cd_pos": 0, "stick": stick,
+                           "disketten": [f"Diskette {i + 1}" for i in range(len(eintrag["disketten"]))]
+                           if braucht_disketten(eintrag) and not (eintrag.get("installquelle") and eintrag.get("status") == "installieren")
+                           else [],
+                           "disk_pos": 0}
+            if lan_rolle:
+                self.laeuft["lan"] = lan_rolle
+            pfad = DATEN / "letzte.conf"
+            pfad.write_text(conf, encoding="utf-8")
+            if SIMULIERT:
+                # Ohne DOSBox "laeuft" das Spiel in der Vorschau 8 Sekunden.
+                self.laeuft["ende"] = time.time() + 8
+            else:
+                log = open(DATEN / "dosbox.log", "w", encoding="utf-8", errors="replace")
+                self.prozess = subprocess.Popen([dosbox_programm(), "-noprimaryconf", "-nolocalconf", "-conf", str(pfad)],
+                                                stdout=log, stderr=subprocess.STDOUT, cwd=str(DATEN))
+        self.notausgang.start(self.prozess.pid if self.prozess else None)
+        if braucht_padmaus(eintrag) and not SIMULIERT:
+            # ScummVM macht das selbst (--joystick); DOSBox bekommt dafuer joysticktype=none
+            self.padmaus.start()
+            self.laeuft["padmaus"] = True
+
+    def _starte_scummvm(self, eintrag):
+        prog = scummvm_programm()
+        if not prog:
+            raise RuntimeError("ScummVM fehlt in dieser Dave Box.")
+        ordner = SCUMMVM_SPIELE / eintrag["s_ordner"]
+        if not ordner.exists():
+            raise RuntimeError("Die Spieldateien fehlen.")
+        spielstand = SPIELSTAENDE / eintrag["id"]
+        spielstand.mkdir(parents=True, exist_ok=True)
+        befehl = [prog, f"--config={scummvm_ini()}", f"--path={ordner}", f"--savepath={spielstand}",
+                  "--no-fullscreen" if ATTRAPPE else "--fullscreen", "--joystick=0",
+                  eintrag["scummvm_id"].split(":")[-1]]
+        with self.sperre:
+            self.laeuft = {"id": eintrag.get("id"), "name": eintrag.get("name"), "seit": time.time()}
+            log = open(DATEN / "scummvm.log", "w", encoding="utf-8", errors="replace")
+            self.prozess = subprocess.Popen(befehl, stdout=log, stderr=subprocess.STDOUT, cwd=str(DATEN))
+        self.notausgang.start()
+
+
+# ---------------------------------------------------------------- ScummVM
+# Zweite Engine neben DOSBox: spielt Director-Spiele wie Löwenzahn (ohne Windows)
+# und alle anderen Spiele, die ScummVM kennt (Monkey Island, Indiana Jones ...).
+
+DIRECTOR_ENDUNGEN = (".dxr", ".dir", ".dcr", ".cxt", ".cst", ".cct")
+
+
+def scummvm_programm():
+    mitgeliefert = HIER / "scummvm" / ("windows/scummvm.exe" if sys.platform == "win32" else "linux/scummvm")
+    if mitgeliefert.exists():
+        return str(mitgeliefert)
+    return shutil.which("scummvm")
+
+
+def scummvm_ini():
+    """Grundeinstellungen der Dave Box fuer ScummVM (einmal anlegen)."""
+    ini = DATEN / "scummvm.ini"
+    if not ini.exists():
+        ini.write_text("[scummvm]\n"
+                       "gui_language=de\n"
+                       "enable_unsupported_game_warning=false\n"
+                       "confirm_exit=false\n"
+                       "gui_return_to_launcher_at_exit=false\n"
+                       "subtitles=true\n"
+                       "aspect_ratio=true\n"
+                       "stretch_mode=fit\n", encoding="utf-8")
+    return ini
+
+
+def scummvm_erkennen(ordner):
+    """Fragt ScummVM, ob es das Spiel im Ordner kennt. -> {id, titel, unbekannt} oder None"""
+    prog = scummvm_programm()
+    if not prog:
+        return None
+    try:
+        r = subprocess.run([prog, f"--config={DATEN / 'scummvm-erkennung.ini'}", "--detect", f"--path={ordner}"],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
+    except Exception:
+        return None
+    for zeile in r.stdout.splitlines():
+        m = re.match(r"^(\w+:[\w\-]+)\s{2,}(.+?)\s{2,}\S", zeile)
+        if m:
+            return {"id": m.group(1), "titel": m.group(2).strip(), "unbekannt": "unknown game variant" in r.stdout}
+    return None
+
+
+def scummvm_name(titel):
+    """'Löwenzahn 1 (Windows/German)' -> 'Löwenzahn 1'"""
+    return re.sub(r"\s*\([^)]*\)\s*$", "", titel).strip() or titel
+
+
+def scummvm_pruefen(r, ordner, a):
+    """Ergaenzt das Pruefergebnis, wenn ScummVM das Spiel kennt."""
+    quelle_sv = None
+    if r["dateien_ordner"]:
+        quelle_sv = Path(r["dateien_ordner"])
+    elif r["cds"]:
+        # CDs nur auspacken, wenn sie nach ScummVM aussehen (Director-Dateien, Windows-Programme)
+        try:
+            liste = assistent.iso_dateien(r["cds"][0], max_tiefe=4)
+        except Exception:
+            liste = []
+        director = any(e["pfad"].lower().endswith(DIRECTOR_ENDUNGEN) for e in liste)
+        windows = any(p.get("typ") == "windows" for p in r["programme"])
+        if director or windows:
+            a.text = "Lese die CD für ScummVM …"
+            quelle_sv = ordner / "cd"
+            assistent.iso_auspacken(r["cds"][0], quelle_sv,
+                                    lambda p: setattr(a, "prozent", 25 + p * 60 // 100))
+    if not quelle_sv:
+        return
+    a.text = "Frage ScummVM …"
+    sv = scummvm_erkennen(quelle_sv)
+    if not sv:
+        if quelle_sv == ordner / "cd":
+            shutil.rmtree(quelle_sv, ignore_errors=True)
+        return
+    sv["ordner"] = str(quelle_sv)
+    r["scummvm"] = sv
+    r["name"] = scummvm_name(sv["titel"])
+    r["empfehlung"] = "scummvm"
+    r["hinweise"] = [h for h in r["hinweise"] if "Windows-Spiel" not in h and "installiert werden" not in h]
+    r["hinweise"].insert(0, f"Erkannt: {sv['titel']}. Läuft mit ScummVM – ohne Windows und ohne Installation.")
+    if sv["unbekannt"]:
+        r["hinweise"].insert(1, "ScummVM kennt diese Ausgabe noch nicht genau. Es kann sein, dass sie (noch) nicht startet.")
+
+
+def dosbox_programm():
+    """Die Dave Box bringt ihr eigenes DOSBox Staging mit (Ordner dosbox/)."""
+    mitgeliefert = HIER / "dosbox" / ("windows/dosbox.exe" if sys.platform == "win32" else "linux/dosbox")
+    if mitgeliefert.exists():
+        return str(mitgeliefert)
+    for name in ("dosbox-staging", "dosbox"):
+        p = shutil.which(name)
+        if p:
+            return p
+    return None
+
+
+# ---------------------------------------------------------------- CDs
+
+def cd_infos(eintrag):
+    """Name und Inhalt jeder CD eines Spiels (wird einmal ermittelt und gemerkt)."""
+    cds = eintrag.get("cds") or []
+    infos = eintrag.get("cd_info")
+    if infos and len(infos) == len(cds):
+        return infos
+    infos = [assistent.cd_info(CD_ORDNER / c, i + 1) for i, c in enumerate(cds)]
+    if eintrag.get("id") and eintrag["id"] != "direkt":
+        spiele = lade_spiele()
+        for s in spiele:
+            if s["id"] == eintrag["id"]:
+                s["cd_info"] = infos
+                speichere_spiele(spiele)
+                break
+        eintrag["cd_info"] = infos
+    return infos
+
+
+def start_cd(eintrag, befehl, infos):
+    """Welche CD liegt beim Start im Laufwerk?
+    Installationsprogramm von der CD -> die CD, auf der es liegt. Sonst die in „Bearbeiten“
+    gewaehlte CD, sonst CD 1."""
+    if (eintrag.get("laufwerk") == "D" and befehl and not eintrag.get("ordner")) or eintrag.get("status") == "installieren":
+        name = (befehl or "").upper()
+        for i, info in enumerate(infos):
+            if info.get("installer") == name:
+                return i
+        for i, info in enumerate(infos):
+            if info.get("rolle") == "installation":
+                return i
+    nr = eintrag.get("start_cd")
+    return nr if isinstance(nr, int) and 0 <= nr < len(infos) else 0
+
+
+# Am PC: echtes DOSBox (im Fenster), sonst nur simuliert
+ECHTES_DOSBOX = dosbox_programm() is not None
+SIMULIERT = ATTRAPPE and not ECHTES_DOSBOX
+
+
+TEMPO = {"langsam": "3000", "286": "8000", "386": "20000", "486": "60000", "pentium": "max"}
+
+
+# Roehrenmonitor-Look: Stufe -> Shader von DOSBox Staging
+ROEHRE = {"aus": "sharp", "echt": "crt-auto", "kraeftig": "crt/crt-hyllian:arcade-1080p"}
+EINSTELLUNGEN_DATEI = DATEN / "einstellungen.json"
+EINSTELLUNGEN_STANDARD = {"roehre": "echt", "sprache": "de", "rahmen": "auto"}
+# Erst Deutsch und Englisch; weitere Sprachen folgen (Texte suchen/uebersetzen koennen schon mehr)
+SPRACHEN = {"de": "Deutsch", "en": "English"}
+
+
+def sprache():
+    """Sprache, in der die Dave Box gerade laeuft (Texte wie Spielbeschreibungen kommen in dieser Sprache)."""
+    s = einstellungen().get("sprache", "de")
+    return s if s in SPRACHEN else "de"
+
+
+def einstellungen():
+    try:
+        return {**EINSTELLUNGEN_STANDARD, **json.loads(EINSTELLUNGEN_DATEI.read_text(encoding="utf-8"))}
+    except Exception:
+        return dict(EINSTELLUNGEN_STANDARD)
+
+
+def einstellungen_setzen(daten):
+    e = einstellungen()
+    if daten.get("roehre") in ROEHRE:
+        e["roehre"] = daten["roehre"]
+    if daten.get("sprache") in SPRACHEN:
+        e["sprache"] = daten["sprache"]
+    if daten.get("rahmen") in ("auto", "an", "aus"):
+        e["rahmen"] = daten["rahmen"]     # Monitor-Gehaeuse um die Oberflaeche
+    EINSTELLUNGEN_DATEI.parent.mkdir(parents=True, exist_ok=True)
+    EINSTELLUNGEN_DATEI.write_text(json.dumps(e, indent=1, ensure_ascii=False), encoding="utf-8")
+    return e
+
+
+def braucht_disketten(eintrag):
+    """Disketten nur einlegen, wenn sie gebraucht werden: beim Installieren oder wenn das
+    Spiel von Diskette laeuft. Installierte Spiele (Start auf C:) spielen ohne Disketten."""
+    if not eintrag.get("disketten"):
+        return False
+    return (eintrag.get("status") == "installieren" or eintrag.get("laufwerk") == "A"
+            or bool(eintrag.get("disketten_immer")))
+
+
+def braucht_padmaus(eintrag):
+    """Maus-Spiele (und Windows-3.11-Spiele): das Gamepad bewegt den Mauszeiger statt
+    eines DOS-Joysticks. Mit "padmaus": false im Eintrag abschaltbar."""
+    if "padmaus" in eintrag:
+        return bool(eintrag["padmaus"])
+    return bool(eintrag.get("maus") or eintrag.get("windows"))
+
+
+# Soundkarte, wie DOSBox sie einstellt (siehe [sblaster] unten): Sound Blaster 16 auf 220h,
+# IRQ 5, DMA 1, HDMA 5, MIDI (MPU-401) auf 330h. Viele Spiele merken sich die Karte in einer
+# Datei – stammt die von einem anderen PC (z.B. IRQ 7 oder Port 240h), gibt es keinen Ton
+# oder das Spiel bricht gleich ab (Duke Nukem 3D: "Playback failed ... conflicting IRQ").
+# Die meisten Leute wissen nicht, was dort stehen muss – darum gleicht die Dave Box das vor
+# jedem Start selbst an, fuer alle Formate, deren richtige Werte bekannt sind.
+SB = {"port": 0x220, "irq": 5, "dma": 1, "hdma": 5, "midi": 0x330}
+_Z = r"[ \t]"   # Leerraum innerhalb einer Zeile (Zeilenenden bleiben, wie sie sind)
+
+
+def _werte_setzen(text, muster, wert, nur_wenn=None):
+    """Alle Zeilen `muster` (Gruppe 1 = alles vor dem Wert, Gruppe 2 = Wert) auf `wert` setzen."""
+    def ersetzen(m):
+        if nur_wenn and not nur_wenn(m.group(2)):
+            return m.group(0)
+        return m.group(1) + wert
+    return re.sub(muster, ersetzen, text, flags=re.M | re.I)
+
+
+def _sb_build(text):
+    """Build-Engine (Duke Nukem 3D, Blood, Shadow Warrior, Redneck Rampage ...): "BlasterInterrupt = 7" """
+    for schluessel, wert in (("BlasterAddress", f"0x{SB['port']:x}"), ("BlasterInterrupt", SB["irq"]),
+                             ("BlasterDma8", SB["dma"]), ("BlasterDma16", SB["hdma"]), ("MidiPort", f"0x{SB['midi']:x}")):
+        text = _werte_setzen(text, rf"^({_Z}*{schluessel}{_Z}*={_Z}*)([^\s;]*)", str(wert))
+    return text
+
+
+def _sb_dmx(text):
+    """Doom-Engine (Doom, Doom II, Heretic, Hexen, Strife): "snd_sbirq 7", Ports dezimal (544 = 220h)"""
+    for schluessel, wert in (("snd_sbport", SB["port"]), ("snd_sbirq", SB["irq"]), ("snd_sbdma", SB["dma"])):
+        text = _werte_setzen(text, rf"^({_Z}*{schluessel}{_Z}+)(-?\d+)", str(wert))
+    # MIDI-Port nur, wenn ueberhaupt einer eingestellt ist (-1 = keine MIDI-Musik)
+    return _werte_setzen(text, rf"^({_Z}*snd_mport{_Z}+)(-?\d+)", str(SB["midi"]), nur_wenn=lambda v: v != "-1")
+
+
+def _sb_miles(text):
+    """Miles Sound System (DRIVERS/DIG.INI / MDI.INI, z.B. Warcraft II, Siedler II): "IRQ 7".
+    -1 heisst "selbst suchen" (findet die Karte ueber BLASTER) und bleibt stehen."""
+    treiber = re.search(rf"^{_Z}*DRIVER{_Z}+(\S+)", text, re.M | re.I)
+    treiber = treiber.group(1).upper() if treiber else ""
+    if treiber.startswith(("SB", "SBLASTER", "SBPRO", "SB16", "SBAWE")):
+        text = _werte_setzen(text, rf"^({_Z}*IO_ADDR{_Z}+)(\S+)", f"{SB['port']:X}h", nur_wenn=lambda v: v != "-1")
+        for schluessel, wert in (("IRQ", SB["irq"]), ("DMA_8_BIT", SB["dma"]), ("DMA_16_BIT", SB["hdma"])):
+            text = _werte_setzen(text, rf"^({_Z}*{schluessel}{_Z}+)(-?\d+)", str(wert), nur_wenn=lambda v: v != "-1")
+    elif treiber.startswith("MPU"):
+        text = _werte_setzen(text, rf"^({_Z}*IO_ADDR{_Z}+)(\S+)", f"{SB['midi']:X}h", nur_wenn=lambda v: v != "-1")
+    return text
+
+
+def _sb_format(pfad, roh):
+    """Welches bekannte Format hat diese Datei? -> Anpass-Funktion oder None"""
+    name, endung = pfad.name.upper(), pfad.suffix.lower()
+    if endung == ".cfg" and b"BlasterInterrupt" in roh:
+        return _sb_build
+    if endung == ".cfg" and re.search(rb"(?im)^\s*snd_sbirq\s", roh):
+        return _sb_dmx
+    if name in ("DIG.INI", "MDI.INI") and re.search(rb"(?im)^\s*DRIVER\s", roh):
+        return _sb_miles
+    return None
+
+
+def soundkarte_angleichen(eintrag):
+    """Soundkarten-Einstellungen in den Dateien des Spiels an DOSBox anpassen -> Liste geaenderter Dateien"""
+    if not eintrag.get("c_ordner"):
+        return []
+    wurzel = LAUFWERKE / eintrag["c_ordner"]
+    if not wurzel.is_dir():
+        return []
+    geaendert = []
+    for datei in wurzel.rglob("*"):
+        try:
+            if datei.suffix.lower() not in (".cfg", ".ini") or not datei.is_file() or datei.stat().st_size > 65536:
+                continue
+            roh = datei.read_bytes()
+            anpassen = _sb_format(datei, roh)
+            if not anpassen:
+                continue
+            text = roh.decode("latin-1")
+            neu = anpassen(text)
+            if neu != text:
+                datei.write_bytes(neu.encode("latin-1"))
+                geaendert.append(str(datei.relative_to(wurzel)))
+        except OSError:
+            continue
+    if geaendert:
+        sys.stderr.write(f"Soundkarte angeglichen ({eintrag.get('id')}): {', '.join(geaendert)}\n")
+    return geaendert
+
+
+def baue_dosbox_conf(eintrag, befehl, mounts_extra=None, nach_ende=None):
+    """Erzeugt eine DOSBox-Konfiguration fuer ein Spiel.
+
+    Neue Spiele (c_ordner) bekommen ein eigenes C: und ihre CDs immer als D:,
+    Disketten als A:. Alte Spiele vom 86Box-PC nutzen das gemeinsame D:.
+    """
+    zyklen = TEMPO.get(eintrag.get("tempo"), eintrag.get("zyklen", "max"))
+    if eintrag.get("windows"):
+        zyklen = "max"
+    zeilen = [
+        # Am PC im Fenster (zum Zuschauen), auf der Dave Box im Vollbild
+        "[sdl]", f"fullscreen={'false' if ATTRAPPE else 'true'}", "window_size=1024x768",
+        "[render]", f"shader={ROEHRE.get(eintrag.get('roehre') or einstellungen()['roehre'], 'crt-auto')}",
+        # Touchscreen: Finger zeigt direkt auf die Stelle (seamless), sonst Maus einfangen
+        "[mouse]", f"mouse_capture={'seamless' if ANZEIGE.touch_da() else 'onclick'}",
+        "[dosbox]", "machine=svga_s3", "memsize=32",
+        "[cpu]", "core=auto", "cputype=pentium", f"cpu_cycles={zyklen}",
+        "[sblaster]", "sbtype=sb16", "sbbase=220", "irq=5", "dma=1", "hdma=5",
+        "[midi]", "mpu401=intelligent", "mididevice=fluidsynth",
+        "[joystick]", f"joysticktype={'none' if braucht_padmaus(eintrag) else 'auto'}",
+        "[dos]", "keyboard_layout=gr",
+        "[autoexec]", "@echo off",
+    ]
+    if eintrag.get("_lan"):
+        rolle = eintrag["_lan"]
+        i = zeilen.index("[autoexec]")
+        zeilen[i:i] = ["[ipx]", "ipx=true"]
+        if rolle.get("rolle") == "server":
+            zeilen.append(f"ipxnet startserver {lan.IPX_PORT}")
+        else:
+            zeilen.append(f"ipxnet connect {rolle['ip']} {rolle.get('port', lan.IPX_PORT)}")
+    sf2 = Path("/usr/share/sounds/sf2/TimGM6mb.sf2")
+    if sf2.exists():
+        i = zeilen.index("[joystick]")
+        zeilen[i:i] = ["[fluidsynth]", f"soundfont={sf2}"]
+    if eintrag.get("genre") == "Demoszene":
+        # Demos klingen am schoensten mit der Gravis Ultrasound (eigene IRQ, damit sie
+        # sich nicht mit dem Sound Blaster streitet)
+        i = zeilen.index("[joystick]")
+        zeilen[i:i] = ["[gus]", "gus=true", "gusbase=240", "gusirq=7", "gusdma=3"]
+    if eintrag.get("windows") or eintrag.get("windows_setup"):
+        # Windows-3.11-Spiele teilen sich ein C: mit Windows darauf
+        WINDOWS_C.mkdir(parents=True, exist_ok=True)
+        zeilen.append(f'mount c "{WINDOWS_C}"')
+        if eintrag.get("windows_setup"):
+            zeilen += [f'mount a "{WINDOWS_QUELLE}"', "A:", "call SETUP.EXE", "exit"]
+            return "\n".join(zeilen) + "\n"
+        if eintrag.get("cds"):
+            dateien = " ".join(f'"{CD_ORDNER / c}"' for c in eintrag["cds"])
+            zeilen.append(f"imgmount d {dateien} -t iso")
+        if WINDOWS_QUELLE.exists():
+            zeilen.append(f'mount a "{WINDOWS_QUELLE}"')
+        # Das Spiel wird als Windows-"Shell" eingetragen (siehe windows_shell):
+        # Endet das Spiel, endet Windows und damit DOSBox.
+        zeilen += ["C:", "cd \\WINDOWS", "call WIN.COM" + (f" {befehl}" if befehl else ""), "exit"]
+        return "\n".join(zeilen) + "\n"
+    if eintrag.get("c_ordner"):
+        c = LAUFWERKE / eintrag["c_ordner"]
+        c.mkdir(parents=True, exist_ok=True)
+        zeilen.append(f'mount c "{c}"')
+    else:
+        zeilen.append(f'mount c "{LAUFWERK_C}"')
+        zeilen.append(f'mount d "{LAUFWERK_D}"')
+    if eintrag.get("cds"):
+        dateien = " ".join(f'"{CD_ORDNER / c}"' for c in eintrag["cds"])
+        zeilen.append(f"imgmount d {dateien} -t iso")
+    for buchstabe, abbild in sorted((eintrag.get("cd") or {}).items()):
+        zeilen.append(f'imgmount {buchstabe} "{CD_ORDNER / abbild}" -t iso')
+    if eintrag.get("installquelle") and eintrag.get("status") == "installieren":
+        zeilen.append(f'mount a "{INSTALLQ / eintrag["installquelle"]}"')
+    elif braucht_disketten(eintrag):
+        dateien = " ".join(f'"{DISKETTEN / d}"' for d in eintrag["disketten"])
+        zeilen.append(f"imgmount a {dateien} -t floppy")
+    for buchstabe, ordner in (mounts_extra or {}).items():
+        zeilen.append(f'mount {buchstabe} "{ordner}"')
+    laufwerk = eintrag.get("laufwerk", "C" if eintrag.get("c_ordner") else "D")
+    zeilen.append(f"{laufwerk}:")
+    if eintrag.get("ordner"):
+        zeilen.append("cd \\" + eintrag["ordner"])
+    param = (" " + eintrag["parameter"]) if eintrag.get("parameter") else ""
+    if eintrag.get("status") == "installieren" and not befehl.lower().endswith(".bat"):
+        # Manche alten Installer (z.B. Dune 1992) verrechnen sich, wenn mehr als ~600 KB
+        # frei sind, und kopieren dann gar nichts. 64 KB weniger wie bei einem echten PC.
+        zeilen.append(f"loadfix -64 {befehl}{param}")
+    else:
+        zeilen.append(f"call {befehl}{param}")
+    if nach_ende:
+        zeilen += nach_ende
+    zeilen.append("exit")
+    return "\n".join(zeilen) + "\n"
+
+
+STARTER = Spielstarter()
+LAN = lan.LanParty(nur_lokal=ATTRAPPE)
+FREUNDE = freunde.FreundeNetz(ATTRAPPE)
+LAN.weitere_ziele = FREUNDE.rundruf_ziele
+LAN.ist_freunde = FREUNDE.ist_freunde_ip
+
+
+def lan_eroeffnen(sid):
+    eintrag = next((s for s in lade_spiele() if s["id"] == sid), None)
+    if not eintrag or not eintrag.get("start"):
+        raise RuntimeError("Spiel nicht gefunden.")
+    if eintrag.get("engine") == "scummvm":
+        raise RuntimeError("ScummVM-Spiele haben keinen Netzwerk-Modus.")
+    STARTER.starte(eintrag, eintrag["start"], lan_rolle={"rolle": "server", "port": lan.IPX_PORT})
+    LAN.eroeffnen(eintrag)
+    return STARTER.laeuft
+
+
+def lan_mitspielen(sid, ip, port=None, box=None):
+    eintrag = next((s for s in lade_spiele() if s["id"] == sid), None)
+    if not eintrag or not eintrag.get("start"):
+        raise RuntimeError("Dieses Spiel gibt es in deiner Dave Box nicht.")
+    if not lan.ip_gueltig(ip or ""):
+        raise RuntimeError("Das ist keine gültige IP-Adresse (Beispiel: 192.168.178.42).")
+    STARTER.starte(eintrag, eintrag["start"],
+                   lan_rolle={"rolle": "gast", "ip": ip, "port": int(port or lan.IPX_PORT), "box": box or ip})
+    return STARTER.laeuft
+WLAN = netz.Wlan(ATTRAPPE)
+BT = netz.Bluetooth(ATTRAPPE)
+FERNWARTUNG = fernwartung.Fernwartung()
+ANZEIGE = anzeige.Anzeige(ATTRAPPE, DATEN)
+
+
+# ---------------------------------------------------------------- Windows 3.11
+# Windows selbst bringt die Dave Box NICHT mit (nicht lizenzfrei). Der Nutzer
+# richtet es einmal aus seinen eigenen Disketten ein; danach laufen alle
+# Windows-3.1-Spiele auf diesem gemeinsamen C:.
+
+def windows_bereit():
+    return (WINDOWS_C / "WINDOWS" / "WIN.COM").exists()
+
+
+def windows_ini(name):
+    ordner = WINDOWS_C / "WINDOWS"
+    return next((p for p in ordner.iterdir() if p.name.upper() == name), ordner / name) if ordner.exists() else ordner / name
+
+
+def windows_shell(programm):
+    """Traegt in SYSTEM.INI ein, was Windows als Oberflaeche startet."""
+    ini = windows_ini("SYSTEM.INI")
+    text = ini.read_text(encoding="cp1252", errors="replace")
+    if re.search(r"(?im)^shell\s*=", text):
+        text = re.sub(r"(?im)^shell\s*=.*$", lambda m: "shell=" + programm, text, count=1)
+    else:
+        text = re.sub(r"(?im)^\[boot\]\s*$", lambda m: "[boot]\nshell=" + programm, text, count=1)
+    with open(ini, "w", encoding="cp1252", errors="replace", newline="\r\n") as f:
+        f.write(text)
+
+
+def windows_info():
+    """Was ist eingerichtet? Fuer die Oberflaeche."""
+    if not windows_bereit():
+        return {"bereit": False}
+    system = WINDOWS_C / "WINDOWS" / "SYSTEM"
+    namen = {p.name.upper() for p in system.iterdir()} if system.exists() else set()
+    return {"bereit": True, "quicktime": "QTIM.DLL" in namen or "QTW.DLL" in namen}
+
+
+def windows_einrichten_starten(qid, relativ):
+    """Packt die Windows-Disketten aus und startet Setup in DOSBox."""
+    q = finde_quelle(qid)
+    quelle = sicherer_pfad(q["pfad"], relativ)
+
+    def arbeit(a):
+        if windows_bereit():
+            raise RuntimeError("Windows 3.11 ist schon eingerichtet.")
+        shutil.rmtree(WINDOWS_QUELLE, ignore_errors=True)
+        WINDOWS_QUELLE.mkdir(parents=True)
+        if quelle.is_dir():
+            disketten = sorted((p for p in quelle.iterdir() if p.is_file() and assistent.ist_diskette(p)),
+                               key=lambda p: p.name.lower())
+            if not disketten:
+                kopieren(quelle, WINDOWS_QUELLE, a, "Kopiere Windows-Dateien")
+        elif assistent.ist_diskette(quelle):
+            disketten = sorted((p for p in quelle.parent.iterdir() if p.is_file() and assistent.ist_diskette(p)),
+                               key=lambda p: p.name.lower())
+        elif quelle.suffix.lower() in assistent.ARCHIV_ENDUNGEN:
+            a.text = "Packe aus …"
+            assistent.entpacken(quelle, WINDOWS_QUELLE)
+            innen = assistent.wurzel_ordner(WINDOWS_QUELLE)
+            disketten = sorted((p for p in innen.rglob("*") if p.is_file() and assistent.ist_diskette(p)),
+                               key=lambda p: p.name.lower())
+        else:
+            raise RuntimeError("Bitte die Windows-Disketten (Abbilder) oder einen Ordner mit den Windows-Dateien wählen.")
+        for i, d in enumerate(disketten):
+            a.text = f"Lese Diskette {i + 1} von {len(disketten)} …"
+            a.prozent = 10 + 70 * i // max(1, len(disketten))
+            assistent.fat12_auspacken(d, WINDOWS_QUELLE)
+            if d.parent == WINDOWS_QUELLE or WINDOWS_QUELLE in d.parents:
+                d.unlink()
+        # Setup kann in einem Unterordner liegen (z.B. aus einer ZIP)
+        setup = next((p for p in WINDOWS_QUELLE.rglob("*") if p.name.upper() == "SETUP.EXE"), None)
+        if not setup:
+            raise RuntimeError("In den Dateien ist kein Windows-Setup (SETUP.EXE). Sind das die Windows-3.11-Disketten?")
+        if setup.parent != WINDOWS_QUELLE:
+            for p in list(setup.parent.iterdir()):
+                shutil.move(str(p), WINDOWS_QUELLE / p.name)
+        a.text = "Starte Windows-Setup …"
+        a.prozent = 95
+        STARTER.starte({"id": "_windows", "name": "Windows 3.11 einrichten", "windows_setup": True}, None)
+        return {"setup": True}
+
+    return Aufgabe("Windows 3.11 einrichten", arbeit)
+
+
+# Die ausgepackten Disketten bleiben liegen (ca. 10 MB): Windows fragt danach,
+# wenn spaeter Treiber oder Zubehoer nachinstalliert werden. Bei Windows-Spielen
+# im Desktop-Modus liegen sie deshalb auf A:.
+
+
+# ---------------------------------------------------------------- USB
+
+def usb_sticks():
+    """Liste eingesteckter USB-Datentraeger: [{geraet, name, pfad, groesse}]."""
+    if ATTRAPPE:
+        stick = DATEN / "usb-stick"
+        if (DATEN / "usb-stick.ein").exists() and stick.exists():
+            return [{"geraet": "sda1", "name": "SPIELE-STICK", "pfad": str(stick), "groesse": "16 GB"}]
+        return []
+    try:
+        aus = subprocess.run(["lsblk", "-J", "-o", "NAME,LABEL,RM,TRAN,MOUNTPOINT,FSTYPE,SIZE,TYPE"],
+                             capture_output=True, text=True, timeout=5).stdout
+        daten = json.loads(aus)
+    except Exception:
+        return []
+    ergebnis = []
+
+    def durchlaufe(geraete, usb):
+        for g in geraete:
+            ist_usb = usb or g.get("tran") == "usb"
+            if ist_usb and g.get("type") == "part" and g.get("fstype"):
+                mp = g.get("mountpoint") or einhaengen(g["name"])
+                if mp:
+                    ergebnis.append({"geraet": g["name"], "name": g.get("label") or g["name"],
+                                     "pfad": mp, "groesse": g.get("size", "")})
+            durchlaufe(g.get("children", []), ist_usb)
+
+    durchlaufe(daten.get("blockdevices", []), False)
+    return ergebnis
+
+
+def einhaengen(name):
+    ziel = USB_WURZEL / name
+    try:
+        subprocess.run(["sudo", "mkdir", "-p", str(ziel)], check=True, timeout=10)
+        subprocess.run(["sudo", "mount", "-o", f"uid={os.getuid()},gid={os.getgid()}",
+                        f"/dev/{name}", str(ziel)], check=True, timeout=20)
+        return str(ziel)
+    except Exception:
+        return None
+
+
+def finde_stick(geraet):
+    for s in usb_sticks():
+        if s["geraet"] == geraet:
+            return s
+    raise RuntimeError("USB-Stick nicht gefunden.")
+
+
+def sicherer_pfad(wurzel, relativ):
+    voll = (Path(wurzel) / (relativ or "")).resolve()
+    if Path(wurzel).resolve() not in [voll, *voll.parents]:
+        raise RuntimeError("Ungültiger Pfad.")
+    return voll
+
+
+# ---------------------------------------------------------------- Quellen (Eingang + USB)
+
+STARTBAR = (".exe", ".com", ".bat")
+SPIELDATEI = assistent.ARCHIV_ENDUNGEN + assistent.CD_ENDUNGEN + (".ima", ".vfd", ".flp", ".dsk")
+
+
+def quellen():
+    """Orte, von denen Spiele kommen koennen: Eingangsordner (Netzwerk) und USB-Sticks."""
+    liste = []
+    if EINGANG.exists():
+        liste.append({"id": "eingang", "name": "Eingang", "pfad": str(EINGANG), "art": "eingang"})
+    for st in usb_sticks():
+        liste.append({"id": "usb:" + st["geraet"], "name": st["name"], "pfad": st["pfad"], "art": "usb",
+                      "groesse": st["groesse"]})
+    return liste
+
+
+def finde_quelle(qid):
+    for q in quellen():
+        if q["id"] == qid:
+            return q
+    raise RuntimeError("Dieser Speicherort ist nicht mehr da (USB-Stick abgezogen?).")
+
+
+def datei_liste(qid, relativ):
+    q = finde_quelle(qid)
+    ordner = sicherer_pfad(q["pfad"], relativ)
+    eintraege = []
+    for p in sorted(ordner.iterdir(), key=lambda x: (not x.is_dir(), x.name.lower())):
+        if p.name.startswith(".") or p.name in ("System Volume Information", "$RECYCLE.BIN"):
+            continue
+        s = p.suffix.lower()
+        if p.is_dir():
+            art = "ordner"
+        elif s in STARTBAR:
+            art = "programm"
+        elif s in assistent.ARCHIV_ENDUNGEN:
+            art = "archiv"
+        elif s in assistent.CD_ENDUNGEN or s in SPIELDATEI:
+            art = "diskette" if assistent.ist_diskette(p) else "cd"
+        else:
+            art = "datei"
+        groesse = p.stat().st_size if p.is_file() else None
+        eintraege.append({"name": p.name, "art": art, "groesse": groesse})
+    return {"quelle": q, "pfad": relativ or "", "eintraege": eintraege}
+
+
+def datei_loeschen(qid, pfade):
+    """Dateien/Ordner im Eingang bzw. auf einem USB-Stick loeschen (endgueltig, kein Papierkorb).
+    pfade: ein relativer Pfad oder eine Liste davon. Erst wird alles geprueft, dann geloescht."""
+    q = finde_quelle(qid)
+    if isinstance(pfade, str):
+        pfade = [pfade]
+    if not pfade:
+        raise RuntimeError("Nichts ausgewählt.")
+    l = STARTER.laeuft
+    if l and l.get("id") == "direkt":
+        raise RuntimeError("Gerade läuft ein Programm von hier. Bitte erst beenden.")
+    wurzel = Path(q["pfad"]).resolve()
+    ziele = []
+    for relativ in pfade:
+        ziel = sicherer_pfad(q["pfad"], relativ)
+        if ziel == wurzel:
+            raise RuntimeError("Der ganze Speicherort lässt sich nicht löschen.")
+        ziele.append(ziel)
+    fehler, geloescht = [], 0
+    for ziel in ziele:
+        if not ziel.exists() and not ziel.is_symlink():
+            continue                                     # schon weg (z. B. Ordner darueber mitgeloescht)
+        try:
+            if ziel.is_dir() and not ziel.is_symlink():
+                shutil.rmtree(ziel)
+            else:
+                ziel.unlink()
+            geloescht += 1
+        except PermissionError:
+            fehler.append(f"„{ziel.name}“: nicht erlaubt (Stick schreibgeschützt oder Datei in Benutzung?)")
+        except OSError as e:
+            fehler.append(f"„{ziel.name}“: {e.strerror or e}")
+    if fehler and not geloescht:
+        raise RuntimeError("Löschen ging nicht. " + " ".join(fehler))
+    return {"ok": not fehler, "geloescht": geloescht, "probleme": fehler}   # nicht "fehler": das hielte api() fuer einen Fehlschlag
+
+
+def direkt_starten(qid, relativ):
+    q = finde_quelle(qid)
+    datei = sicherer_pfad(q["pfad"], relativ)
+    ordner = datei.parent.relative_to(Path(q["pfad"]).resolve()).as_posix().replace("/", "\\").strip(".")
+    eintrag = {"id": "direkt", "name": datei.stem.upper(), "laufwerk": "E", "ordner": ordner}
+    STARTER.starte(eintrag, datei.name, {"E": q["pfad"]})
+
+
+def freier_platz():
+    try:
+        DATEN.mkdir(parents=True, exist_ok=True)
+        return shutil.disk_usage(DATEN).free
+    except Exception:
+        return None
+
+
+# ---------------------------------------------------------------- Aufgaben (laufen im Hintergrund)
+
+class Aufgabe:
+    alle = {}
+    zaehler = 0
+
+    def __init__(self, titel, arbeit):
+        Aufgabe.zaehler += 1
+        self.id = str(Aufgabe.zaehler)
+        self.titel, self.text, self.prozent = titel, "Bitte warten …", 0
+        self.fertig, self.ergebnis, self.fehler = False, None, None
+        self.download = None        # bei Downloads: {"name", "bild"} -> Kachel im Menue
+        self.abgeholt = False       # Download ist zum Spiel geworden (oder weggeklickt)
+        Aufgabe.alle[self.id] = self
+        threading.Thread(target=self._laufen, args=(arbeit,), daemon=True).start()
+
+    def _laufen(self, arbeit):
+        try:
+            self.ergebnis = arbeit(self)
+        except Exception as e:
+            self.fehler = str(e)
+        self.prozent, self.fertig = 100, True
+
+    def als_dict(self):
+        return {"id": self.id, "titel": self.titel, "text": self.text, "prozent": self.prozent,
+                "fertig": self.fertig, "ergebnis": self.ergebnis, "fehler": self.fehler}
+
+    @staticmethod
+    def downloads():
+        """Laufende und fertige Downloads, die noch kein Spiel sind (fuer die Kacheln)."""
+        return [{"id": a.id, "name": a.download["name"], "bild": a.download["bild"], "text": a.text,
+                 "prozent": a.prozent, "fertig": a.fertig, "fehler": a.fehler}
+                for a in Aufgabe.alle.values() if a.download and not a.abgeholt]
+
+    @staticmethod
+    def download_abholen(token=None, aid=None):
+        for a in Aufgabe.alle.values():
+            if a.download and (a.id == aid or (token and isinstance(a.ergebnis, dict) and a.ergebnis.get("token") == token)):
+                a.abgeholt = True
+
+
+BILD_ENDUNGEN = {".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp", ".tif", ".tiff"}
+
+
+def kopieren(quelle, ziel, aufgabe, text, auslassen=()):
+    """Kopiert Datei oder Ordner und meldet den Fortschritt (Dateien in `auslassen` nicht)."""
+    quelle, ziel = Path(quelle), Path(ziel)
+    weg = {Path(p).resolve() for p in auslassen}
+    dateien = [quelle] if quelle.is_file() else [p for p in quelle.rglob("*") if p.is_file() and p.resolve() not in weg]
+    if not dateien:
+        return
+    gesamt = sum(p.stat().st_size for p in dateien) or 1
+    fertig = 0
+    for d in dateien:
+        z = ziel if quelle.is_file() else ziel / d.relative_to(quelle)
+        z.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(d, z)
+        fertig += d.stat().st_size
+        aufgabe.prozent = round(fertig * 100 / gesamt)
+        aufgabe.text = f"{text} ({fertig // 1_000_000} von {gesamt // 1_000_000} MB)"
+
+
+# Analysen merken wir uns, bis das Spiel hinzugefuegt ist
+ANALYSEN = {}
+
+
+def analyse_starten(qid, relativ):
+    q = finde_quelle(qid)
+    quelle = sicherer_pfad(q["pfad"], relativ)
+
+    def arbeit(a):
+        token = f"{int(time.time())}{a.id}"
+        ordner = ARBEIT / token
+        shutil.rmtree(ordner, ignore_errors=True)
+        ordner.mkdir(parents=True)
+        a.text = "Packe aus …" if quelle.suffix.lower() in assistent.ARCHIV_ENDUNGEN else "Schaue mir die Dateien an …"
+        a.prozent = 20
+        r = assistent.analysiere(quelle, ordner)
+        r["token"] = token
+        r["quelle"] = str(quelle)
+        scummvm_pruefen(r, ordner, a)
+        a.text = "Schaue nach dem Originaltitel …"
+        name_berichtigen(r)
+        # Doppelt?
+        for s in lade_spiele():
+            if assistent.name_vorschlag(s["name"]).lower() == r["name"].lower():
+                r["hinweise"].insert(0, f"„{s['name']}“ gibt es schon in der Dave Box.")
+        if r.get("scummvm"):
+            groesse = sum(p.stat().st_size for p in Path(r["scummvm"]["ordner"]).rglob("*") if p.is_file())
+        else:
+            groesse = sum(p.stat().st_size for p in Path(r["dateien_ordner"]).rglob("*") if p.is_file()) if r["dateien_ordner"] else 0
+            groesse += sum(Path(c).stat().st_size for c in r["cds"] + r["disketten"])
+        r["groesse"] = groesse
+        r["frei"] = freier_platz()
+        if r["frei"] is not None and groesse * 1.2 > r["frei"]:
+            r["hinweise"].insert(0, "Achtung: Auf der Dave Box ist dafür kaum noch Platz.")
+        ANALYSEN[token] = r
+        return r
+
+    return Aufgabe("Spiel prüfen", arbeit)
+
+
+def handbuecher_uebernehmen(r, sid, eintrag):
+    """Mitgeladene Handbuecher, Anleitungen und Scans beim Spiel ablegen."""
+    ziel = HANDBUECHER / sid
+    # 1) ausdruecklich als Handbuch geladene Dateien (Archive.org); Scan-Archive auspacken
+    for h in r.get("handbuecher") or []:
+        h = Path(h)
+        if not h.exists():
+            continue
+        if h.suffix.lower() in assistent.ARCHIV_ENDUNGEN:
+            ausgepackt = h.parent / ("_" + h.stem)
+            try:
+                assistent.entpacken(h, ausgepackt)
+                handbuch.sammeln([ausgepackt], ziel, mit_bildern=True, alle_texte=True)
+            except Exception as e:
+                print("Handbuch-Archiv nicht lesbar:", h.name, e)
+        else:
+            handbuch.sammeln([h], ziel, mit_bildern=True, alle_texte=True)
+    # 2) was sonst noch in den Spieldateien steckt (PDFs, MANUAL.TXT, Coverscans …)
+    if r.get("dateien_ordner") and Path(r["dateien_ordner"]).exists():
+        try:
+            handbuch.sammeln([r["dateien_ordner"]], ziel, mit_bildern=True)
+        except Exception as e:
+            print("Handbuecher suchen:", e)
+        # gepackte Scans/Handbuecher in den Spieldateien (ZIP im ZIP) ebenfalls auspacken
+        for z in Path(r["dateien_ordner"]).rglob("*"):
+            if z.is_file() and z.suffix.lower() in assistent.ARCHIV_ENDUNGEN and SCAN_ARCHIV.search(z.stem):
+                ausgepackt = ARBEIT / f"_hb_{sid}" / z.stem
+                try:
+                    assistent.entpacken(z, ausgepackt)
+                    handbuch.sammeln([ausgepackt], ziel, mit_bildern=True, alle_texte=True)
+                except Exception as e:
+                    print("Handbuch-Archiv nicht lesbar:", z.name, e)
+        shutil.rmtree(ARBEIT / f"_hb_{sid}", ignore_errors=True)
+    namen = handbuch.eintraege(ziel)
+    if namen:
+        eintrag["handbuecher"] = namen
+
+
+def handbuch_entfernen(sid, name):
+    """Ein Handbuch bzw. eine Bilder-Sammlung eines Spiels loeschen."""
+    if not re.fullmatch(r"[a-z0-9_\-]+", sid or "") or not name or "/" in name.rstrip("/") or ".." in name:
+        raise RuntimeError("Ungültiger Name.")
+    pfad = sicherer_pfad(HANDBUECHER / sid, name.rstrip("/"))
+    if pfad.is_dir():
+        shutil.rmtree(pfad)
+    elif pfad.is_file():
+        pfad.unlink()
+    spiele = lade_spiele()
+    for s in spiele:
+        if s["id"] == sid:
+            namen = handbuch.eintraege(HANDBUECHER / sid)
+            if namen:
+                s["handbuecher"] = namen
+            else:
+                s.pop("handbuecher", None)
+    speichere_spiele(spiele)
+    return handbuch.liste(HANDBUECHER / sid)
+
+
+def handbuecher_auffrischen(s):
+    """Nach einer Installation: Anleitungen im installierten Spielordner dazunehmen."""
+    if s.get("engine") == "scummvm":
+        ordner = SCUMMVM_SPIELE / s.get("s_ordner", s["id"])
+    elif s.get("c_ordner"):
+        ordner = LAUFWERKE / s["c_ordner"]
+    else:
+        return
+    if not ordner.exists():
+        return
+    try:
+        handbuch.sammeln([ordner], HANDBUECHER / s["id"], mit_bildern=False)
+    except Exception as e:
+        print("Handbuecher suchen:", e)
+    namen = handbuch.eintraege(HANDBUECHER / s["id"])
+    if namen:
+        s["handbuecher"] = namen
+    else:
+        s.pop("handbuecher", None)
+
+
+def neue_id(name):
+    klein = name.lower().translate(str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"}))
+    basis = re.sub(r"[^a-z0-9]", "", klein)[:16] or "spiel"
+    vorhanden = {s["id"] for s in lade_spiele()}
+    i, n = basis, 1
+    while i in vorhanden or (LAUFWERKE / i).exists():
+        n += 1
+        i = f"{basis}{n}"
+    return i
+
+
+FARBEN = ["#b02a1e", "#c98a12", "#3c6e2a", "#2f5d8a", "#5a2a7a", "#2a7a8a", "#d0569a", "#7a8a1c", "#8a5a2a", "#555c66"]
+
+
+def hinzufuegen_starten(daten):
+    r = ANALYSEN.get(daten.get("token"))
+    if not r:
+        raise RuntimeError("Die Prüfung ist abgelaufen. Bitte das Spiel noch einmal auswählen.")
+    Aufgabe.download_abholen(token=daten.get("token"))
+    name = (daten.get("name") or r["name"]).strip()
+    modus = daten.get("modus") or r["empfehlung"]
+    start = daten.get("start")          # {"pfad","ort"} oder None
+    setup = daten.get("setup")
+    installer = daten.get("installer") or r.get("installer")
+
+    def scummvm_hinzufuegen(a):
+        sid = neue_id(name)
+        sv = r["scummvm"]
+        quelle_sv = Path(sv["ordner"])
+        ziel = SCUMMVM_SPIELE / sid
+        SCUMMVM_SPIELE.mkdir(parents=True, exist_ok=True)
+        if ARBEIT in quelle_sv.parents:
+            a.text = "Lege die Spieldateien ab …"
+            shutil.move(str(quelle_sv), str(ziel))       # schon ausgepackt: nur verschieben
+        else:
+            kopieren(quelle_sv, ziel, a, "Kopiere Spieldateien")   # Ordner des Nutzers: kopieren
+        eintrag = {"id": sid, "name": name, "genre": daten.get("genre") or "Neu", "engine": "scummvm",
+                   "scummvm_id": sv["id"], "s_ordner": sid, "start": "ScummVM",
+                   "farbe": FARBEN[sum(map(ord, name)) % len(FARBEN)], "maus": True, "neu": True,
+                   "name_geprueft": True}       # Vorschlag war schon berichtigt (oder selbst getippt)
+        handbuecher_uebernehmen(r, sid, eintrag)
+        if r.get("archiv_id"):
+            eintrag["archiv_id"] = r["archiv_id"]
+        spiele = lade_spiele()
+        spiele.append(eintrag)
+        speichere_spiele(spiele)
+        auto_cover(a, sid, r.get("vorschaubild"))
+        if r.get("download"):
+            shutil.rmtree(r["download"], ignore_errors=True)
+        shutil.rmtree(ARBEIT / r["token"], ignore_errors=True)
+        ANALYSEN.pop(r["token"], None)
+        return {"id": sid, "installieren": False}
+
+    def arbeit(a):
+        if modus == "scummvm" and r.get("scummvm"):
+            return scummvm_hinzufuegen(a)
+        sid = neue_id(name)
+        eintrag = {"id": sid, "name": name, "genre": daten.get("genre") or "Neu", "c_ordner": sid,
+                   "farbe": FARBEN[sum(map(ord, name)) % len(FARBEN)], "maus": bool(daten.get("maus")),
+                   "tempo": daten.get("tempo") or "pentium", "neu": True,
+                   "name_geprueft": True}       # Vorschlag war schon berichtigt (oder selbst getippt)
+        c = LAUFWERKE / sid
+        c.mkdir(parents=True)
+
+        handbuecher_uebernehmen(r, sid, eintrag)
+        if r.get("archiv_id"):
+            eintrag["archiv_id"] = r["archiv_id"]   # fuer "Download-Seite" im Rechtsklick-Menue
+
+        def aufraeumen():
+            if r.get("download"):
+                shutil.rmtree(r["download"], ignore_errors=True)
+        ordner_name = dos_name(name)
+        if r["cds"]:
+            eintrag["cds"] = []
+            for i, cd in enumerate(r["cds"]):
+                a.text = f"Kopiere CD {i + 1} …"
+                datei = assistent.cd_vorbereiten(cd, CD_ORDNER / sid)
+                eintrag["cds"].append(f"{sid}/{datei}")
+        if r["disketten"]:
+            eintrag["disketten"] = []
+            (DISKETTEN / sid).mkdir(parents=True, exist_ok=True)
+            for d in r["disketten"]:
+                shutil.copy2(d, DISKETTEN / sid / Path(d).name)
+                eintrag["disketten"].append(f"{sid}/{Path(d).name}")
+        installieren = modus == "installieren" and installer
+        if r["dateien_ordner"]:
+            if installieren and installer["ort"] == "dateien":
+                # Installationsdateien NICHT nach C:, sondern als A: einlegen –
+                # so findet der Installer sie wie auf Diskette und C: bleibt frei.
+                kopieren(r["dateien_ordner"], INSTALLQ / sid, a, "Kopiere Installationsdateien")
+                eintrag["installquelle"] = sid
+            else:
+                # Disketten-/CD-Abbilder liegen schon in ihren eigenen Ordnern; Coverscans
+                # gehoeren nicht auf die Spiel-Festplatte, wenn ohnehin installiert wird.
+                weg = list(r["disketten"]) + list(r["cds"])
+                if installieren:
+                    weg += [p for p in Path(r["dateien_ordner"]).rglob("*") if p.suffix.lower() in BILD_ENDUNGEN]
+                kopieren(r["dateien_ordner"], c / ordner_name, a, "Kopiere Spieldateien", auslassen=weg)
+                # Soundkarten-Einstellungen vom alten PC gleich passend machen (auch vor jedem Start)
+                soundkarte_angleichen(eintrag)
+
+        def setze_programm(feld, prog):
+            if not prog:
+                return
+            teile = prog["pfad"].split("/")
+            if prog["ort"] == "cd":
+                eintrag["laufwerk"] = "D"
+                eintrag["ordner"] = "\\".join(teile[:-1])
+            elif prog["ort"] == "diskette":
+                eintrag["laufwerk"] = "A"
+                eintrag["ordner"] = ""
+            elif eintrag.get("installquelle"):
+                eintrag["laufwerk"] = "A"
+                eintrag["ordner"] = "\\".join(teile[:-1])
+            else:
+                eintrag["ordner"] = "\\".join([ordner_name] + teile[:-1])
+            eintrag[feld] = teile[-1]
+
+        if installieren:
+            eintrag["status"] = "installieren"
+            inst = dict(eintrag)
+            setze_programm("start", installer)
+            inst.update({k: eintrag[k] for k in ("laufwerk", "ordner", "start") if k in eintrag})
+            eintrag["installer"] = {k: eintrag[k] for k in ("laufwerk", "ordner", "start") if k in eintrag}
+            for k in ("laufwerk", "ordner", "start"):
+                eintrag.pop(k, None)
+            spiele = lade_spiele()
+            spiele.append(eintrag)
+            speichere_spiele(spiele)
+            auto_cover(a, sid, r.get("vorschaubild"))
+            aufraeumen()
+            a.text = "Starte das Installationsprogramm …"
+            if SIMULIERT:
+                # In der Vorschau tun wir so, als haette der Installer nach C:\NAME installiert
+                ziel = c / ordner_name
+                ziel.mkdir(exist_ok=True)
+                (ziel / f"{ordner_name}.EXE").write_bytes(b"MZ" + b"\0" * 200_000)
+                (ziel / "SETUP.EXE").write_bytes(b"MZ" + b"\0" * 1000)
+            vorlage = bool(STARTER.status())   # Spiel laeuft/pausiert: Installer spaeter
+            if not vorlage:
+                STARTER.starte(inst, inst["start"])
+            shutil.rmtree(ARBEIT / r["token"], ignore_errors=True)   # Disketten/Handbuecher sind kopiert
+            ANALYSEN.pop(r["token"], None)
+            return {"id": sid, "installieren": True, "vorlage": vorlage}
+
+        setze_programm("start", start)
+        if setup and setup.get("ort", "dateien") == "dateien" and eintrag.get("ordner", "").startswith(ordner_name):
+            # Setup muss im selben Ordner liegen, sonst mit Pfad
+            s_teile = setup["pfad"].split("/")
+            start_ordner = eintrag["ordner"].split("\\")[1:]
+            if s_teile[:-1] == start_ordner:
+                eintrag["setup"] = s_teile[-1]
+            else:
+                eintrag["setup"] = "\\" + "\\".join([ordner_name] + s_teile)
+        spiele = lade_spiele()
+        spiele.append(eintrag)
+        speichere_spiele(spiele)
+        auto_cover(a, sid, r.get("vorschaubild"))
+        aufraeumen()
+        shutil.rmtree(ARBEIT / r["token"], ignore_errors=True)
+        ANALYSEN.pop(r["token"], None)
+        return {"id": sid, "installieren": False}
+
+    return Aufgabe("Spiel hinzufügen", arbeit)
+
+
+def nochmal_installieren(sid):
+    """Startet das Installationsprogramm eines Spiels noch einmal (z.B. wenn etwas schiefging)."""
+    spiele = lade_spiele()
+    s = next((x for x in spiele if x["id"] == sid), None)
+    if not s:
+        raise RuntimeError("Spiel nicht gefunden.")
+    if STARTER.status():
+        raise RuntimeError("Es läuft gerade schon ein Spiel.")
+    installer = s.get("installer")
+    if not installer and s.get("disketten"):
+        # aeltere Eintraege: Installer auf der ersten Diskette suchen
+        installer = {"laufwerk": "A", "ordner": "", "start": "INSTALL.EXE"}
+    if not installer:
+        raise RuntimeError("Für dieses Spiel kennt die Dave Box kein Installationsprogramm.")
+    if installer.get("laufwerk") == "A" and not s.get("disketten") and not (
+            s.get("installquelle") and (INSTALLQ / s["installquelle"]).exists()):
+        raise RuntimeError("Die Installationsdateien sind nicht mehr da. Bitte das Spiel entfernen und neu hinzufügen.")
+    s["status"] = "installieren"
+    speichere_spiele(spiele)
+    inst = dict(s)
+    inst.pop("start_cd", None)
+    inst.pop("parameter", None)       # Startparameter gehoeren zum Spiel, nicht zum Installer
+    inst.update(installer)
+    STARTER.starte(inst, inst["start"])
+    return {"id": sid, "installieren": True}
+
+
+def programme_von(sid):
+    """Alle startbaren Programme eines Spiels (fuer Bearbeiten / nach der Installation)."""
+    s = next((x for x in lade_spiele() if x["id"] == sid), None)
+    if not s:
+        raise RuntimeError("Spiel nicht gefunden.")
+    if s.get("engine") == "scummvm":
+        return {"spiel": s, "programme": [], "wurzel_ist_c": False}
+    if s.get("c_ordner"):
+        wurzel = LAUFWERKE / s["c_ordner"]
+    else:
+        wurzel = LAUFWERK_D / Path(*(s.get("ordner") or "").split("\\"))
+    liste = assistent.programme_im_ordner(wurzel, max_tiefe=4) if wurzel.exists() else []
+    for p in liste:
+        if p["pfad"].lower().endswith(".exe"):
+            p["typ"] = assistent.exe_typ(wurzel / p["pfad"])
+    assistent.bewerte(liste, s["name"], wurzel)
+    cds = cd_infos(s) if s.get("cds") else []
+    return {"spiel": s, "programme": liste, "wurzel_ist_c": bool(s.get("c_ordner")), "cds": cds}
+
+
+def spiel_speichern(daten):
+    spiele = lade_spiele()
+    s = next((x for x in spiele if x["id"] == daten.get("id")), None)
+    if not s:
+        raise RuntimeError("Spiel nicht gefunden.")
+    for feld in ("name", "genre", "tempo", "parameter", "maus", "jahr", "start_cd"):
+        if feld in daten:
+            s[feld] = daten[feld]
+    if "name" in daten:
+        s["name_geprueft"] = True          # selbst umbenannt: die Dave Box aendert den Namen nicht mehr
+    if "roehre" in daten:
+        if daten["roehre"] in ROEHRE:
+            s["roehre"] = daten["roehre"]
+        else:
+            s.pop("roehre", None)              # wie in den Einstellungen
+    for feld in ("start", "setup"):
+        if feld in daten:
+            wert = daten[feld]
+            if not wert:
+                s.pop(feld, None)
+                continue
+            teile = wert.split("/")
+            if feld == "start":
+                if s.get("c_ordner"):
+                    s["laufwerk"] = "C"
+                    s["ordner"] = "\\".join(teile[:-1])
+                elif len(teile) > 1:
+                    s["ordner"] = s.get("ordner", "") + "\\" + "\\".join(teile[:-1])
+                s["start"] = teile[-1]
+            else:
+                if s.get("c_ordner"):
+                    s["setup"] = "C:\\" + "\\".join(teile) if len(teile) > 1 else teile[-1]
+                else:
+                    s["setup"] = "\\".join(teile)
+    if s.pop("status", None) == "installieren" and s.get("installquelle"):
+        shutil.rmtree(INSTALLQ / s.pop("installquelle"), ignore_errors=True)
+    handbuecher_auffrischen(s)
+    speichere_spiele(spiele)
+    return s
+
+
+def als_gesehen(sid):
+    """Die Marke "NEU" eines Spiels entfernen (angeklickt oder gestartet)."""
+    spiele = lade_spiele()
+    s = next((x for x in spiele if x["id"] == sid), None)
+    if s and s.pop("neu", None):
+        speichere_spiele(spiele)
+    return {"ok": True}
+
+
+def spiel_entfernen(sid, dateien):
+    spiele = lade_spiele()
+    s = next((x for x in spiele if x["id"] == sid), None)
+    if not s:
+        raise RuntimeError("Spiel nicht gefunden.")
+    spiele.remove(s)
+    speichere_spiele(spiele)
+    for endung in (".png", ".jpg"):  # Kachelbild gehoert zum Eintrag
+        (ICONS / (sid + endung)).unlink(missing_ok=True)
+    shutil.rmtree(HANDBUECHER / sid, ignore_errors=True)
+    shutil.rmtree(ICONS / "scheiben" / sid, ignore_errors=True)   # CD-/Disketten-Fotos
+    if dateien and s.get("s_ordner"):
+        shutil.rmtree(SCUMMVM_SPIELE / s["s_ordner"], ignore_errors=True)
+        shutil.rmtree(SPIELSTAENDE / sid, ignore_errors=True)
+    if dateien and s.get("c_ordner"):
+        for o in (LAUFWERKE / s["c_ordner"], CD_ORDNER / s["c_ordner"], DISKETTEN / s["c_ordner"], INSTALLQ / s["c_ordner"]):
+            shutil.rmtree(o, ignore_errors=True)
+
+
+# ---------------------------------------------------------------- Archive.org
+
+import urllib.request
+import urllib.error
+from urllib.parse import quote, urlencode
+
+ARCHIV_SAMMLUNGEN = {
+    "software": None,   # gesamte Software auf archive.org (mediatype:software) – Standard
+    "alle": "softwarelibrary_msdos",
+    "spiele": "softwarelibrary_msdos_games",
+    "demoszene": demoszene.SAMMLUNG,
+    "archiv": None,     # ganz archive.org, ohne jeden Filter
+    "scummvm": None,    # Freeware-Spiele von scummvm.org (eigene Quelle)
+}
+DOWNLOADS = DATEN / "downloads"
+KOPF = {"User-Agent": "DaveBox/0.1 (DOS-Spielkiste)"}
+
+
+def _hole(url, timeout=20):
+    with urllib.request.urlopen(urllib.request.Request(url, headers=KOPF), timeout=timeout) as r:
+        return r.read()
+
+
+_ROEMISCH = {"1": "i", "2": "ii", "3": "iii", "4": "iv", "5": "v", "6": "vi", "7": "vii", "8": "viii", "9": "ix", "10": "x"}
+
+
+def _archiv_wort(w, genau=False):
+    """Suchwort fuer archive.org: Zahlen genau (2 auch als II), sonst ganzes Wort bzw. Wortanfang."""
+    w = re.sub(r'[\\"()*:]', "", w).lower()
+    if not w:
+        return "*:*"
+    roem = {v: k for k, v in _ROEMISCH.items()}
+    if w in _ROEMISCH or w in roem:
+        zahl = w if w in _ROEMISCH else roem[w]
+        return f"title:({zahl} OR {_ROEMISCH[zahl]})"
+    if w.isdigit() or genau:
+        return f"title:({w})"
+    return f"title:({w}*)"
+
+
+def _archiv_abfrage(q, seite, sortieren=True):
+    parameter = [("q", q), ("rows", "40"), ("page", str(max(1, int(seite or 1)))), ("output", "json")] \
+        + ([("sort[]", "downloads desc")] if sortieren else []) \
+        + [("fl[]", f) for f in ("identifier", "title", "year", "downloads", "creator", "mediatype")]
+    antwort = json.loads(_hole("https://archive.org/advancedsearch.php?" + urlencode(parameter))).get("response", {})
+    return antwort.get("numFound", 0), antwort.get("docs", [])
+
+
+def sv_katalog():
+    return scummvm_frei.katalog(_hole, DATEN / "scummvm_freeware.json")
+
+
+def sv_spiel(aid):
+    spiel = sv_katalog().get((aid or "")[len(scummvm_frei.PRAEFIX):])
+    if not spiel:
+        raise RuntimeError("Dieses Spiel gibt es bei scummvm.org nicht (mehr).")
+    return spiel
+
+
+def ist_sv(aid):
+    return (aid or "").startswith(scummvm_frei.PRAEFIX)
+
+
+def download_url(aid, name):
+    """Adresse einer Datei: Archive.org oder (bei "svfrei-…") scummvm.org."""
+    q_aid, name = _teile(aid, name)
+    if ist_sv(q_aid):
+        return scummvm_frei.url(sv_spiel(q_aid), name)
+    return f"https://archive.org/download/{quote(q_aid)}/{quote(name)}"
+
+
+def vorschau_holen(aid, gross=False):
+    if ist_sv(aid):
+        spiel = sv_spiel(aid)
+        c = cover_suchen(spiel["titel"], "scummvm")
+        if not c:
+            raise RuntimeError("Kein Bild")
+        return _hole(c["url"], timeout=15)
+    if gross:
+        # Titelbild (Bildschirmfoto) statt kleinem Vorschaubild
+        try:
+            return _hole(f"https://archive.org/download/{quote(aid)}/00_coverscreenshot.jpg", timeout=10)
+        except Exception:
+            pass
+    return _hole(f"https://archive.org/services/img/{quote(aid)}", timeout=10)
+
+
+def archiv_suche(text, sammlung, seite):
+    if sammlung == "scummvm":
+        treffer = scummvm_frei.suche(sv_katalog(), text)
+        return {"anzahl": len(treffer), "treffer": [
+            {"id": s["id"], "titel": s["titel"], "jahr": s.get("jahr", ""), "downloads": 0,
+             "bild": "/api/archiv/bild?id=" + quote(s["id"]),
+             "gruppe": "Freeware von scummvm.org" + (" · auch auf Deutsch" if any(d["sprache"] == "de" for d in s["dateien"]) else ""),
+             "demo": False, "art": "software", "quelle": "scummvm"} for s in treffer]}
+    if sammlung not in ARCHIV_SAMMLUNGEN:
+        sammlung = "software"
+    seite = max(1, int(seite or 1))
+    if sammlung == "archiv":
+        # ganz archive.org: Woerter in allen Feldern suchen, nicht nur im Titel
+        woerter = [re.sub(r'[\\"()*:]', "", w) for w in text.split()[:6]]
+        woerter = [w for w in woerter if w]
+        anzahl, docs = _archiv_abfrage(" AND ".join(woerter) if woerter else "mediatype:(software)", seite, sortieren=not woerter)
+    else:
+        basis = "mediatype:(software)" if sammlung == "software" else f"collection:({ARCHIV_SAMMLUNGEN[sammlung]})"
+        teile = text.split()[:5]
+
+        def abfrage(genau):
+            woerter = " AND ".join(_archiv_wort(w, genau) for w in teile)
+            if sammlung == "demoszene":
+                # Demos sucht man auch nach der Gruppe (z.B. "Future Crew")
+                gruppe = " AND ".join(_archiv_wort(w, genau).replace("title:", "creator:") for w in teile)
+                woerter = f"(({woerter}) OR ({gruppe}))"
+            return f"{basis} AND {woerter}"
+
+        if not teile:
+            anzahl, docs = _archiv_abfrage(basis, seite)
+        else:
+            # Erst ganze Woerter ("dune" findet Dune, nicht "Dunex"), beliebteste zuerst.
+            # Reicht das nicht fuer eine volle Seite, kommen Treffer mit Wortanfang dahinter.
+            anzahl, docs = _archiv_abfrage(abfrage(True), seite)
+            if len(docs) < 40:
+                n2, docs2 = _archiv_abfrage(abfrage(False), 1 if seite == 1 and not docs else seite)
+                if seite == 1 or not docs:
+                    bekannt = {d["identifier"] for d in docs}
+                    docs += [d for d in docs2 if d["identifier"] not in bekannt][:40 - len(docs)]
+                    anzahl = max(anzahl, n2)
+    return {"anzahl": anzahl, "treffer": [
+        {"id": d["identifier"], "titel": d.get("title", d["identifier"]), "jahr": str(d.get("year", ""))[:4],
+         "downloads": d.get("downloads", 0), "bild": "/api/archiv/bild?id=" + quote(d["identifier"]),
+         "gruppe": (d.get("creator")[0] if isinstance(d.get("creator"), list) else d.get("creator")) or "",
+         "demo": sammlung == "demoszene", "art": d.get("mediatype", "")}
+        for d in docs]}
+
+
+NUTZBAR = (".zip", ".7z", ".iso", ".cue", ".img", ".ima", ".rar")
+HANDBUCH_WORT = re.compile(r"manual|handbuch|anleitung|instruction|guide|booklet|reference|refcard|docs?\b", re.I)
+
+
+SCAN_ARCHIV = re.compile(r"manual|handbuch|anleitung|booklet|instruction|refcard|map\b|karte", re.I)
+
+
+def ist_handbuch(name, groesse=0):
+    n = name.lower()
+    if n.endswith(".pdf"):
+        return True
+    if n.endswith((".zip", ".7z", ".rar")) and SCAN_ARCHIV.search(Path(n).stem) and 0 < groesse < 40_000_000 \
+            and not re.search(r"(^|[_\-\s\[(])(img|ima|disk|disks|iso|cd|raw|kryoflux)([_\-\s\])]|\.|$)", n):
+        return True                      # z.B. "Coverscans_300dpi.zip", "Manual.zip" (kleine Ausgabe)
+    return n.endswith((".txt", ".doc", ".rtf", ".htm", ".html")) and bool(HANDBUCH_WORT.search(Path(n).stem))
+
+
+# Was eine Datei in einem archive.org-Eintrag vermutlich ist (fuer die Vorauswahl beim Laden)
+_NEBEN = re.compile(r"cover|scan|photo|foto|box[ _-]?(art|scan|front|back)|manual|handbuch|artwork|label|poster|map\b|karte", re.I)
+_ROH = re.compile(r"(^|[_\-\s\[(])(raw|kryoflux|kfraw|flux|scp|stream)([_\-\s\])]|\.|$)", re.I)
+_ABBILD = re.compile(r"(^|[_\-\s\[(])(img|ima|disk|disks|images?|dsk|floppy)([_\-\s\])]|\.|$)", re.I)
+DATEI_RANG = {"abbild": 0, "": 1, "roh": 2, "neben": 3}
+
+
+def datei_hinweis(name):
+    stamm = Path(name).name
+    if _NEBEN.search(stamm):
+        return "neben"           # Coverscans, Fotos, Karten – kein Spiel
+    if _ROH.search(stamm):
+        return "roh"             # Magnet-Rohdaten (KryoFlux o.ae.), nur fuer Spezialisten
+    if _ABBILD.search(stamm):
+        return "abbild"          # fertige Disketten-/CD-Abbilder
+    return ""
+
+
+HANDBUCH_WOERTER = r"(deutsche\s+)?(manual|handbuch|anleitung|spielanleitung|instructions?|booklet)"
+
+
+def handbuecher_finden(titel, jahr=None, ohne=()):
+    """Sucht auf Archive.org Handbuch-Eintraege zu einem Spiel, z.B. zu "Dune (1992)[3.5][de]"
+    die Eintraege "Dune (1992) Handbuch" und "Dune (1992) Manual". Streng: Der Titel muss mit
+    dem Spielnamen (und Jahr) beginnen, damit "Dune II" o.ae. nicht mitkommt."""
+    m = re.match(r"^\s*(.+?)\s*\((\d{4})\)", titel or "")
+    if m:
+        name, jahr = m.group(1).strip(), m.group(2)
+    else:
+        name = assistent.name_vorschlag(titel or "")
+    if len(name) < 2 or name == "Neues Spiel":
+        return []
+    q = f'mediatype:(texts) AND title:("{name}") AND title:(manual OR handbuch OR anleitung OR spielanleitung OR instructions OR booklet)'
+    if jahr:
+        q += f" AND title:({jahr})"
+    try:
+        docs = json.loads(_hole("https://archive.org/advancedsearch.php?" + urlencode(
+            [("q", q), ("rows", "12"), ("output", "json"), ("fl[]", "identifier"), ("fl[]", "title")])))["response"]["docs"]
+    except Exception:
+        return []
+    muster = re.compile(r"^" + re.escape(name) + (r"\s*\(" + jahr + r"\)" if jahr else "") + r"\s*[-:–]?\s*" + HANDBUCH_WOERTER + r"\b", re.I)
+    gefunden = []
+    for d in docs:
+        t = d.get("title") or ""
+        t = t[0] if isinstance(t, list) else t
+        if d["identifier"] in ohne or not muster.match(t):
+            continue
+        try:
+            dateien = json.loads(_hole(f"https://archive.org/metadata/{quote(d['identifier'])}")).get("files", [])
+        except Exception:
+            continue
+        pdfs = [f for f in dateien if f.get("name", "").lower().endswith(".pdf") and int(f.get("size") or 0) < 150_000_000]
+        # das eingescannte Original bevorzugen, sonst die Textfassung
+        pdfs.sort(key=lambda f: (f["name"].lower().endswith("_text.pdf"), f.get("source") != "original"))
+        if pdfs:
+            f = pdfs[0]
+            gefunden.append({"name": f"{d['identifier']}@@{f['name']}", "anzeige": t + ".pdf",
+                             "groesse": int(f.get("size") or 0), "original": True, "aus": d["identifier"]})
+        if len(gefunden) >= 4:
+            break
+    return gefunden
+
+
+def _teile(aid, name):
+    """ "anderer-eintrag@@Datei.pdf" -> (anderer-eintrag, Datei.pdf); sonst (aid, name)."""
+    if "@@" in name:
+        a, n = name.split("@@", 1)
+        if re.fullmatch(r"[A-Za-z0-9._\-]+", a):
+            return a, n
+    return aid, name
+
+
+def archiv_dateien(aid):
+    if ist_sv(aid):
+        spiel = sv_spiel(aid)
+        info = scummvm_frei.dateien(spiel)
+        if not info["handbuecher"]:
+            info["handbuecher"] = handbuecher_finden(spiel["titel"] + (f" ({spiel['jahr']})" if spiel.get("jahr") else ""),
+                                                     spiel.get("jahr") or None)
+        return info
+    meta = json.loads(_hole(f"https://archive.org/metadata/{quote(aid)}"))
+    dateien, handbuecher, sonstige = [], [], []
+    for f in meta.get("files", []):
+        name = f.get("name", "")
+        if "/" in name and name.lower().startswith("__"):
+            continue
+        eintrag = {"name": name, "groesse": int(f.get("size") or 0), "original": f.get("source") == "original"}
+        if name.lower().endswith(("_jp2.zip", "_jp2.tar")):
+            continue                      # Seitenscans von archive.org, kein Spiel
+        if eintrag["original"] and ist_handbuch(name, eintrag["groesse"]):
+            handbuecher.append(eintrag)
+        elif name.lower().endswith(NUTZBAR):
+            dateien.append(eintrag)
+        elif eintrag["original"] and not re.search(r"(_meta\.xml|_files\.xml|_meta\.sqlite|_reviews\.xml|\.torrent|__ia_thumb\.jpg)$", name.lower()):
+            sonstige.append(eintrag)
+    for d in dateien:
+        d["hinweis"] = datei_hinweis(d["name"])
+    dateien.sort(key=lambda d: (DATEI_RANG.get(d["hinweis"], 1), not d["original"],
+                                not d["name"].lower().endswith(".zip"), -d["groesse"]))
+    handbuecher.sort(key=lambda d: d["name"].lower())
+    titel = meta.get("metadata", {}).get("title", aid)
+    if isinstance(titel, list):
+        titel = titel[0]
+    sonstige.sort(key=lambda d: d["name"].lower())
+    # Handbuecher aus eigenen Archive.org-Eintraegen automatisch dazu (nur wenn hier keine PDF dabei ist)
+    if dateien and not any(h["name"].lower().endswith(".pdf") for h in handbuecher):
+        jahr = str(meta.get("metadata", {}).get("year", "") or meta.get("metadata", {}).get("date", ""))[:4]
+        handbuecher += handbuecher_finden(titel, jahr if jahr.isdigit() else None, ohne=(aid,))
+    start = meta.get("metadata", {}).get("emulator_start")
+    return {"id": aid, "titel": titel, "dateien": dateien, "handbuecher": handbuecher, "sonstige": sonstige,
+            "emulator_start": start[0] if isinstance(start, list) else start}
+
+
+def archiv_dazu(sid, aid, auswahl):
+    """Weitere Dateien eines Archive.org-Eintrags zu einem vorhandenen Spiel laden
+    (Handbuecher, Scans, Karten, Texte …) – sie landen unter "Handbuch"."""
+    if isinstance(auswahl, str):
+        auswahl = [auswahl]
+    auswahl = [d for d in (auswahl or []) if d and ".." not in d]
+    if not auswahl or not re.fullmatch(r"[A-Za-z0-9._\-]+", aid or ""):
+        raise RuntimeError("Bitte mindestens eine Datei auswählen.")
+    s = next((x for x in lade_spiele() if x["id"] == sid), None)
+    if not s:
+        raise RuntimeError("Spiel nicht gefunden.")
+
+    def arbeit(a):
+        ordner = ARBEIT / f"_dazu_{sid}"
+        shutil.rmtree(ordner, ignore_errors=True)
+        ordner.mkdir(parents=True)
+        geladen = []
+        for i, name in enumerate(auswahl):
+            url = download_url(aid, name)
+            name = _teile(aid, name)[1]
+            ziel = ordner / Path(name).name
+            with urllib.request.urlopen(urllib.request.Request(url, headers=KOPF), timeout=60) as r, open(ziel, "wb") as z:
+                gesamt = int(r.headers.get("Content-Length") or 0)
+                fertig = 0
+                while True:
+                    block = r.read(256 * 1024)
+                    if not block:
+                        break
+                    z.write(block)
+                    fertig += len(block)
+                    a.prozent = round((i + (fertig / gesamt if gesamt else 0)) * 90 / len(auswahl))
+                    a.text = (f"Lade {Path(name).name}" + (f" ({i + 1} von {len(auswahl)})" if len(auswahl) > 1 else "")
+                              + f" … {fertig // 1_000_000} MB" + (f" von {gesamt // 1_000_000} MB" if gesamt else ""))
+            geladen.append(ziel)
+        a.text = "Packe aus und sortiere ein …"
+        a.prozent = 94
+        vorher = set(handbuch.eintraege(HANDBUECHER / sid))
+        eintrag = {}
+        handbuecher_uebernehmen({"handbuecher": [str(p) for p in geladen]}, sid, eintrag)
+        shutil.rmtree(ordner, ignore_errors=True)
+        spiele = lade_spiele()
+        for x in spiele:
+            if x["id"] == sid:
+                if eintrag.get("handbuecher"):
+                    x["handbuecher"] = eintrag["handbuecher"]
+                x.setdefault("archiv_id", aid)   # die Download-Seite des Spiels bleibt
+        speichere_spiele(spiele)
+        neu = [n for n in eintrag.get("handbuecher", []) if n not in vorher]
+        return {"neu": neu, "alle": eintrag.get("handbuecher", [])}
+
+    return Aufgabe("Zum Spiel dazuladen", arbeit)
+
+
+def archiv_start_uebernehmen(r, emulator_start):
+    """Archive.org kennt oft das richtige Startprogramm (so startet es das Spiel im Browser).
+    Das hat Vorrang vor der eigenen Schaetzung – z.B. Siedler 2: S2.EXE statt SIEDLER2.EXE."""
+    name = (_start_aus_meta(emulator_start or "") or "").lower()
+    if not name or r.get("empfehlung") == "scummvm":
+        return
+    treffer = [p for p in r.get("programme", []) if p.get("ort") == "dateien" and Path(p["pfad"]).name.lower() == name]
+    if not treffer:
+        return
+    p = min(treffer, key=lambda p: p["pfad"].count("/"))
+    if r.get("start") and r["start"]["pfad"] == p["pfad"]:
+        return
+    p["rolle"] = "start"
+    r["start"] = p
+    if r.get("empfehlung") in ("unklar", "installieren") and not r.get("cds") and not r.get("disketten"):
+        r["empfehlung"] = "spielen"
+    r.setdefault("hinweise", []).insert(0, f"Startprogramm von Archive.org übernommen: {Path(p['pfad']).name}")
+
+
+def archiv_laden(aid, auswahl, titel=None):
+    """Laedt die gewaehlten Dateien (eine oder mehrere) und alle Handbuecher des Eintrags."""
+    if isinstance(auswahl, str):
+        auswahl = [auswahl]
+    auswahl = [d for d in (auswahl or []) if d]
+    if not auswahl or "/" in aid or ".." in aid or any(".." in d for d in auswahl):
+        raise RuntimeError("Ungültiger Name.")
+    ziel_ordner = DOWNLOADS / aid
+    hb_ordner = ziel_ordner / "_handbuch"
+
+    def lade(a, name, ziel, schritt, anzahl):
+        url = download_url(aid, name)
+        name = _teile(aid, name)[1]
+        # schon angefangen (Server war zwischendurch aus)? -> ab dort weiterladen
+        schon = ziel.stat().st_size if ziel.is_file() else 0
+        kopf = dict(KOPF, Range=f"bytes={schon}-") if schon else KOPF
+        try:
+            antwort = urllib.request.urlopen(urllib.request.Request(url, headers=kopf), timeout=60)
+        except urllib.error.HTTPError as e:
+            if e.code != 416:          # 416 = Datei ist schon komplett da
+                raise
+            return
+        weiter = schon and antwort.status == 206
+        with antwort as r, open(ziel, "ab" if weiter else "wb") as z:
+            geladen = schon if weiter else 0
+            gesamt = int(r.headers.get("Content-Length") or 0) + geladen
+            while True:
+                block = r.read(256 * 1024)
+                if not block:
+                    break
+                z.write(block)
+                geladen += len(block)
+                anteil = geladen / gesamt if gesamt else 0
+                a.prozent = round((schritt + anteil) * 90 / anzahl)
+                a.text = (f"Lade {Path(name).name} herunter" + (f" ({schritt + 1} von {anzahl})" if anzahl > 1 else "")
+                          + f" … {geladen // 1_000_000} MB" + (f" von {gesamt // 1_000_000} MB" if gesamt else ""))
+
+    def arbeit(a):
+        ziel_ordner.mkdir(parents=True, exist_ok=True)
+        # Auftrag merken: startet der Server neu, geht der Download dort weiter, statt verloren zu sein
+        (ziel_ordner / "_auftrag.json").write_text(
+            json.dumps({"aid": aid, "auswahl": auswahl, "titel": titel}, ensure_ascii=False), encoding="utf-8")
+        try:
+            info = archiv_dateien(aid)
+        except Exception:
+            info = {"titel": aid, "handbuecher": []}
+        namen = list(auswahl)
+        handbuecher = [h["name"] for h in info.get("handbuecher", []) if h["name"] not in namen]
+        geladen = []
+        i = 0
+        while i < len(namen):
+            name = namen[i]
+            ziel = ziel_ordner / Path(name).name
+            lade(a, name, ziel, i, len(namen) + len(handbuecher))
+            geladen.append(ziel)
+            if name.lower().endswith(".cue"):
+                # zur CUE gehoerende BIN-Dateien nachladen
+                ordner = str(Path(name).parent).replace("\\", "/")
+                for teil in assistent.cue_dateien(ziel):
+                    voll = teil if ordner in ("", ".") else ordner + "/" + teil
+                    if voll not in namen:
+                        namen.append(voll)
+            i += 1
+        hb_dateien = []
+        for j, name in enumerate(handbuecher):
+            hb_ordner.mkdir(exist_ok=True)
+            ziel = hb_ordner / Path(_teile(aid, name)[1]).name
+            try:
+                lade(a, name, ziel, len(namen) + j, len(namen) + len(handbuecher))
+                hb_dateien.append(ziel)
+            except Exception:
+                ziel.unlink(missing_ok=True)   # Handbuch ist nett, aber kein Muss
+        try:
+            (ziel_ordner / "_vorschau.jpg").write_bytes(vorschau_holen(aid))
+        except Exception:
+            pass
+        a.text = "Schaue mir die Dateien an …"
+        a.prozent = 92
+        return info, geladen, hb_dateien
+
+    def gesamt(a):
+        info, geladen, hb_dateien = arbeit(a)
+        token = f"{int(time.time())}{a.id}"
+        ordner = ARBEIT / token
+        ordner.mkdir(parents=True, exist_ok=True)
+        # BIN-Dateien einer CUE nicht einzeln zaehlen
+        haupt = [p for p in geladen if not any(p.name.lower() in {n.lower() for n in assistent.cue_dateien(c)}
+                                               for c in geladen if c.suffix.lower() == ".cue")]
+        archive = [p for p in haupt if p.suffix.lower() in assistent.ARCHIV_ENDUNGEN]
+        abbilder = [p for p in haupt if p not in archive]
+        if len(haupt) == 1:
+            r = assistent.analysiere(haupt[0], ordner)
+        elif archive:
+            # mehrere Dateien: alle Archive zusammen auspacken, Abbilder kommen dazu
+            sammel = ordner / "sammel"
+            for z in archive:
+                a.text = f"Packe {z.name} aus …"
+                assistent.entpacken(z, sammel)
+            r = assistent.analysiere(sammel, ordner)
+        else:
+            r = assistent.analysiere(abbilder[0], ordner)
+        scummvm_pruefen(r, ordner, a)
+        archiv_start_uebernehmen(r, info.get("emulator_start"))
+        if len(haupt) > 1:
+            for p in abbilder:
+                if str(p) in map(str, r["cds"] + r["disketten"]):
+                    continue
+                if p.suffix.lower() in (".img", ".ima") and assistent.ist_diskette(p):
+                    r["disketten"].append(p)
+                else:
+                    r["cds"].append(p)
+            r["disketten"].sort(key=lambda p: Path(p).name.lower())
+        r.update({"token": token, "quelle": str(haupt[0]), "download": str(ziel_ordner),
+                  "groesse": sum(p.stat().st_size for p in ziel_ordner.rglob("*") if p.is_file()), "frei": freier_platz()})
+        r["name"] = assistent.name_vorschlag(info["titel"]) if info.get("titel") else r["name"]
+        r["archiv_id"] = aid
+        if hb_dateien:
+            r["handbuecher"] = [str(p) for p in hb_dateien]
+        vorschau = ziel_ordner / "_vorschau.jpg"
+        if vorschau.exists():
+            r["vorschaubild"] = str(vorschau)
+        name_berichtigen(r)
+        for sp in lade_spiele():
+            if sp["name"].lower() == r["name"].lower():
+                r["hinweise"].insert(0, f"„{sp['name']}“ gibt es schon in der Dave Box.")
+        ANALYSEN[token] = r
+        return r
+
+    aufgabe = Aufgabe("Von scummvm.org laden" if ist_sv(aid) else "Von Archive.org laden", gesamt)
+    aufgabe.download = {"name": titel or aid, "bild": "/api/archiv/bild?id=" + quote(aid)}
+    aufgabe.ordner = ziel_ordner
+    return aufgabe
+
+
+def downloads_fortsetzen():
+    """Beim Start: Downloads, die beim letzten Lauf noch nicht abgeholt waren, wieder aufnehmen
+    (angefangene Dateien werden ab der Stelle weitergeladen). Alles andere ist Rest und kommt weg."""
+    if not DOWNLOADS.is_dir():
+        return
+    for ordner in DOWNLOADS.iterdir():
+        auftrag = ordner / "_auftrag.json"
+        try:
+            d = json.loads(auftrag.read_text(encoding="utf-8"))
+            archiv_laden(d["aid"], d["auswahl"], d.get("titel"))
+            print("Download wird fortgesetzt:", d.get("titel") or d["aid"], flush=True)
+        except Exception:
+            shutil.rmtree(ordner, ignore_errors=True)
+
+
+# ---------------------------------------------------------------- Demoszene
+# Demos aus der archive.org-Sammlung "MS-DOS demoscene" sind dort schon
+# lauffaehig eingerichtet: die Metadaten nennen das Startprogramm
+# (emulator_start). Darum geht das Einbinden ganz ohne Fragen.
+
+def _start_aus_meta(text):
+    """Aus emulator_start (z.B. "SECOND.EXE", "cd x && demo.exe -s") das Programm holen."""
+    for wort in re.split(r"[\s&;]+", text or ""):
+        if wort.lower().endswith((".exe", ".com", ".bat")):
+            return wort.replace("/", "\\").split("\\")[-1]
+    return None
+
+
+def demo_einbinden(aid, a, teil=0, von=1):
+    """Laedt eine Demo von archive.org und traegt sie fertig ein. Gibt die Spiel-ID zurueck."""
+    if not re.fullmatch(r"[\w.\-]+", aid or ""):
+        raise RuntimeError("Ungültiger Name.")
+    for s in lade_spiele():
+        if s.get("archiv") == aid:
+            return s["id"]                          # gibt es schon
+    vor = f"({teil + 1} von {von}) " if von > 1 else ""
+    meta = json.loads(_hole(f"https://archive.org/metadata/{quote(aid)}"))
+    m = meta.get("metadata", {})
+    erst = lambda w: (w[0] if isinstance(w, list) else w) or ""
+    bekannt = demoszene.finde(aid)
+    titel = bekannt[1] if bekannt else erst(m.get("title")) or aid
+    gruppe = bekannt[2] if bekannt else erst(m.get("creator"))
+    jahr = str(bekannt[3] if bekannt else erst(m.get("year")) or erst(m.get("date"))[:4])
+    archive = [f for f in meta.get("files", []) if f.get("source") == "original"
+               and f.get("name", "").lower().endswith((".zip", ".7z", ".rar", ".lha", ".lzh", ".arj"))
+               and "/" not in f.get("name", "")]
+    if not archive:
+        raise RuntimeError(f"„{titel}“: keine ladbare Datei gefunden.")
+    datei = max(archive, key=lambda f: int(f.get("size") or 0))["name"]
+    ziel_ordner = DOWNLOADS / aid
+    ziel_ordner.mkdir(parents=True, exist_ok=True)
+    zip_pfad = ziel_ordner / datei
+    a.text = f"{vor}Lade „{titel}“ …"
+    with urllib.request.urlopen(urllib.request.Request(
+            f"https://archive.org/download/{quote(aid)}/{quote(datei)}", headers=KOPF), timeout=60) as r, \
+            open(zip_pfad, "wb") as z:
+        shutil.copyfileobj(r, z)
+    sid = neue_id(titel)
+    ordner_name = dos_name(titel)
+    c = LAUFWERKE / sid
+    try:
+        a.text = f"{vor}Packe „{titel}“ aus …"
+        assistent.entpacken(zip_pfad, c / ordner_name)
+        # Startprogramm suchen (Gross-/Kleinschreibung egal, auch in Unterordnern)
+        gesucht = (_start_aus_meta(erst(m.get("emulator_start"))) or "").lower()
+        programme = sorted((p for p in (c / ordner_name).rglob("*")
+                            if p.is_file() and p.suffix.lower() in (".exe", ".com", ".bat")),
+                           key=lambda p: (len(p.relative_to(c).parts), p.name.lower()))
+        start = next((p for p in programme if p.name.lower() == gesucht), None) or (programme[0] if programme else None)
+        if not start:
+            raise RuntimeError(f"„{titel}“: kein Startprogramm gefunden.")
+        teile = start.relative_to(c).parts
+        eintrag = {"id": sid, "name": titel, "genre": "Demoszene", "c_ordner": sid,
+                   "ordner": "\\".join(teile[:-1]), "start": teile[-1],
+                   "farbe": FARBEN[sum(map(ord, titel)) % len(FARBEN)], "maus": False,
+                   "tempo": "pentium", "neu": True, "archiv": aid, "gruppe": gruppe}
+        if jahr.isdigit():
+            eintrag["jahr"] = jahr
+        # Bild: Titelbild von archive.org (Bildschirmfoto der Demo)
+        namen = {f.get("name") for f in meta.get("files", [])}
+        for bildname in ("00_coverscreenshot.jpg", "screenshot_00.jpg", None):
+            try:
+                url = (f"https://archive.org/download/{quote(aid)}/{bildname}" if bildname
+                       else f"https://archive.org/services/img/{quote(aid)}")
+                if bildname and bildname not in namen:
+                    continue
+                ICONS.mkdir(parents=True, exist_ok=True)
+                (ICONS / f"{sid}.jpg").write_bytes(_hole(url))
+                break
+            except Exception:
+                continue
+        spiele = lade_spiele()
+        spiele.append(eintrag)
+        speichere_spiele(spiele)
+        return sid
+    except Exception:
+        shutil.rmtree(c, ignore_errors=True)
+        raise
+    finally:
+        shutil.rmtree(ziel_ordner, ignore_errors=True)
+
+
+def demos_starten(ids):
+    ids = [i for i in (ids or []) if i]
+    if not ids:
+        raise RuntimeError("Keine Demo gewählt.")
+
+    def arbeit(a):
+        fertig, fehler = [], []
+        for n, aid in enumerate(ids):
+            a.prozent = round(n * 100 / len(ids))
+            try:
+                fertig.append(demo_einbinden(aid, a, n, len(ids)))
+            except Exception as e:
+                fehler.append(str(e))
+        a.prozent = 100
+        return {"ids": fertig, "fehler": fehler}
+
+    return Aufgabe("Demoszene einbinden", arbeit)
+
+
+def demoszene_liste():
+    vorhanden = {s.get("archiv"): s["id"] for s in lade_spiele() if s.get("archiv")}
+    liste = demoszene.als_liste()
+    for d in liste:
+        d["spiel"] = vorhanden.get(d["id"])
+    return liste
+
+
+# ---------------------------------------------------------------- System
+
+# ---------------------------------------------------------------- Cover
+# 1. libretro-thumbnails (freie Cover-Sammlung auf GitHub, ohne Konto/Schluessel)
+# 2. Archive.org (Vorschaubild des passendsten Eintrags)
+import difflib
+
+COVER = DATEN / "cover"
+HANDBUECHER = DATEN / "handbuecher"
+COVER_SAMMLUNGEN = {"dos": ["DOS", "ScummVM"], "scummvm": ["ScummVM", "DOS"]}
+
+
+def cover_normal(text):
+    t = text.lower().translate(str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss", "_": " "}))
+    t = re.sub(r"\.(png|jpg)$", "", t)
+    t = re.sub(r"[\[(].*?[\])]", " ", t)                 # (1993) (Demo) [!]
+    t = re.sub(r"^(.*), (the|der|die|das)\b", r"\2 \1", t)  # "Incredible Machine, The"
+    t = re.sub(r"\b(the|der|die|das)\b", " ", t)
+    t = re.sub(r"[^a-z0-9]+", " ", t)
+    roemisch = {"ii": "2", "iii": "3", "iv": "4", "vi": "6", "vii": "7", "viii": "8"}
+    t = " ".join(roemisch.get(w, w) for w in t.split())
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def cover_zahlen(normal):
+    """Woerter mit Ziffern ("2", "3d", "2000") muessen bei Spiel und Cover gleich sein."""
+    return {w for w in normal.split() if any(c.isdigit() for c in w) and not re.fullmatch(r"19\d\d", w)}
+
+
+def cover_index(sammlung):
+    """Dateiliste einer libretro-Sammlung, 30 Tage zwischengespeichert."""
+    datei = COVER / f"index-{sammlung}.json"
+    if datei.exists() and time.time() - datei.stat().st_mtime < 30 * 86400:
+        return json.loads(datei.read_text(encoding="utf-8"))
+    roh = json.loads(_hole(f"https://api.github.com/repos/libretro-thumbnails/{quote(sammlung)}/git/trees/master?recursive=1", timeout=30))
+    namen = [x["path"][len("Named_Boxarts/"):] for x in roh.get("tree", [])
+             if x["path"].startswith("Named_Boxarts/") and x["path"].endswith(".png")]
+    COVER.mkdir(parents=True, exist_ok=True)
+    datei.write_text(json.dumps(namen, ensure_ascii=False), encoding="utf-8")
+    return namen
+
+
+EDITIONEN = re.compile(r"\b(gold|edition|deluxe|cd|cd rom|collectors|special|classic|enhanced|version|vollversion)\b")
+
+
+def _libretro_suchen(name, engine):
+    ziel = cover_normal(name)
+    if not ziel:
+        return None
+    zahlen = cover_zahlen(ziel)
+    bester = (0, None, None)
+    for sammlung in COVER_SAMMLUNGEN.get(engine, COVER_SAMMLUNGEN["dos"]):
+        try:
+            namen = cover_index(sammlung)
+        except Exception:
+            continue
+        for n in namen:
+            kandidat = cover_normal(n)
+            if not kandidat or cover_zahlen(kandidat) != zahlen:
+                continue
+            wert = 1.0 if kandidat == ziel else difflib.SequenceMatcher(None, ziel, kandidat).ratio()
+            if wert < 0.8:
+                continue
+            if re.search(r"\((demo|beta|prototype)", n, re.I):
+                wert -= 0.1
+            if wert > bester[0]:
+                bester = (wert, sammlung, n)
+    if bester[0] >= 0.88:
+        sammlung, n = bester[1], bester[2]
+        return {"url": f"https://raw.githubusercontent.com/libretro-thumbnails/{quote(sammlung)}/master/Named_Boxarts/{quote(n)}",
+                "titel": n[:-4], "quelle": "libretro"}
+    return None
+
+
+def _archiv_cover_suchen(name):
+    """Archive.org, alle Software (nicht nur DOS – z.B. Windows-Lernspiele wie Löwenzahn)."""
+    ziel = cover_normal(name)
+    if not ziel:
+        return None
+    zahlen = cover_zahlen(ziel)
+    try:
+        woerter = " AND ".join(f'title:({w.replace(chr(34), "")})' for w in name.split()[:5])
+        parameter = [("q", f"mediatype:software AND {woerter}"), ("rows", "15"), ("output", "json"),
+                     ("sort[]", "downloads desc"), ("fl[]", "identifier"), ("fl[]", "title")]
+        docs = json.loads(_hole("https://archive.org/advancedsearch.php?" + urlencode(parameter))).get("response", {}).get("docs", [])
+    except Exception:
+        return None
+    for d in docs:
+        titel = cover_normal(str(d.get("title", "")))
+        if cover_zahlen(titel) == zahlen and difflib.SequenceMatcher(None, ziel, titel).ratio() >= 0.85:
+            return {"url": _archiv_cover_datei(d["identifier"]), "titel": d.get("title"), "quelle": "archive.org"}
+    return None
+
+
+def _archiv_cover_datei(aid):
+    """Der grosse Cover-Scan im Eintrag ("Cover.jpg", "front.png" …), sonst das kleine Vorschaubild."""
+    try:
+        dateien = json.loads(_hole(f"https://archive.org/metadata/{quote(aid)}/files", timeout=10)).get("result", [])
+    except Exception:
+        dateien = []
+    kandidaten = []
+    for f in dateien:
+        n = f.get("name", "")
+        if not re.search(r"\.(jpe?g|png)$", n, re.I) or re.search(r"thumb|back|rueck|rück|inlay|disc|cd\d|label", n, re.I):
+            continue
+        if re.search(r"cover|front|box", n, re.I):
+            groesse = int(f.get("size") or 0)
+            if 30_000 < groesse < 15_000_000:
+                kandidaten.append((0 if re.search(r"front", n, re.I) else 1, -groesse, n))
+    if kandidaten:
+        return f"https://archive.org/download/{quote(aid)}/{quote(sorted(kandidaten)[0][2])}"
+    return f"https://archive.org/services/img/{quote(aid)}"
+
+
+def englische_titel(name):
+    """Englische Titel zu einem (deutschen) Spielnamen ueber Wikidata – nur Eintraege, die Spiele sind."""
+    # Antworten merken: Wikidata sperrt bei zu vielen Anfragen kurzzeitig (HTTP 429)
+    cache_datei = COVER / "wikidata.json"
+    try:
+        cache = json.loads(cache_datei.read_text(encoding="utf-8"))
+    except Exception:
+        cache = {}
+    if name in cache:
+        return cache[name]
+    titel = []
+    fehler = False
+    ohne = re.sub(r"\s+", " ", EDITIONEN.sub(" ", name.lower())).strip()
+    for suche in dict.fromkeys([name, ohne]):
+        if not suche:
+            continue
+        ziel = cover_normal(suche)
+        try:
+            parameter = [("action", "wbsearchentities"), ("search", suche), ("language", "de"), ("uselang", "en"),
+                         ("type", "item"), ("limit", "10"), ("format", "json")]
+            treffer = json.loads(_hole("https://www.wikidata.org/w/api.php?" + urlencode(parameter), timeout=10)).get("search", [])
+        except Exception:
+            fehler = True
+            continue
+        # Treffer ueber den Haupttitel vor Treffern ueber Nebennamen (Alias)
+        treffer.sort(key=lambda t: (t.get("match") or {}).get("type") != "label")
+        for t in treffer:
+            beschreibung = (t.get("description") or "").lower()
+            label = t.get("label") or ""
+            # Der deutsche Name, ueber den Wikidata den Eintrag gefunden hat, muss wirklich passen
+            gefunden = cover_normal((t.get("match") or {}).get("text", ""))
+            passt = gefunden and cover_zahlen(gefunden) == cover_zahlen(ziel) and \
+                difflib.SequenceMatcher(None, ziel, gefunden).ratio() >= 0.85
+            if label and passt and "game" in beschreibung and label.lower() != name.lower() and label not in titel:
+                titel.append(label)
+    titel = titel[:4]
+    if not fehler:   # nur sichere Antworten merken, nicht die einer Sperre
+        cache[name] = titel
+        COVER.mkdir(parents=True, exist_ok=True)
+        cache_datei.write_text(json.dumps(cache, ensure_ascii=False, indent=1), encoding="utf-8")
+    return titel
+
+
+# LaunchBox Games Database – online durchsucht (keine Datenbank in der Dave Box).
+# Laut robots.txt erlaubt: "Content-Signal: search=yes ... use=reference".
+LAUNCHBOX = "https://gamesdb.launchbox-app.com"
+DEUTSCH = {"Germany", "Austria", "Switzerland"}
+LB_PLATTFORMEN = {"MS-DOS": 0, "Windows 3.X": 1, "ScummVM": 2, "Windows": 3}
+
+
+def _lb_text(html_text):
+    import html as html_modul
+    return html_modul.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " | ", html_text)))
+
+
+def _lb_suche(name):
+    """Suchergebnisse: [(id, titel, plattform)] – die Suche findet auch deutsche Nebennamen."""
+    import html as html_modul
+    seite = _hole(f"{LAUNCHBOX}/games/results/{quote(name)}", timeout=15).decode("utf-8", "replace")
+    karten = []
+    for m in re.finditer(r'href="/games/details/(\d+)-[^"]*".*?<h3[^>]*>(.*?)</h3>\s*<p[^>]*>(.*?)</p>', seite, re.S):
+        karten.append((m.group(1), html_modul.unescape(m.group(2)).strip(), html_modul.unescape(m.group(3)).strip()))
+    return karten
+
+
+def _lb_nebennamen(gid):
+    """Nebennamen eines Spiels (z.B. 'Baphomets Fluch' / Germany) von der Detailseite."""
+    seite = _hole(f"{LAUNCHBOX}/games/details/{gid}", timeout=15).decode("utf-8", "replace")
+    i = seite.find("Alternate Names")
+    if i < 0:
+        return []
+    teile = [t.strip() for t in _lb_text(seite[i:i + 4000]).split("|") if t.strip()]
+    return teile[1:40]
+
+
+def _lb_cover(gid):
+    """Frontcover eines Spiels: [(url, region)]"""
+    seite = _hole(f"{LAUNCHBOX}/games/images/{gid}", timeout=15).decode("utf-8", "replace")
+    cover = []
+    for m in re.finditer(r'href="(https://images\.launchbox-app\.com/[^"]+)"[^>]*data-title="([^"]*)"', seite):
+        titel = m.group(2)
+        if " - Box - Front Image" not in titel and " - Box - Front - Reconstructed Image" not in titel:
+            continue
+        region = re.search(r"\(([^()]*)\)\s*$", titel)
+        cover.append((m.group(1), region.group(1) if region else "", "Reconstructed" in titel))
+    cover.sort(key=lambda c: c[2])               # echte Scans vor nachgebauten
+    return [(u, r) for u, r, _ in cover]
+
+
+def _passt(ziel, kandidat):
+    """Wie gut passt ein Titel? Zahlen muessen gleich sein; auch ohne Untertitel probieren."""
+    werte = []
+    for k in {kandidat, re.split(r"\s*(?::| - | – )\s*", kandidat)[0]}:
+        n = cover_normal(k)
+        if n and cover_zahlen(n) == cover_zahlen(ziel):
+            werte.append((1.0 if n == ziel else difflib.SequenceMatcher(None, ziel, n).ratio()) - (0 if k == kandidat else 0.02))
+    return max(werte, default=0)
+
+
+def _lb_spiel(name):
+    """Passender LaunchBox-Eintrag (id, titel, plattform) zu einem Spielnamen oder None."""
+    ziel = cover_normal(name)
+    if not ziel:
+        return None
+    try:
+        karten = [k for k in _lb_suche(name) if k[2] in LB_PLATTFORMEN]
+    except Exception:
+        return None
+    karten.sort(key=lambda k: LB_PLATTFORMEN[k[2]])
+    # 1. Titel passt direkt (bei Gleichstand: DOS vor Windows)
+    bewertet = sorted(((_passt(ziel, k[1]), -LB_PLATTFORMEN[k[2]], k) for k in karten), reverse=True)
+    gewaehlt = bewertet[0][2] if bewertet and bewertet[0][0] >= 0.88 else None
+    # 2. sonst: deutscher Nebenname auf der Detailseite (z.B. "Baphomets Fluch" -> "Circle of Blood")
+    if not gewaehlt:
+        for k in karten[:5]:
+            try:
+                if any(_passt(ziel, n) >= 0.88 for n in _lb_nebennamen(k[0])):
+                    gewaehlt = k
+                    break
+            except Exception:
+                continue
+    return gewaehlt
+
+
+def _launchbox_suchen(name):
+    """-> Cover aus der LaunchBox-Datenbank (online), deutsches Cover bevorzugt."""
+    gewaehlt = _lb_spiel(name)
+    if not gewaehlt:
+        return None
+    try:
+        cover = _lb_cover(gewaehlt[0])
+    except Exception:
+        return None
+    if not cover:
+        return None
+    rang = lambda c: 0 if c[1] in DEUTSCH else 1 if c[1] in ("Europe", "World", "") else 2
+    url, region = sorted(cover, key=rang)[0]
+    return {"url": url, "titel": gewaehlt[1], "quelle": "LaunchBox", "englisch": region not in DEUTSCH, "lb_id": gewaehlt[0]}
+
+
+# ---------------------------------------------------------------- CD-/Disketten-Scans
+# LaunchBox hat bei vielen Spielen Fotos der echten Datentraeger ("Disc Image"):
+# die bedruckte CD oder die Diskette mit Etikett. Die Dave Box zeigt sie in der
+# Einlege-Animation. Ob CD oder Diskette, erkennt sie am Bild (rund oder eckig).
+SCHEIBEN = ICONS / "scheiben"
+
+
+def _lb_scheiben(gid):
+    """Fotos der Datentraeger: [(url, region)], deutsche zuerst."""
+    seite = _hole(f"{LAUNCHBOX}/games/images/{gid}", timeout=15).decode("utf-8", "replace")
+    funde = []
+    for m in re.finditer(r'href="(https://images\.launchbox-app\.com/[^"]+)"[^>]*data-title="([^"]*)"', seite):
+        if " - Disc Image" not in m.group(2):
+            continue
+        region = re.search(r"\(([^()]*)\)\s*$", m.group(2))
+        funde.append((m.group(1), region.group(1) if region else ""))
+    rang = lambda f: 0 if f[1] in DEUTSCH else 1 if f[1] in ("Europe", "World", "") else 2
+    funde.sort(key=rang)
+    # nur eine Region nehmen (sonst mischen sich z.B. deutsche und amerikanische Disketten)
+    return [f for f in funde if f[1] == funde[0][1]] if funde else []
+
+
+def _scheibe_art(bild):
+    """'cd', wenn das Foto eine runde Scheibe zeigt (Ecken und Loch = Hintergrund), sonst 'diskette'."""
+    from PIL import Image
+    if bild.mode in ("RGBA", "LA", "P"):
+        bild = bild.convert("RGBA")
+        weiss = Image.new("RGBA", bild.size, (255, 255, 255, 255))
+        weiss.alpha_composite(bild)
+        bild = weiss
+    px = bild.convert("RGB").resize((100, 100))
+    f = px.getpixel
+    nah = lambda a, b, t=60: sum(abs(i - j) for i, j in zip(a, b)) < t
+    ecken = [f((2, 2)), f((97, 2)), f((2, 97)), f((97, 97))]
+    aussen = [f((11, 11)), f((88, 11)), f((11, 88)), f((88, 88))]
+    rund = (all(nah(e, ecken[0]) for e in ecken) and all(nah(a, e) for a, e in zip(aussen, ecken))
+            and nah(f((50, 50)), ecken[0], 90))
+    if rund:
+        return "cd"
+    # Diskette: Etikett (hell) oben, Schieber unten? So fotografieren die meisten.
+    # Dann wird das Foto in der Animation gedreht, damit der Schieber zuerst hineingeht.
+    from PIL import ImageStat
+    w, h = bild.size
+    grau = bild.convert("L")
+    oben = ImageStat.Stat(grau.crop((int(w * .2), int(h * .12), int(w * .8), int(h * .45)))).mean[0]
+    unten = ImageStat.Stat(grau.crop((int(w * .2), int(h * .6), int(w * .8), int(h * .92)))).mean[0]
+    return "diskette-stehend" if oben > unten else "diskette"
+
+
+def scheiben_liste(sid):
+    ordner = SCHEIBEN / sid
+    if not ordner.is_dir():
+        return []
+    liste = []
+    for p in sorted(ordner.glob("*.jpg"), key=lambda p: int(p.stem.split("-")[0])):
+        m = re.fullmatch(r"(\d+)-(cd|diskette)(-stehend)?", p.stem)
+        if m:
+            liste.append({"art": m.group(2), "stehend": bool(m.group(3)),
+                          "url": f"/icons/scheiben/{sid}/{p.name}?v={int(p.stat().st_mtime)}"})
+    return liste
+
+
+def scheiben_holen(sid, name=None, lb_id=None, ueberschreiben=False):
+    """Laedt die Fotos der echten CDs/Disketten eines Spiels. -> Anzahl"""
+    ordner = SCHEIBEN / sid
+    if (ordner / ".gesucht").exists() and not ueberschreiben:
+        return len(scheiben_liste(sid))
+    if name is None:
+        s = next((x for x in lade_spiele() if x["id"] == sid), None)
+        name = s["name"] if s else sid
+    if not lb_id:
+        k = _lb_spiel(name)
+        lb_id = k[0] if k else None
+    funde = _lb_scheiben(lb_id) if lb_id else []
+    from PIL import Image
+    import io
+    shutil.rmtree(ordner, ignore_errors=True)
+    ordner.mkdir(parents=True, exist_ok=True)
+    n = 0
+    for url, _region in funde[:8]:
+        try:
+            with Image.open(io.BytesIO(_hole(url, timeout=20))) as bild:
+                art = _scheibe_art(bild)
+                bild = bild.convert("RGB")
+                bild.thumbnail((640, 640))
+                n += 1
+                bild.save(ordner / f"{n}-{art}.jpg", "JPEG", quality=88)
+        except Exception:
+            continue
+    (ordner / ".gesucht").write_text(str(lb_id or ""), encoding="utf-8")
+    return n
+
+
+# ---------------------------------------------------------------- Spiel-Info ("Rueckseite der Packung")
+# Worum geht es, wer hat es gemacht, wie sieht es aus: LaunchBox (Daten, Bildschirmfotos,
+# Scan der echten Rueckseite) und die deutsche Wikipedia (Beschreibung, mit Quellenangabe).
+INFO = ICONS / "info"
+LB_FELDER = ("Release Date", "Game Type", "Max Players", "Cooperative", "ESRB", "Platform", "Developers",
+             "Publishers", "Genre", "Alternate Names", "Wikipedia", "Video", "Overview", "Share", "Rating")
+
+
+def _lb_details(gid):
+    """Felder der LaunchBox-Detailseite: {"Release Date": [...], "Developers": [...], ..., "Overview": "..."}"""
+    seite = _hole(f"{LAUNCHBOX}/games/details/{gid}", timeout=15).decode("utf-8", "replace")
+    teile = [t.strip() for t in _lb_text(seite).split("|") if t.strip()]
+    felder, aktuell = {}, None
+    for t in teile:
+        if t in LB_FELDER:
+            aktuell = t
+            felder.setdefault(t, [])
+        elif aktuell and t not in ("Edit", "No information available") and not t.startswith("<"):
+            felder[aktuell].append(t)
+    ueber = next((t for t in felder.get("Overview", []) if len(t) > 60), "")
+    felder["Overview"] = ueber
+    return felder
+
+
+def _lb_bilder(gid, art):
+    """Bilder einer Art ("Screenshot - Gameplay", "Box - Back") von der Bilderseite: [(url, region)]"""
+    seite = _hole(f"{LAUNCHBOX}/games/images/{gid}", timeout=15).decode("utf-8", "replace")
+    funde = []
+    for m in re.finditer(r'href="(https://images\.launchbox-app\.com/[^"]+)"[^>]*data-title="([^"]*)"', seite):
+        if f" - {art} Image" in m.group(2) or f" - {art} (" in m.group(2):
+            region = re.search(r"\(([^()]*)\)\s*$", m.group(2))
+            funde.append((m.group(1), region.group(1) if region else ""))
+    rang = lambda f: 0 if f[1] in DEUTSCH else 1 if f[1] in ("Europe", "World", "") else 2
+    return sorted(funde, key=rang)
+
+
+WP_CACHE = COVER / "wikipedia"
+
+
+def _wp_api(lang, **p):
+    """Wikipedia-Abfrage mit Zwischenspeicher (30 Tage) und Geduld bei "zu viele Anfragen" (HTTP 429)."""
+    import hashlib
+    url = f"https://{lang}.wikipedia.org/w/api.php?" + urlencode({**p, "format": "json"})
+    datei = WP_CACHE / (hashlib.sha1(url.encode()).hexdigest() + ".json")
+    if datei.exists() and time.time() - datei.stat().st_mtime < 30 * 86400:
+        return json.loads(datei.read_text(encoding="utf-8"))
+    for versuch in range(3):
+        try:
+            roh = _hole(url, timeout=10)
+            break
+        except urllib.error.HTTPError as e:
+            if e.code != 429 or versuch == 2:
+                raise
+            warte = e.headers.get("Retry-After")
+            time.sleep(min(10, int(warte)) if warte and warte.isdigit() else 2 + 3 * versuch)
+    WP_CACHE.mkdir(parents=True, exist_ok=True)
+    datei.write_bytes(roh)
+    return json.loads(roh)
+
+
+def _wp_einleitung(lang, titel, saetze=None):
+    p = {"action": "query", "prop": "extracts", "exintro": "1", "explaintext": "1", "redirects": "1", "titles": titel}
+    if saetze:
+        p["exsentences"] = str(saetze)
+    seiten = _wp_api(lang, **p).get("query", {}).get("pages", {})
+    return (next((x.get("extract") for x in seiten.values() if x.get("extract")), "") or "").strip()
+
+
+def _wp_url(lang, titel):
+    return f"https://{lang}.wikipedia.org/wiki/" + quote(titel.replace(" ", "_"))
+
+
+def _wikipedia_ueber_link(en_url, lang):
+    """Artikel in Sprache `lang` zum englischen Artikel (Link von LaunchBox) -> (text, url) oder (None, None)"""
+    m = re.search(r"en\.wikipedia\.org/wiki/([^?#]+)", en_url or "")
+    if not m:
+        return None, None
+    from urllib.parse import unquote
+    en_titel = unquote(m.group(1)).replace("_", " ")
+    if lang == "en":
+        text = _wp_einleitung("en", en_titel)
+        return (text, _wp_url("en", en_titel)) if text else (None, None)
+    p = [("action", "wbgetentities"), ("sites", "enwiki"), ("titles", en_titel), ("props", "sitelinks"),
+         ("sitefilter", f"{lang}wiki"), ("format", "json")]
+    ents = json.loads(_hole("https://www.wikidata.org/w/api.php?" + urlencode(p), timeout=10)).get("entities", {})
+    titel = next((e.get("sitelinks", {}).get(f"{lang}wiki", {}).get("title") for e in ents.values()
+                  if e.get("sitelinks", {}).get(f"{lang}wiki")), None)
+    if not titel:
+        return None, None
+    text = _wp_einleitung(lang, titel)
+    return (text, _wp_url(lang, titel)) if text else (None, None)
+
+
+def _wp_html_text(h):
+    import html as html_modul
+    h = re.sub(r"<sup.*?</sup>", "", h, flags=re.S)
+    h = re.sub(r"<(style|table|ol class=\"references\").*?</\1>", "", h, flags=re.S)
+    h = re.sub(r"</(p|li|h\d)>", "\n", h)
+    t = html_modul.unescape(re.sub(r"<[^>]+>", "", h))
+    zeilen = [z.strip() for z in t.split("\n")]
+    return [z for z in zeilen if z and not z.startswith("↑") and "Bearbeiten | Quelltext" not in z and "edit]" not in z]
+
+
+SPIEL_ZUSATZ = r"Computerspiel|Videospiel|Spiel|video game|computer game|game|jeu vidéo|videojuego|videogioco|computerspel|gra komputerowa"
+SPIEL_WORT = r"spiel|game|jeu|juego|gioco|spel|gra\b|adventure|shooter|simulation"
+SPIELE_ABSCHNITT = r"computerspiel|videospiel|pc-spiel|cd-rom|software|video game|computer game|games|jeux|videojuegos|videogiochi|computerspellen|gry"
+
+
+def _wikipedia_direkt(name, lang):
+    """Artikel in Sprache `lang`, der genau dieses Spiel ist (z.B. "Name (Computerspiel)") -> (text, url)"""
+    treffer = _wp_api(lang, action="query", list="search", srsearch=name, srlimit="5").get("query", {}).get("search", [])
+    ziel = cover_normal(name)
+    for t in treffer:
+        titel = t["title"]
+        if cover_normal(re.sub(r"\s*\((" + SPIEL_ZUSATZ + r")[^)]*\)$", "", titel, flags=re.I)) != ziel:
+            continue
+        text = _wp_einleitung(lang, titel)
+        if re.search(SPIEL_WORT, text[:400], re.I):
+            return text, _wp_url(lang, titel)
+    return None, None
+
+
+def _wikipedia_reihe(name, lang):
+    """Kein eigener Artikel? Dann der Spiele-Abschnitt im Artikel zur Reihe/Sendung
+    (z.B. "Löwenzahn (Fernsehsendung)" -> Löwenzahn 1 mit seinen Themen) -> (text, url)"""
+    stamm = re.sub(r"\s*\b(\d+|[IVX]+)\b.*$", "", name).strip() or name
+    muster = re.compile(r"(?<![\w])" + re.escape(name) + r"(?![\w\d])", re.I)
+    treffer = _wp_api(lang, action="query", list="search", srsearch=stamm, srlimit="4").get("query", {}).get("search", [])
+    for t in treffer:
+        titel = t["title"]
+        if not cover_normal(titel).startswith(cover_normal(stamm)):
+            continue
+        abschnitte = _wp_api(lang, action="parse", page=titel, prop="sections").get("parse", {}).get("sections", [])
+        for a in abschnitte:
+            if not re.search(SPIELE_ABSCHNITT, a.get("line", ""), re.I):
+                continue
+            h = _wp_api(lang, action="parse", page=titel, section=a["index"], prop="text", disabletoc="1")
+            zeilen = _wp_html_text(h.get("parse", {}).get("text", {}).get("*", ""))[1:]   # ohne Ueberschrift
+            spiel = next((z for z in zeilen if muster.search(z)), None)
+            if not spiel:
+                continue
+            einleitung = next((z for z in zeilen if len(z) > 60 and z != spiel), "")
+            intro = _wp_einleitung(lang, titel, saetze=2)
+            if lang == "de":
+                spiel = re.sub(r"^\s*" + re.escape(name) + r"\s*\(Themen:\s*(.*?)\)\s*\((\d{4})\)",
+                               lambda m: f"„{name}“ erschien {m.group(2)}. Themen: {m.group(1)}.", spiel)
+            text = "\n\n".join(x for x in (intro, einleitung, spiel) if x)
+            return text, _wp_url(lang, titel)
+    return None, None
+
+
+# Haeufige kleine Woerter je Sprache – reicht, um die Sprache eines Textes zu erkennen
+SPRACH_WOERTER = {
+    "de": r"und|der|die|das|ist|mit|ein|eine|für|auf|nicht|aus|von|sich|dem",
+    "en": r"the|and|is|of|to|with|in|for|you|this|that|are|from",
+    "fr": r"le|la|les|et|est|des|une|dans|pour|avec|du|qui",
+    "es": r"el|la|los|las|y|es|de|una|para|con|del|que",
+    "it": r"il|la|gli|e|è|di|una|per|con|del|che|nel",
+    "nl": r"de|het|een|en|is|van|met|voor|op|dat|niet",
+    "pl": r"i|w|na|jest|się|z|do|nie|to|że|od",
+}
+
+
+def sprache_erkennen(text):
+    """-> Sprachkuerzel des Textes (oder None, wenn zu kurz)"""
+    if len(text) < 80:
+        return None
+    zaehl = {l: len(re.findall(r"\b(" + w + r")\b", text, re.I)) for l, w in SPRACH_WOERTER.items()}
+    l = max(zaehl, key=zaehl.get)
+    return l if zaehl[l] >= 4 else None
+
+
+def _archiv_beschreibung(aid):
+    """Beschreibung des archive.org-Eintrags -> (text, sprache) oder (None, None)"""
+    if not aid:
+        return None, None
+    m = json.loads(_hole(f"https://archive.org/metadata/{quote(aid)}/metadata", timeout=10)).get("result", {})
+    roh = m.get("description") or ""
+    if isinstance(roh, list):
+        roh = "\n".join(roh)
+    text = "\n".join(_wp_html_text(roh)) if "<" in roh else roh
+    if len(text) < 120:
+        return None, None
+    # Hinweise zum Hochladen ("scanned in 600dpi", "kryoflux", "Disc Images") sind keine Spielbeschreibung
+    if len(re.findall(r"\bdpi\b|scann|kryoflux|\.img\b|\.pdf|\.iso\b|upload|source files|disc images|rip(ped)?\b|"
+                      r"dump(ed)?\b|floppy release|archiv(ed|iert)", text, re.I)) >= 2:
+        return None, None
+    return text, sprache_erkennen(text)
+
+
+# ---- Uebersetzen (nur, wenn es den Text wirklich nicht in der Sprache der Dave Box gibt)
+# Offline mit CTranslate2 + SentencePiece und einem freien Argos-Translate-Modell je Sprachpaar
+# (Ordner uebersetzer/<von>-<nach>/ mit model/ und sentencepiece.model). Kein Konto, nichts verlaesst die Box.
+UEBERSETZER = DATEN / "uebersetzer"
+
+
+def uebersetzer_bereit(von, nach):
+    try:
+        import ctranslate2  # noqa: F401
+        import sentencepiece  # noqa: F401
+    except Exception:
+        return False
+    o = UEBERSETZER / f"{von}-{nach}"
+    return (o / "model").is_dir() and (o / "sentencepiece.model").exists()
+
+
+_UEBERSETZER_CACHE = {}
+
+
+def uebersetzen(text, von, nach, namen=()):
+    """Text von `von` nach `nach` uebersetzen -> uebersetzter Text oder None (kein Modell da)
+    namen: Eigennamen, die nicht uebersetzt werden duerfen (Spielname, Reihe: "Löwenzahn" bleibt "Löwenzahn")."""
+    if von == nach:
+        return text
+    if not uebersetzer_bereit(von, nach):
+        return None
+    platz = {}
+    for i, n in enumerate(sorted({n for n in namen if n and len(n) > 2}, key=len, reverse=True)):
+        zeichen = f"QX{i}Z"
+        if re.search(re.escape(n), text, re.I):
+            text = re.sub(re.escape(n), zeichen, text, flags=re.I)
+            platz[zeichen] = n
+    erg = _uebersetzen_roh(text, von, nach)
+    for zeichen, n in platz.items():
+        erg = re.sub(re.escape(zeichen), n, erg, flags=re.I)
+    return erg
+
+
+def _uebersetzen_roh(text, von, nach):
+    import ctranslate2
+    import sentencepiece
+    o = UEBERSETZER / f"{von}-{nach}"
+    if o not in _UEBERSETZER_CACHE:
+        _UEBERSETZER_CACHE[o] = (ctranslate2.Translator(str(o / "model"), device="cpu"),
+                                 sentencepiece.SentencePieceProcessor(model_file=str(o / "sentencepiece.model")))
+    uebersetzer, sp = _UEBERSETZER_CACHE[o]
+    absaetze = []
+    for absatz in text.split("\n"):
+        saetze = [x for x in re.split(r"(?<=[.!?])\s+", absatz.strip()) if x]
+        if not saetze:
+            continue
+        stuecke = [sp.encode(x, out_type=str) for x in saetze]
+        erg = uebersetzer.translate_batch(stuecke, beam_size=2)
+        absaetze.append(" ".join(sp.decode(r.hypotheses[0]).replace("▁", " ").strip() for r in erg))
+    return "\n\n".join(absaetze)
+
+
+def _kurz(text, grenze=1100):
+    """Text auf ganze Saetze kuerzen."""
+    text = re.sub(r"\n{2,}", "\n\n", text.strip())
+    if len(text) <= grenze:
+        return text
+    stueck = text[:grenze]
+    ende = max(stueck.rfind(". "), stueck.rfind(".\n"))
+    return (stueck[:ende + 1] if ende > 200 else stueck.rstrip() + " …")
+
+
+def _fakten_satz(name, info, lang):
+    """Letzter Ausweg: ein Satz aus Genre, Entwickler und Jahr (in der Sprache der Dave Box)."""
+    if lang != "de":
+        teile = [x for x in (info["jahr"], ", ".join(info["entwickler"])) if x]
+        return f"{name}" + (f" ({' · '.join(teile)})" if teile else "")
+    art = {"Shooter": "ein Shooter", "Strategy": "ein Strategiespiel", "Adventure": "ein Adventure",
+           "Education": "ein Lernspiel", "Puzzle": "ein Knobelspiel", "Role-Playing": "ein Rollenspiel",
+           "Racing": "ein Rennspiel", "Sports": "ein Sportspiel", "Simulation": "eine Simulation",
+           "Platform": "ein Jump ’n’ Run", "Action": "ein Actionspiel"}
+    was = next((art[g] for g in info["genres"] if g in art), "ein Spiel")
+    von = f" von {', '.join(info['entwickler'])}" if info["entwickler"] else ""
+    wann = f" aus dem Jahr {info['jahr']}" if info["jahr"] else ""
+    return f"„{name}“ ist {was}{von}{wann}."
+
+
+_INFO_SPERREN = {}
+_INFO_SPERRE = threading.Lock()
+
+
+def spiel_info(sid, neu=False):
+    """Infos fuer das Info-Fenster. Pro Spiel immer nur eine Abfrage gleichzeitig – sonst raeumt
+    die zweite den Bilderordner leer, waehrend die erste noch hineinschreibt."""
+    with _INFO_SPERRE:
+        sperre = _INFO_SPERREN.setdefault(sid, threading.Lock())
+    with sperre:
+        return _spiel_info(sid, neu)
+
+
+def _spiel_info(sid, neu=False):
+    """Infos fuer das Info-Fenster (zwischengespeichert in icons/info/<id>/info.json)."""
+    s = next((x for x in lade_spiele() if x["id"] == sid), None)
+    if not s:
+        raise RuntimeError("Spiel nicht gefunden.")
+    lang = sprache()
+    ordner = INFO / sid
+    datei = ordner / "info.json"
+    if datei.exists() and not neu:
+        info = json.loads(datei.read_text(encoding="utf-8"))
+        offen = info.get("uebersetzung_offen")
+        # Nur der Notbehelfs-Satz ("ist ein Shooter von ...") stand drin? Dann war vermutlich das
+        # Internet weg – nach einer Stunde noch einmal richtig suchen statt ihn ewig zu behalten.
+        notbehelf = info.get("text_quelle") == "Dave Box" and time.time() - datei.stat().st_mtime > 3600
+        if info.get("fuer_name") == s["name"] and info.get("sprache") == lang and \
+                not (offen and uebersetzer_bereit(offen, lang)) and not notbehelf:
+            return info
+    info = {"fuer_name": s["name"], "sprache": lang, "text": "", "text_quelle": None, "text_url": None, "jahr": None,
+            "entwickler": [], "verlag": [], "genres": [], "spieler": None, "bilder": [], "rueckseite": None}
+    k = None
+    for n in namen_varianten(s["name"]):
+        k = _lb_spiel(n)
+        if k:
+            break
+    wiki_en, ueberblick_en = None, None
+    if k:
+        gid = k[0]
+        try:
+            f = _lb_details(gid)
+            datum = " ".join(f.get("Release Date", [])[:1])
+            j = re.search(r"\b(19|20)\d\d\b", datum)
+            info["jahr"] = j.group(0) if j else None
+            info["entwickler"] = f.get("Developers", [])[:3]
+            info["verlag"] = [v for v in f.get("Publishers", []) if v][:3]
+            info["genres"] = f.get("Genre", [])[:4]
+            sp = (f.get("Max Players") or [None])[0]
+            info["spieler"] = int(sp) if sp and sp.isdigit() else None
+            wiki_en = (f.get("Wikipedia") or [None])[0]
+            ueberblick_en = f.get("Overview") or None
+        except Exception:
+            pass
+        # Bildschirmfotos und Scan der echten Rueckseite verkleinert ablegen
+        from PIL import Image
+        import io
+        shutil.rmtree(ordner, ignore_errors=True)
+        ordner.mkdir(parents=True, exist_ok=True)
+        try:
+            shots = _lb_bilder(gid, "Screenshot - Gameplay")[:4]
+        except Exception:
+            shots = []
+        try:
+            hinten = _lb_bilder(gid, "Box - Back")[:1]
+        except Exception:
+            hinten = []
+        for name, (url, _r), gross in [(f"bild{i + 1}", x, 640) for i, x in enumerate(shots)] + \
+                                      [("rueckseite", x, 1400) for x in hinten]:
+            try:
+                with Image.open(io.BytesIO(_hole(url, timeout=20))) as b:
+                    b = b.convert("RGB")
+                    b.thumbnail((gross, gross))
+                    b.save(ordner / f"{name}.jpg", "JPEG", quality=86)
+                web = f"/icons/info/{quote(sid)}/{name}.jpg"
+                if name == "rueckseite":
+                    info["rueckseite"] = web
+                else:
+                    info["bilder"].append(web)
+            except Exception:
+                continue
+
+    def versuch(weg):
+        try:
+            return weg()
+        except Exception:
+            return None, None
+
+    # 1. Text in der Sprache der Dave Box: Wikipedia (ueber LaunchBox-Link, direkt, Abschnitt der Reihe)
+    for weg in (lambda: _wikipedia_ueber_link(wiki_en, lang), lambda: _wikipedia_direkt(s["name"], lang),
+                lambda: _wikipedia_reihe(s["name"], lang)):
+        text, url = versuch(weg)
+        if text:
+            info.update(text=_kurz(text), text_quelle="Wikipedia (CC BY-SA 4.0)", text_url=url)
+            break
+    archiv_text, archiv_lang = versuch(lambda: _archiv_beschreibung(s.get("archiv_id")))
+    if not info["text"] and archiv_text and archiv_lang == lang:
+        info.update(text=_kurz(archiv_text), text_quelle="Archive.org",
+                    text_url=f"https://archive.org/details/{quote(s['archiv_id'])}")
+    # 2. Gibt es ihn wirklich nicht in dieser Sprache: einen anderen Text uebersetzen
+    if not info["text"]:
+        fremd = []
+        # zuerst die Wikipedia in den anderen Sprachen der Dave Box (z.B. Löwenzahn gibt es nur deutsch)
+        for andere in [x for x in ("en", *SPRACHEN) if x != lang]:
+            if any(f[1] == andere for f in fremd):
+                continue
+            for weg in (lambda: _wikipedia_ueber_link(wiki_en, andere), lambda: _wikipedia_direkt(s["name"], andere),
+                        lambda: _wikipedia_reihe(s["name"], andere)):
+                text, url = versuch(weg)
+                if text:
+                    fremd.append((text, andere, "Wikipedia (CC BY-SA 4.0)", url))
+                    break
+        if archiv_text and archiv_lang and archiv_lang != lang:
+            fremd.append((archiv_text, archiv_lang, "Archive.org", f"https://archive.org/details/{quote(s['archiv_id'])}"))
+        if ueberblick_en and lang != "en":
+            fremd.append((ueberblick_en, "en", "LaunchBox", f"{LAUNCHBOX}/games/details/{k[0]}" if k else None))
+        for text, von, quelle, url in fremd:
+            try:
+                stamm = re.sub(r"\s*\b(\d+|[IVX]+)\b.*$", "", s["name"]).strip()
+                namen = [s["name"], s.get("name_vorher"), stamm, *info["entwickler"], *info["verlag"]]
+                uebersetzt = uebersetzen(_kurz(text, 1400), von, lang, namen=namen)
+            except Exception:
+                uebersetzt = None
+            if uebersetzt:
+                hinweis = {"de": "maschinell übersetzt"}.get(lang, "machine translation")
+                info.update(text=_kurz(uebersetzt), text_quelle=f"{quelle}, {hinweis}", text_url=url)
+                break
+        else:
+            if fremd:
+                info["uebersetzung_offen"] = fremd[0][1]   # sobald ein Uebersetzer da ist: neu holen
+    # 3. Letzter Ausweg: ein Satz aus den Fakten (nie ein Text in fremder Sprache)
+    if not info["text"]:
+        info.update(text=_fakten_satz(s["name"], info, lang), text_quelle="Dave Box", text_url=None)
+    ordner.mkdir(parents=True, exist_ok=True)
+    datei.write_text(json.dumps(info, ensure_ascii=False, indent=1), encoding="utf-8")
+    return info
+
+
+ROEMISCH = {"2": "II", "3": "III", "4": "IV", "5": "V", "6": "VI", "7": "VII", "8": "VIII"}
+
+
+def namen_varianten(n):
+    """Suchvarianten eines Spielnamens: wie er ist, ohne "Gold Edition" usw., mit roemischer Zahl."""
+    ohne = re.sub(r"\s+", " ", EDITIONEN.sub(" ", n.lower())).strip()
+    liste = [n] + ([ohne] if ohne and ohne != n.lower() else [])
+    # LaunchBox kennt viele Spiele nur mit roemischer Zahl ("Die Siedler II", nicht "Die Siedler 2")
+    for v in list(liste):
+        r = re.sub(r"\b([2-8])\b", lambda m: ROEMISCH[m.group(1)], v)
+        r = re.sub(r"\s+[–-]\s+", " ", r)
+        if r != v and r not in liste:
+            liste.append(r)
+    return liste
+
+
+# ---------------------------------------------------------------- Originalnamen
+REGIONEN = DEUTSCH | {"United States", "North America", "Europe", "World", "United Kingdom", "France", "Spain",
+                      "Italy", "Japan", "Netherlands", "Sweden", "Poland", "Russia", "Brazil", "Australia",
+                      "Korea", "China", "Canada", "Denmark", "Finland", "Norway", "Portugal", "Czech Republic"}
+
+
+def _titel_schoen(t):
+    """LaunchBox-Schreibweise lesbar machen: "(Gold Edition)" -> "– Gold Edition", "DOOM" -> "Doom"."""
+    t = re.sub(r"[®™]", "", t)
+    t = re.sub(r"\s*\(([^()]*(?:Edition|Version|Collection))\)\s*$", r" – \1", t)
+    woerter = [w[:1] + w[1:].lower() if len(w) > 3 and w.isupper() and not re.fullmatch(r"[IVX]+", w) else w
+               for w in t.split(" ")]
+    return re.sub(r"\s+", " ", " ".join(woerter)).strip()
+
+
+def _lb_deutscher_name(gid):
+    """Deutscher Nebenname eines LaunchBox-Spiels (Region Germany/Austria/Switzerland) oder None."""
+    teile = []
+    for t in _lb_nebennamen(gid):
+        if t in ("Wikipedia", "Video", "No information available") or t.startswith("<"):
+            break
+        teile.append(t)
+    for i, t in enumerate(teile):
+        if t in DEUTSCH:
+            j = i - 1
+            while j >= 0 and teile[j] in REGIONEN:     # "Name | Austria | Germany"
+                j -= 1
+            if j >= 0:
+                return teile[j]
+    return None
+
+
+def originalname(name):
+    """Originaltitel eines Spiels (deutsch, wenn es einen gibt) ueber LaunchBox -> Name oder None.
+    Nur bei sicherem Treffer; passt nur ein Nebenname und gibt es keinen deutschen Titel,
+    bleibt der Name, wie er ist (sonst wuerde aus einem deutschen Namen ein englischer)."""
+    for n in namen_varianten(name):
+        k = _lb_spiel(n)
+        if not k:
+            continue
+        try:
+            deutsch = _lb_deutscher_name(k[0])
+        except Exception:
+            deutsch = None
+        if deutsch:
+            return _titel_schoen(deutsch)
+        if _passt(cover_normal(n), k[1]) >= 0.88:
+            return _titel_schoen(k[1])
+        return None
+    return None
+
+
+def name_berichtigen(r):
+    """Im Vorschlag beim Hinzufuegen: falsch geschriebenen Namen durch den Originaltitel ersetzen."""
+    try:
+        neu = originalname(r["name"])
+    except Exception:
+        neu = None
+    if neu and neu != r["name"]:
+        r["name_vorher"] = r["name"]
+        r["name"] = neu
+
+
+def cover_kandidaten(name, engine="dos"):
+    """Moegliche Cover in sinnvoller Reihenfolge (Generator): {"url", "titel", "quelle", ...}
+
+    Zuerst unter dem Namen in der Dave Box (deutsches Cover, wenn es eins gibt),
+    sonst ersatzweise das englische Cover (englischer Titel ueber Wikidata)."""
+    varianten = namen_varianten
+
+    gesehen = set()
+
+    def neu(c):
+        if c and c["url"] not in gesehen:
+            gesehen.add(c["url"])
+            return True
+        return False
+
+    # 1. LaunchBox: kennt deutsche Titel und deutsche Cover
+    for n in varianten(name):
+        c = _launchbox_suchen(n)
+        if neu(c):
+            yield c
+    for n in varianten(name):
+        c = _libretro_suchen(n, engine)
+        if neu(c):
+            yield c
+    c = _archiv_cover_suchen(name)
+    if neu(c):
+        yield c
+    for en in englische_titel(name):
+        for n in varianten(en):
+            for c in (_libretro_suchen(n, engine), _archiv_cover_suchen(n)):
+                if neu(c):
+                    c["englisch"] = True
+                    yield c
+
+
+def cover_suchen(name, engine="dos"):
+    """-> erster Kandidat {"url", "titel", "quelle"} oder None (ungeprueft)"""
+    return next(cover_kandidaten(name, engine), None)
+
+
+def ist_archiv_platzhalter(pfad):
+    """Das Saeulen-Logo, das archive.org liefert, wenn ein Eintrag kein eigenes Bild hat:
+    fast nur Schwarz und Weiss, ueberwiegend schwarz."""
+    try:
+        from PIL import Image
+        with Image.open(pfad) as b:
+            px = list(b.convert("RGB").resize((64, 64)).getdata())
+    except Exception:
+        return False
+    bunt = sum(1 for r, g, b_ in px if max(r, g, b_) - min(r, g, b_) > 24)
+    dunkel = sum(1 for r, g, b_ in px if max(r, g, b_) < 30)
+    return bunt < len(px) * 0.02 and dunkel > len(px) * 0.6
+
+
+def cover_bewerten(pfad):
+    """Sieht das Bild wie ein echtes Front-Cover aus? -> (ok, grund)
+    Falsch sind: das archive.org-Logo, Bildschirmfotos/Titelbilder (Querformat),
+    Produktfotos einer Schachtel (heller, einfarbiger Hintergrund rundum) und Briefmarken-Bildchen."""
+    try:
+        from PIL import Image
+        with Image.open(pfad) as b:
+            b = b.convert("RGB")
+            w, h = b.size
+            px = b.resize((100, 100)).load()
+    except Exception:
+        return False, "kein lesbares Bild"
+    if ist_archiv_platzhalter(pfad):
+        return False, "archive.org-Platzhalter"
+    if h / w < 0.9:
+        return False, "Querformat (Bildschirmfoto oder Titelbild)"
+    if w < 120 or h < 120:
+        return False, "zu klein"
+
+    def seite(punkte):
+        """Anteil heller, fast grauer Pixel an einer Bildkante (Fotohintergrund)."""
+        hell = sum(1 for x, y in punkte if min(px[x, y]) > 190 and max(px[x, y]) - min(px[x, y]) < 30)
+        return hell / len(punkte)
+    kanten = [seite([(x, y) for x in range(100) for y in range(3)]),           # oben
+              seite([(x, y) for x in range(100) for y in range(97, 100)]),     # unten
+              seite([(x, y) for x in range(3) for y in range(100)]),           # links
+              seite([(x, y) for x in range(97, 100) for y in range(100)])]     # rechts
+    if sum(1 for k in kanten if k > 0.5) >= 3:
+        return False, "Foto einer Schachtel statt Cover"
+    return True, ""
+
+
+COVER_SCHARF = 400     # ab dieser Breite (Pixel) ist ein Cover gross genug fuer Kachel und Info-Fenster
+COVER_KLEIN = 300      # darunter wirkt es aufgezogen unscharf: die Box sucht selbst ein groesseres
+
+
+def _bild_breite(pfad):
+    try:
+        from PIL import Image
+        with Image.open(pfad) as b:
+            return b.size[0]
+    except Exception:
+        return 0
+
+
+def cover_holen(sid, ueberschreiben=False, mindest_breite=0):
+    """Sucht und speichert das Cover eines Spiels. -> Ergebnis oder None
+    Jeder Kandidat wird geladen und geprueft (cover_bewerten). Ein grosses, echtes Front-Cover
+    gewinnt sofort; sonst das groesste brauchbare. mindest_breite: nur ersetzen, wenn breiter
+    (zum Verbessern eines zu kleinen, aber richtigen Covers)."""
+    s = next((x for x in lade_spiele() if x["id"] == sid), None)
+    if not s:
+        raise RuntimeError("Spiel nicht gefunden.")
+    vorhanden = [ICONS / f"{sid}.{e}" for e in ("png", "jpg") if (ICONS / f"{sid}.{e}").exists()]
+    if vorhanden and not ueberschreiben:
+        return None
+    COVER.mkdir(parents=True, exist_ok=True)
+    bestes = None                                   # (breite, probe, kandidat)
+    for i, c in enumerate(cover_kandidaten(s["name"], s.get("engine", "dos"))):
+        if i >= 8:
+            break
+        try:
+            daten = _hole(c["url"], timeout=30)
+        except Exception:
+            continue
+        endung = "png" if daten[:4] == b"\x89PNG" else "jpg" if daten[:2] == b"\xff\xd8" else None
+        if not endung or len(daten) < 1000:
+            continue
+        probe = COVER / f"_probe-{sid}-{i}.{endung}"
+        probe.write_bytes(daten)
+        ok, grund = cover_bewerten(probe)
+        breite = _bild_breite(probe)
+        if not ok or breite <= mindest_breite:
+            probe.unlink(missing_ok=True)
+            if not ok:
+                print(f"Cover für {s['name']} verworfen ({c['quelle']}: {grund})", flush=True)
+            continue
+        if bestes is None or breite > bestes[0]:
+            if bestes:
+                bestes[1].unlink(missing_ok=True)
+            bestes = (breite, probe, c)
+        else:
+            probe.unlink(missing_ok=True)
+        if breite >= COVER_SCHARF:
+            break
+    if not bestes:
+        return None
+    _breite, probe, c = bestes
+    for p in vorhanden:
+        p.unlink(missing_ok=True)
+    ICONS.mkdir(parents=True, exist_ok=True)
+    ziel = ICONS / f"{sid}{probe.suffix}"
+    if max(_bild_breite(probe), 0) > 1600:                # riesige Scans fuer die Kachel verkleinern
+        from PIL import Image
+        with Image.open(probe) as b:
+            b = b.convert("RGB")
+            b.thumbnail((1200, 1600))
+            ziel = ICONS / f"{sid}.jpg"
+            b.save(ziel, "JPEG", quality=90)
+        probe.unlink(missing_ok=True)
+    else:
+        shutil.move(str(probe), str(ziel))
+    _cover_geprueft_merken(sid)
+    try:
+        c["scheiben"] = scheiben_holen(sid, s["name"], c.get("lb_id"), ueberschreiben=True)
+    except Exception:
+        pass
+    return c
+
+
+# ---- Pruefung aller Cover (beim Start und bei "Cover suchen")
+COVER_PRUEFUNG = COVER / "geprueft.json"
+
+
+def _cover_bild(sid):
+    return next((ICONS / f"{sid}.{e}" for e in ("png", "jpg") if (ICONS / f"{sid}.{e}").exists()), None)
+
+
+def _cover_geprueft_merken(sid):
+    bild = _cover_bild(sid)
+    try:
+        daten = json.loads(COVER_PRUEFUNG.read_text(encoding="utf-8"))
+    except Exception:
+        daten = {}
+    if bild:
+        daten[sid] = int(bild.stat().st_mtime)
+    COVER.mkdir(parents=True, exist_ok=True)
+    COVER_PRUEFUNG.write_text(json.dumps(daten, indent=1), encoding="utf-8")
+
+
+def cover_braucht_pruefung(s):
+    """Hat das Spiel ein Bild, das noch nicht (in dieser Fassung) geprueft wurde? Demos zeigen Screenshots."""
+    if s.get("genre") == "Demoszene" or s.get("gruppe"):
+        return False
+    bild = _cover_bild(s["id"])
+    if not bild:
+        return False
+    try:
+        daten = json.loads(COVER_PRUEFUNG.read_text(encoding="utf-8"))
+    except Exception:
+        daten = {}
+    return daten.get(s["id"]) != int(bild.stat().st_mtime)
+
+
+def cover_pruefen(s):
+    """Prueft das Bild eines Spiels; ist es kein echtes Cover, wird ein besseres gesucht.
+    Findet sich keins, kommt das falsche Bild weg (lieber das Pixel-Symbol als ein falsches Cover).
+    Ist es richtig, aber zu klein (unscharf), sucht die Box ein groesseres und behaelt sonst das alte.
+    -> "ok" | "verbessert" | "ersetzt" | "entfernt" """
+    bild = _cover_bild(s["id"])
+    ok, grund = cover_bewerten(bild)
+    if ok:
+        breite = _bild_breite(bild)
+        if breite < COVER_KLEIN:
+            print(f"Cover von {s['name']} ist klein ({breite} Pixel) – suche ein größeres …", flush=True)
+            try:
+                if cover_holen(s["id"], ueberschreiben=True, mindest_breite=breite):
+                    return "verbessert"
+            except Exception:
+                pass
+        _cover_geprueft_merken(s["id"])
+        return "ok"
+    print(f"Cover von {s['name']} passt nicht ({grund}) – suche ein besseres …", flush=True)
+    try:
+        if cover_holen(s["id"], ueberschreiben=True):
+            return "ersetzt"
+    except Exception:
+        pass
+    bild.unlink(missing_ok=True)
+    return "entfernt"
+
+
+def namen_pruefen():
+    """Einmal je Spiel: falsch geschriebenen Namen durch den Originaltitel ersetzen.
+    Danach (und nach eigenem Umbenennen) bleibt der Name, wie er ist."""
+    for s in lade_spiele():
+        if s.get("name_geprueft") or s.get("genre") == "Demoszene" or s.get("gruppe"):
+            continue
+        try:
+            neu = originalname(s["name"])
+        except Exception:
+            continue                      # kein Netz: beim naechsten Start noch einmal
+        spiele = lade_spiele()
+        x = next((y for y in spiele if y["id"] == s["id"]), None)
+        if not x:
+            continue
+        if neu and neu != x["name"]:
+            print(f"Name berichtigt: {x['name']} -> {neu}", flush=True)
+            x["name_vorher"] = x["name"]
+            x["name"] = neu
+        x["name_geprueft"] = True
+        speichere_spiele(spiele)
+
+
+GENRE_ZUORDNUNG = [   # LaunchBox-Genre -> Dave-Box-Genre (erste passende Zeile gewinnt)
+    ("Education", "Lernen"), ("Platform", "Jump & Run"), ("Racing", "Rennen"), ("Driving", "Rennen"),
+    ("Role-Playing", "Rollenspiel"), ("Sports", "Sport"), ("Puzzle", "Knobeln"), ("Strategy", "Strategie"),
+    ("Construction and Management", "Strategie"), ("Flight", "Simulation"), ("Simulation", "Simulation"),
+    ("Adventure", "Abenteuer"), ("Shooter", "Action"), ("Action", "Action"), ("Beat 'em Up", "Action"),
+    ("Fighting", "Action"), ("Board Game", "Knobeln"), ("Casino", "Knobeln"),
+]
+
+
+def genre_raten(name):
+    """Passendes Dave-Box-Genre (Lernen, Action, …) aus LaunchBox -> str oder None"""
+    for n in namen_varianten(name):
+        k = _lb_spiel(n)
+        if k:
+            lb = _lb_details(k[0]).get("Genre", [])
+            for muster, genre in GENRE_ZUORDNUNG:
+                if any(muster.lower() in g.lower() for g in lb):
+                    return genre
+            return None
+    return None
+
+
+def genre_setzen(sid):
+    """Spiel mit Platzhalter-Genre "Neu" bekommt sein echtes Genre (bleibt, wenn man es selbst gewaehlt hat)."""
+    s = next((x for x in lade_spiele() if x["id"] == sid), None)
+    if not s or s.get("genre") not in (None, "", "Neu"):
+        return
+    try:
+        g = genre_raten(s["name"])
+    except Exception:
+        return                                # kein Netz: beim naechsten Start noch einmal
+    if g:
+        spiele = lade_spiele()
+        x = next((y for y in spiele if y["id"] == sid), None)
+        if x and x.get("genre") in (None, "", "Neu"):
+            x["genre"] = g
+            speichere_spiele(spiele)
+            print(f"Genre gesetzt: {x['name']} -> {g}", flush=True)
+
+
+def cover_pruefung_starten():
+    """Beim Start im Hintergrund: alle noch ungeprueften Cover ansehen (ohne Fenster in der Oberflaeche)."""
+    def laufen():
+        time.sleep(5)
+        namen_pruefen()
+        for s in lade_spiele():
+            genre_setzen(s["id"])
+        for s in lade_spiele():
+            try:
+                if cover_braucht_pruefung(s):
+                    cover_pruefen(s)
+            except Exception:
+                pass
+    threading.Thread(target=laufen, daemon=True).start()
+
+
+def auto_cover(a, sid, notbild=None):
+    """Beim Hinzufuegen: Cover suchen, wenn noch kein Bild da ist. Fehler sind egal.
+    notbild: Vorschaubild von archive.org – nur, wenn keine Suche ein echtes Cover findet
+    und es selbst die Pruefung besteht (oft ist es ein Bildschirmfoto, Schachtelfoto oder Logo)."""
+    genre_setzen(sid)                 # "Neu" ist nur Platzhalter -> echtes Genre (Lernen, Action, …)
+    a.text = "Suche ein Cover …"
+    try:
+        cover_holen(sid)
+    except Exception:
+        pass
+    if not _cover_bild(sid) and notbild and Path(notbild).exists() and cover_bewerten(notbild)[0]:
+        ICONS.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(notbild, ICONS / f"{sid}.jpg")
+        _cover_geprueft_merken(sid)
+    try:
+        scheiben_holen(sid)              # CD-/Disketten-Fotos, falls das Cover schon da war
+    except Exception:
+        pass
+
+
+def cover_alle_starten():
+    """Sucht Cover fuer alle Spiele ohne (richtiges) Bild und prueft alle vorhandenen (Hintergrund-Aufgabe)."""
+    def arbeit(a):
+        spiele = lade_spiele()
+        gefunden = ersetzt = 0
+        # 1. vorhandene Bilder pruefen
+        for i, s in enumerate(spiele):
+            if s.get("genre") == "Demoszene" or s.get("gruppe") or not _cover_bild(s["id"]):
+                continue
+            a.text = f"Prüfe das Cover von „{s['name']}“ …"
+            a.prozent = 50 * i // max(1, len(spiele))
+            try:
+                r = cover_pruefen(s)
+                ersetzt += r == "ersetzt"
+            except Exception:
+                pass
+        # 2. fehlende Bilder, CDs und Disketten suchen
+        ohne = [s for s in spiele if not _cover_bild(s["id"]) or not (SCHEIBEN / s["id"] / ".gesucht").exists()]
+        for i, s in enumerate(ohne):
+            a.text = f"Suche Cover, CDs und Disketten für „{s['name']}“ …"
+            a.prozent = 50 + 50 * i // max(1, len(ohne))
+            try:
+                if cover_holen(s["id"]):
+                    gefunden += 1
+                else:
+                    scheiben_holen(s["id"], s["name"])
+            except Exception:
+                pass
+        return {"gefunden": gefunden, "gesucht": len(ohne), "ersetzt": ersetzt}
+    return Aufgabe("Cover suchen", arbeit)
+
+
+class Lautstaerke:
+    wert = 50
+
+    @classmethod
+    def lesen(cls):
+        if ATTRAPPE:
+            return cls.wert
+        try:
+            aus = subprocess.run(["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"],
+                                 capture_output=True, text=True, timeout=3).stdout
+            cls.wert = round(float(aus.split()[1]) * 100)
+        except Exception:
+            pass
+        return cls.wert
+
+    @classmethod
+    def setzen(cls, wert):
+        cls.wert = max(0, min(100, int(wert)))
+        if not ATTRAPPE:
+            subprocess.run(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", f"{cls.wert}%"], timeout=3)
+        return cls.wert
+
+
+def system_aktion(aktion):
+    befehle = {"neustart": ["sudo", "systemctl", "reboot"], "aus": ["sudo", "systemctl", "poweroff"]}
+    if aktion not in befehle:
+        raise RuntimeError("Unbekannte Aktion.")
+    if not ATTRAPPE:
+        subprocess.Popen(befehle[aktion])
+
+
+# ---------------------------------------------------------------- Updates aus GitHub
+# Der Code der Box ist ein Git-Klon von github.com/ProD-byte/davebox (Branch main).
+# Auf dem Pi holt "git pull --ff-only" den neuen Stand (oeffentlich, kein Schluessel noetig),
+# danach startet der Server sich selbst neu. Am PC (Attrappe = Entwicklungsordner) wird nur angezeigt.
+
+UPDATE_ZWEIG = "main"
+UPDATE_LOCK = threading.Lock()
+
+
+def _git(*args, timeout=60):
+    r = subprocess.run(["git", "-C", str(HIER), *args], capture_output=True, text=True,
+                       encoding="utf-8", errors="replace", timeout=timeout)
+    if r.returncode != 0:
+        raise RuntimeError((r.stderr or r.stdout).strip().splitlines()[-1] if (r.stderr or r.stdout).strip() else "git-Fehler")
+    return r.stdout.strip()
+
+
+def _version():
+    zeile = _git("log", "-1", "--format=%h|%cI|%s")
+    h, datum, titel = zeile.split("|", 2)
+    return {"commit": h, "datum": datum, "titel": titel}
+
+
+def update_status(pruefen=True):
+    """Installierte Version und ob auf GitHub etwas Neues liegt."""
+    if not (HIER / ".git").exists() or not shutil.which("git"):
+        return {"da": False, "grund": "Diese Dave Box ist kein Git-Klon – Updates gehen hier nicht."}
+    st = {"da": True, "version": _version(), "neu": [], "geprueft": False, "am_pc": ATTRAPPE,
+          "eigene_aenderungen": bool(_git("status", "--porcelain", "--untracked-files=no"))}
+    if pruefen:
+        try:
+            _git("fetch", "--quiet", "origin", UPDATE_ZWEIG, timeout=40)
+            log = _git("log", f"HEAD..origin/{UPDATE_ZWEIG}", "--format=%h|%cI|%s")
+            st["neu"] = [dict(zip(("commit", "datum", "titel"), z.split("|", 2))) for z in log.splitlines() if z]
+            st["geprueft"] = True
+        except Exception as e:
+            st["fehler"] = "GitHub ist gerade nicht erreichbar." if "resolve" in str(e) or "connect" in str(e).lower() \
+                else "Kein Zugang zu GitHub (Update-Zugang eingerichtet?)." if "denied" in str(e).lower() or "auth" in str(e).lower() \
+                else str(e)
+    return st
+
+
+def update_einspielen():
+    """Neuen Stand holen und den Server neu starten – nur wenn gerade nichts laeuft."""
+    if ATTRAPPE:
+        raise RuntimeError("Am PC wird nicht aktualisiert – das ist der Entwicklungsordner.")
+    if STARTER.status():
+        raise RuntimeError("Erst das Spiel beenden, dann aktualisieren.")
+    if any(not d["fertig"] for d in Aufgabe.downloads()):
+        raise RuntimeError("Erst warten, bis die Downloads fertig sind.")
+    if not UPDATE_LOCK.acquire(blocking=False):
+        raise RuntimeError("Das Update läuft schon.")
+    try:
+        vorher = _version()["commit"]
+        if _git("status", "--porcelain", "--untracked-files=no"):
+            raise RuntimeError("Auf der Box wurde am Code etwas geändert – Update abgebrochen, damit nichts verloren geht.")
+        _git("pull", "--ff-only", "--quiet", "origin", UPDATE_ZWEIG, timeout=120)
+        nachher = _version()
+    finally:
+        UPDATE_LOCK.release()
+    if nachher["commit"] == vorher:
+        return {"ok": True, "neustart": False, "version": nachher}
+
+    def neu_starten():
+        time.sleep(1.5)                          # Antwort noch rausschicken
+        os.execv(sys.executable, [sys.executable] + sys.argv)
+    threading.Thread(target=neu_starten, daemon=True).start()
+    return {"ok": True, "neustart": True, "version": nachher}
+
+
+# ---------------------------------------------------------------- HTTP
+
+TYPEN = {".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript",
+         ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".json": "application/json",
+         ".wav": "audio/wav", ".ico": "image/x-icon", ".woff2": "font/woff2", ".ttf": "font/ttf",
+         ".pdf": "application/pdf", ".txt": "text/plain; charset=utf-8", ".htm": "text/html; charset=utf-8",
+         ".doc": "application/msword", ".rtf": "application/rtf", ".jpeg": "image/jpeg", ".gif": "image/gif",
+         ".webp": "image/webp"}
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, fmt, *args):
+        if "/api/status" not in (str(args[0]) if args else ""):
+            sys.stderr.write("%s\n" % (fmt % args))
+
+    def antwort(self, daten, code=200):
+        roh = json.dumps(daten, ensure_ascii=False).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(roh)))
+        self.end_headers()
+        self.wfile.write(roh)
+
+    def datei(self, pfad):
+        if not pfad.is_file():
+            self.send_error(404)
+            return
+        roh = pfad.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", TYPEN.get(pfad.suffix.lower(), "application/octet-stream"))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(roh)))
+        self.end_headers()
+        self.wfile.write(roh)
+
+    def do_GET(self):
+        url = urlparse(self.path)
+        q = {k: v[0] for k, v in parse_qs(url.query).items()}
+        try:
+            if url.path == "/api/spiele":
+                spiele = lade_spiele()
+                for s in spiele:
+                    for endung in ("png", "jpg"):
+                        bild = ICONS / f"{s['id']}.{endung}"
+                        if bild.exists():
+                            s["icon"] = f"/icons/{s['id']}.{endung}"
+                            s["icon_zeit"] = int(bild.stat().st_mtime)
+                    sch = scheiben_liste(s["id"])
+                    if sch:
+                        s["scheiben"] = sch
+                return self.antwort(spiele)
+            if url.path == "/api/status":
+                return self.antwort({"laeuft": STARTER.status(), "meldung": STARTER.meldung_abholen(),
+                                     "auswurf": STARTER.auswurf_abholen(), "usb": usb_sticks(), "frei": freier_platz(),
+                                     "lautstaerke": Lautstaerke.lesen(), "attrappe": SIMULIERT,
+                                     "wlan": WLAN.status(), "bt": BT.status(), "downloads": Aufgabe.downloads()})
+            if url.path == "/api/wlan":
+                return self.antwort(WLAN.netze(q.get("neu") == "1"))
+            if url.path == "/api/bluetooth":
+                return self.antwort(BT.geraete(q.get("suchen") == "1"))
+            if url.path == "/api/spielinfo":
+                return self.antwort(spiel_info(q.get("id", ""), neu=q.get("neu") == "1"))
+            if url.path == "/api/quellen":
+                return self.antwort(quellen())
+            if url.path == "/api/dateien":
+                return self.antwort(datei_liste(q.get("quelle"), q.get("pfad", "")))
+            if url.path == "/api/aufgabe":
+                a = Aufgabe.alle.get(q.get("id"))
+                return self.antwort(a.als_dict() if a else {"fehler": "Unbekannte Aufgabe"})
+            if url.path == "/api/archiv/suche":
+                return self.antwort(archiv_suche(q.get("text", ""), q.get("sammlung"), q.get("seite")))
+            if url.path == "/api/archiv/bild":
+                aid = q.get("id", "")
+                if not re.fullmatch(r"[\w.\-]+", aid):
+                    raise RuntimeError("Ungültig")
+                gross = q.get("gross") == "1"
+                cache = DATEN / "bildcache" / f"{aid}{'_gross' if gross else ''}.jpg"
+                if not cache.exists():
+                    cache.parent.mkdir(parents=True, exist_ok=True)
+                    cache.write_bytes(vorschau_holen(aid, gross))
+                return self.datei(cache)
+            if url.path == "/api/update":
+                return self.antwort(update_status(pruefen=q.get("pruefen", "1") == "1"))
+            if url.path == "/api/archiv/dateien":
+                return self.antwort(archiv_dateien(q.get("id")))
+            if url.path == "/api/demoszene":
+                return self.antwort(demoszene_liste())
+            if url.path == "/api/einstellungen":
+                return self.antwort(einstellungen())
+            if url.path == "/api/lan":
+                return self.antwort(LAN.liste(lade_spiele()))
+            if url.path == "/api/freunde":
+                return self.antwort(FREUNDE.status())
+            if url.path == "/api/anzeige":
+                return self.antwort(ANZEIGE.status(q.get("neu") == "1"))
+            if url.path == "/api/fernwartung":
+                return self.antwort(FERNWARTUNG.status())
+            if url.path == "/api/programme":
+                return self.antwort(programme_von(q.get("id")))
+            if url.path == "/api/handbuecher":
+                sid = q.get("id", "")
+                if not re.fullmatch(r"[a-z0-9_\-]+", sid):
+                    raise RuntimeError("Ungültige Spiel-ID.")
+                return self.antwort(handbuch.liste(HANDBUECHER / sid))
+            if url.path.startswith("/handbuch/"):
+                pfad = sicherer_pfad(HANDBUECHER, unquote(url.path[10:]))
+                e = pfad.suffix.lower()
+                if pfad.is_file() and e not in handbuch.PDF | handbuch.BILD | {".htm", ".html"}:
+                    roh = handbuch.text_lesen(pfad).encode("utf-8")   # DOS-Zeichensatz -> UTF-8
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/plain; charset=utf-8")
+                    self.send_header("Content-Length", str(len(roh)))
+                    self.end_headers()
+                    self.wfile.write(roh)
+                    return
+                return self.datei(pfad)
+            if url.path.startswith("/icons/"):
+                return self.datei(sicherer_pfad(ICONS, unquote(url.path[7:])))
+            rel = unquote(url.path.lstrip("/")) or "index.html"
+            return self.datei(sicherer_pfad(WEB, rel))
+        except Exception as e:
+            return self.antwort({"fehler": str(e)}, 400)
+
+    def do_POST(self):
+        url = urlparse(self.path)
+        laenge = int(self.headers.get("Content-Length") or 0)
+        try:
+            daten = json.loads(self.rfile.read(laenge) or b"{}")
+            if url.path == "/api/gesehen":
+                return self.antwort(als_gesehen(daten.get("id")))
+            if url.path == "/api/start":
+                eintrag = next((s for s in lade_spiele() if s["id"] == daten.get("id")), None)
+                if not eintrag:
+                    raise RuntimeError("Spiel nicht gefunden.")
+                if eintrag.get("neu"):
+                    als_gesehen(eintrag["id"])
+                befehl = eintrag.get("setup") if daten.get("modus") == "setup" else eintrag.get("start")
+                if not befehl:
+                    raise RuntimeError("Für dieses Spiel gibt es kein Setup.")
+                STARTER.starte(eintrag, befehl)
+                return self.antwort(STARTER.laeuft or {"ok": True})
+            if url.path == "/api/cd":
+                return self.antwort(STARTER.cd_wechseln(daten.get("nr", 0)))
+            if url.path == "/api/diskette":
+                return self.antwort(STARTER.diskette_wechseln(daten.get("nr", 0)))
+            if url.path == "/api/pause":
+                return self.antwort(STARTER.pausieren() or {"ok": False})
+            if url.path == "/api/weiter":
+                return self.antwort(STARTER.weiterspielen() or {"ok": False})
+            if url.path == "/api/beenden":
+                STARTER.beenden()
+                return self.antwort({"ok": True})
+            if url.path == "/api/wlan":
+                aktion = daten.get("aktion")
+                if aktion == "schalten":
+                    return self.antwort(WLAN.schalten(bool(daten.get("an"))))
+                if aktion == "verbinden":
+                    return self.antwort(WLAN.verbinden(daten.get("ssid"), daten.get("kennwort") or None, bool(daten.get("verborgen"))))
+                if aktion == "trennen":
+                    return self.antwort(WLAN.trennen())
+                if aktion == "vergessen":
+                    return self.antwort(WLAN.vergessen(daten.get("ssid")))
+                raise RuntimeError("Unbekannte Aktion.")
+            if url.path == "/api/bluetooth":
+                aktion, mac = daten.get("aktion"), daten.get("mac")
+                if aktion == "schalten":
+                    return self.antwort(BT.schalten(bool(daten.get("an"))))
+                if aktion in ("koppeln", "verbinden"):
+                    return self.antwort(BT.koppeln(mac))
+                if aktion == "trennen":
+                    return self.antwort(BT.trennen(mac))
+                if aktion == "entfernen":
+                    return self.antwort(BT.entfernen(mac))
+                raise RuntimeError("Unbekannte Aktion.")
+            if url.path == "/api/einstellungen":
+                return self.antwort(einstellungen_setzen(daten))
+            if url.path == "/api/update":
+                return self.antwort(update_einspielen())
+            if url.path == "/api/freunde":
+                if daten.get("aktion") == "beitreten":
+                    return self.antwort(FREUNDE.beitreten(daten.get("id")))
+                if daten.get("aktion") == "verlassen":
+                    return self.antwort(FREUNDE.verlassen(daten.get("id")))
+                raise RuntimeError("Unbekannte Aktion.")
+            if url.path == "/api/lan/eroeffnen":
+                return self.antwort(lan_eroeffnen(daten.get("id")))
+            if url.path == "/api/lan/mitspielen":
+                return self.antwort(lan_mitspielen(daten.get("id"), daten.get("ip"), daten.get("port"), daten.get("box")))
+            if url.path == "/api/lautstaerke":
+                return self.antwort({"lautstaerke": Lautstaerke.setzen(daten.get("wert", 50))})
+            if url.path == "/api/dateien/loeschen":
+                return self.antwort(datei_loeschen(daten.get("quelle"), daten.get("pfade") or daten.get("pfad")))
+            if url.path == "/api/direkt":
+                direkt_starten(daten.get("quelle"), daten.get("pfad"))
+                return self.antwort({"ok": True})
+            if url.path == "/api/analyse":
+                return self.antwort(analyse_starten(daten.get("quelle"), daten.get("pfad")).als_dict())
+            if url.path == "/api/archiv/laden":
+                return self.antwort(archiv_laden(daten.get("id"), daten.get("dateien") or daten.get("datei"),
+                                                 daten.get("titel")).als_dict())
+            if url.path == "/api/download/weg":
+                Aufgabe.download_abholen(aid=daten.get("id"))
+                a = Aufgabe.alle.get(str(daten.get("id")))
+                if a and getattr(a, "ordner", None):
+                    (a.ordner / "_auftrag.json").unlink(missing_ok=True)   # weggeklickt -> nicht wieder aufnehmen
+                return self.antwort({"ok": True})
+            if url.path == "/api/demoszene":
+                return self.antwort(demos_starten(daten.get("ids") or [daten.get("id")]).als_dict())
+            if url.path == "/api/handbuch/entfernen":
+                return self.antwort(handbuch_entfernen(daten.get("id"), daten.get("name")))
+            if url.path == "/api/archiv/dazu":
+                return self.antwort(archiv_dazu(daten.get("spiel"), daten.get("id"), daten.get("dateien")).als_dict())
+            if url.path == "/api/hinzufuegen":
+                return self.antwort(hinzufuegen_starten(daten).als_dict())
+            if url.path == "/api/installieren":
+                return self.antwort(nochmal_installieren(daten.get("id")))
+            if url.path == "/api/spiel":
+                return self.antwort(spiel_speichern(daten))
+            if url.path == "/api/entfernen":
+                spiel_entfernen(daten.get("id"), bool(daten.get("dateien")))
+                return self.antwort({"ok": True})
+            if url.path == "/api/cover":
+                if daten.get("alle"):
+                    return self.antwort(cover_alle_starten().als_dict())
+                c = cover_holen(daten.get("id"), ueberschreiben=True)
+                if not c:
+                    raise RuntimeError("Kein passendes Cover gefunden.")
+                return self.antwort(c)
+            if url.path == "/api/anzeige":
+                return self.antwort(ANZEIGE.aktion(daten))
+            if url.path == "/api/system":
+                system_aktion(daten.get("aktion"))
+                return self.antwort({"ok": True})
+            if url.path == "/api/attrappe/usb" and ATTRAPPE:
+                marke = DATEN / "usb-stick.ein"
+                marke.unlink() if marke.exists() else marke.touch()
+                return self.antwort({"ok": True})
+            self.send_error(404)
+        except Exception as e:
+            return self.antwort({"fehler": str(e)}, 400)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--port", type=int, default=int(os.environ.get("PORT", 8642)))
+    ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--demoszene", action="store_true", help="Demoszene-Klassiker einbinden und beenden (fürs SD-Image)")
+    a = ap.parse_args()
+    if a.demoszene:
+        class Zeile:
+            prozent = 0
+            def __setattr__(self, k, v):
+                object.__setattr__(self, k, v)
+                if k == "text":
+                    print(v, flush=True)
+        for t in demoszene.KLASSIKER + demoszene.TRACKER:
+            try:
+                demo_einbinden(t[0], Zeile())
+            except Exception as e:
+                print("Fehler:", e, flush=True)
+        return
+    # Reste abgebrochener Pruefungen wegraeumen; Downloads gehen weiter, wo sie aufgehoert haben
+    shutil.rmtree(ARBEIT, ignore_errors=True)
+    downloads_fortsetzen()
+    LAN.starten()
+    cover_pruefung_starten()        # falsche Cover (Screenshot, Logo, Schachtelfoto) im Hintergrund ersetzen
+    print(f"Dave Box {'(Attrappe) ' if ATTRAPPE else ''}auf http://{a.host}:{a.port}/  Daten: {DATEN}", flush=True)
+    ThreadingHTTPServer((a.host, a.port), Handler).serve_forever()
+
+
+if __name__ == "__main__":
+    main()

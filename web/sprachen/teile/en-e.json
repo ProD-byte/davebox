@@ -1,0 +1,34 @@
+{
+ "texte": {
+  "Updates": "Updates",
+  "Ich schaue bei GitHub nach": "Checking GitHub",
+  "Installiert:": "Installed:",
+  "Installiert": "Installed",
+  "Die Dave Box ist auf dem neuesten Stand.": "Dave Box is up to date.",
+  "Es gibt 1 Update:": "There is 1 update:",
+  "Jetzt aktualisieren": "Update now",
+  "Am PC wird nicht aktualisiert – das ist der Entwicklungsordner.": "No updates on the PC – this is the development folder.",
+  "Auf der Box wurde am Code etwas geändert – Update abgebrochen, damit nichts verloren geht.": "The code on this box was changed – update stopped so nothing gets lost.",
+  "Die Dave Box startet danach kurz neu. Spiele und Spielstände bleiben.": "Dave Box restarts briefly afterwards. Games and saves stay.",
+  "Update wird geladen": "Downloading update",
+  "Fertig! Die Dave Box startet neu": "Done! Dave Box is restarting",
+  "schaue nach": "checking",
+  "aktuell": "up to date",
+  "offline": "offline",
+  "1 Update da": "1 update available",
+  "Diese Dave Box ist kein Git-Klon – Updates gehen hier nicht.": "This Dave Box is not a Git clone – updates don't work here.",
+  "GitHub ist gerade nicht erreichbar.": "GitHub can't be reached right now.",
+  "Kein Zugang zu GitHub (Update-Zugang eingerichtet?).": "No access to GitHub (is update access set up?).",
+  "Erst das Spiel beenden, dann aktualisieren.": "Quit the game first, then update.",
+  "Erst warten, bis die Downloads fertig sind.": "Wait until the downloads are finished.",
+  "Das Update läuft schon.": "The update is already running.",
+  "Menüs, Meldungen und Spielbeschreibungen wechseln die Sprache. Spielnamen bleiben im Original. Weitere Sprachen folgen.": "Menus, messages and game descriptions switch language. Game names stay in the original. More languages coming.",
+  "In welcher Sprache soll die Dave Box laufen?": "Which language should Dave Box use?",
+  "Die Dave Box spricht Deutsch.": "Die Dave Box spricht Deutsch.",
+  "Dave Box speaks English.": "Dave Box speaks English."
+ },
+ "muster": [
+  ["(\\d+) Updates da", "$1 updates available"],
+  ["Es gibt (\\d+) Updates:", "There are $1 updates:"]
+ ]
+}

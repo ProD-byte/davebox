@@ -1,0 +1,1241 @@
+{
+ "texte": {
+  "Die Spielkiste für DOS-Klassiker": "The game box for DOS classics",
+  "Die Spielkiste für DOS-Klassiker.": "The game box for DOS classics.",
+  "Vorherige Seite": "Previous page",
+  "Nächste Seite": "Next page",
+  "läuft …": "is running …",
+  "läuft ...": "is running ...",
+  "⏸ Pause & Handbuch": "⏸ Pause & Manual",
+  "Pause & Handbuch": "Pause & Manual",
+  "Spiel beenden": "Quit game",
+  "USB-Stick": "USB stick",
+  "Diskettenlaufwerk": "Floppy drive",
+  "CD-Laufwerk": "CD drive",
+  "WLAN": "Wi-Fi",
+  "Lautstärke": "Volume",
+  "Alle Spiele": "All games",
+  "Deine Sammlung": "Your collection",
+  "Spiel hinzufügen": "Add game",
+  "Vom USB-Stick oder aus einem Ordner": "From a USB stick or a folder",
+  "Spiele aus dem Internet": "Games from the internet",
+  "Archive.org & ScummVM-Freeware": "Archive.org & ScummVM freeware",
+  "Demoszene": "Demoscene",
+  "Grafik- und Musik-Kunststücke": "Graphics and music artistry",
+  "LAN-Party": "LAN party",
+  "Zusammen spielen": "Play together",
+  "USB-Stick öffnen": "Open USB stick",
+  "Kein Stick eingesteckt": "No stick plugged in",
+  "Einstellungen": "Settings",
+  "Ton, Bildschirm, WLAN & mehr": "Sound, screen, Wi-Fi & more",
+  "Über Dave Box": "About Dave Box",
+  "Version & Hilfe": "Version & help",
+  "Neu starten": "Restart",
+  "Ausschalten": "Shut down",
+  "Noch leer – leg los!": "Still empty – let's go!",
+  "Alle": "All",
+  "Neu": "New",
+  "Action": "Action",
+  "Strategie": "Strategy",
+  "Abenteuer": "Adventure",
+  "Jump & Run": "Platformer",
+  "Knobeln": "Puzzle",
+  "Rennen": "Racing",
+  "Simulation": "Simulation",
+  "Rollenspiel": "Role-playing",
+  "Sport": "Sports",
+  "Lernen": "Learning",
+  "Sonstiges": "Other",
+  "Shooter": "Shooter",
+  "Adventure": "Adventure",
+  "Horror": "Horror",
+  "Aufbauspiel": "Building",
+  "Knobelspiel": "Puzzle",
+  "Jump ’n’ Run": "Platformer",
+  "Rennspiel": "Racing",
+  "Lernspiel": "Educational",
+  "Prügelspiel": "Fighting",
+  "Flugsimulation": "Flight sim",
+  "Brettspiel": "Board game",
+  "Kasino": "Casino",
+  "Sammlung": "Compilation",
+  "Beat ’em up": "Beat ’em up",
+  "Shoot ’em up": "Shoot ’em up",
+  "Schleichspiel": "Stealth",
+  "Musik": "Music",
+  "Quiz": "Quiz",
+  "Sandbox": "Sandbox",
+  "Lebenssimulation": "Life sim",
+  "Partyspiel": "Party game",
+  "Fahrzeugsimulation": "Vehicle sim",
+  "Flipper": "Pinball",
+  "Kartenspiel": "Card game",
+  "Noch keine Spiele.": "No games yet.",
+  "Steck einen USB-Stick ein, um welche hinzuzufügen.": "Plug in a USB stick to add some.",
+  "Zurück": "Back",
+  "zu allen Spielen": "to all games",
+  "Ordner": "Folder",
+  "ZIP · CD · Diskette": "ZIP · CD · Floppy",
+  "Diskette": "Floppy disk",
+  "NEU": "NEW",
+  "HALB FERTIG": "HALF DONE",
+  "FEHLER": "ERROR",
+  "VORLAGE": "READY",
+  "DOWNLOAD": "DOWNLOAD",
+  "Spielen": "Play",
+  "1 Spiel": "1 game",
+  "1 Stück": "1 piece",
+  "OK": "OK",
+  "Abbrechen": "Cancel",
+  "Schließen": "Close",
+  "Fertig": "Done",
+  "Fehler": "Error",
+  "Welches Handbuch?": "Which manual?",
+  "Handbuch": "Manual",
+  "📖 Handbuch": "📖 Manual",
+  "Zu diesem Spiel ist (noch) kein Handbuch da.": "There's no manual for this game (yet).",
+  "🗑 Entfernen": "🗑 Remove",
+  "Entfernen": "Remove",
+  "Löschen": "Delete",
+  "Lade …": "Loading …",
+  "Konnte die Datei nicht lesen.": "Couldn't read the file.",
+  "Klick ins Bild: vergrößern": "Click the picture: zoom in",
+  "Klick ins Bild: ganze Seite": "Click the picture: whole page",
+  "PDF": "PDF",
+  "Bilder": "Pictures",
+  "Text": "Text",
+  "Seite": "Page",
+  "Einstellungen (Setup)": "Settings (setup)",
+  "Download-Seite (scummvm.org)": "Download page (scummvm.org)",
+  "Download-Seite (Archive.org)": "Download page (Archive.org)",
+  "LAN-Party eröffnen": "Host a LAN party",
+  "Info": "Info",
+  "Bearbeiten": "Edit",
+  "Es ist kein USB-Stick eingesteckt.": "No USB stick is plugged in.",
+  "läuft mit DOSBox": "runs on DOSBox",
+  "Version 0.1 · läuft mit DOSBox": "Version 0.1 · runs on DOSBox",
+  "Maus, Tastatur und Gamepads (Xbox, PlayStation, 8BitDo) werden unterstützt.": "Mouse, keyboard and gamepads (Xbox, PlayStation, 8BitDo) are supported.",
+  "Spiel anklicken = markieren, noch einmal = Info · ▶ oben rechts startet (Gamepad: A = Info, Start = spielen, Select = Menü).": "Click a game = select it, click again = info · ▶ top right starts it (gamepad: A = info, Start = play, Select = menu).",
+  "In Maus-Spielen: linker Stick = Zeiger, A = Klick, B = Rechtsklick.": "In mouse games: left stick = pointer, A = click, B = right-click.",
+  "Spiel hängt? F12 zwei Sekunden halten (Gamepad: Select + Start).": "Game stuck? Hold F12 for two seconds (gamepad: Select + Start).",
+  "Soll die Dave Box neu gestartet werden?": "Restart the Dave Box?",
+  "Soll die Dave Box ausgeschaltet werden?": "Shut down the Dave Box?",
+  "Suche Cover für alle Spiele ohne Bild …": "Looking for covers for all games without a picture …",
+  "Bitte warten …": "Please wait …",
+  "Cover suchen": "Find covers",
+  "Alle Spiele haben schon ein Bild.": "All games already have a picture.",
+  "Vorschau": "Preview",
+  "Auf der echten Dave Box würde sie jetzt ausgehen.": "A real Dave Box would shut down now.",
+  "Auf der echten Dave Box würde sie jetzt neu starten.": "A real Dave Box would restart now.",
+  "Spiel pausiert": "Game paused",
+  "Spiel starten": "Start game",
+  "Läuft mit ScummVM. Menü im Spiel (Speichern, Laden, Beenden): Strg + F5.": "Running with ScummVM. In-game menu (save, load, quit): Ctrl + F5.",
+  "Notausgang: F12 zwei Sekunden halten (Gamepad: Select + Start).": "Emergency exit: hold F12 for two seconds (gamepad: Select + Start).",
+  "Pause & Handbuch: Pause-Taste oder F11 (Gamepad: Select + Y).": "Pause & manual: Pause key or F11 (gamepad: Select + Y).",
+  "(Vorschau: Auf der Dave Box läuft jetzt DOSBox im Vollbild – hier nur simuliert.)": "(Preview: on the Dave Box, DOSBox would now run full screen – only simulated here.)",
+  "Pause": "Pause",
+  "Weiterspielen": "Resume",
+  "▶ Weiterspielen": "▶ Resume",
+  "ist pausiert": "is paused",
+  "Beenden": "Quit",
+  "Download": "Download",
+  "Download fehlgeschlagen": "Download failed",
+  "Bereit zum Installieren": "Ready to install",
+  "Download läuft": "Downloading",
+  "Die Daten sind nicht mehr da. Bitte noch einmal laden.": "The data is gone. Please download it again.",
+  "Notausgang": "Emergency exit",
+  "USB-Stick erkannt": "USB stick detected",
+  "wurde eingesteckt.": "was plugged in.",
+  "Öffnen": "Open",
+  "Später": "Later",
+  "Echte Rückseite ansehen": "View the real back of the box",
+  "Ich lese die Packungsrückseite …": "Reading the back of the box …",
+  "▶ Spielen": "▶ Play",
+  "Setup": "Setup",
+  "Technik": "Tech",
+  "1 Spieler": "1 player",
+  "Maus": "Mouse",
+  "Tastatur / Gamepad": "Keyboard / gamepad",
+  "Maus + Tastatur": "Mouse + keyboard",
+  "Zu diesem Spiel habe ich keine Beschreibung gefunden.": "I couldn't find a description for this game.",
+  "Rückseite": "Back of the box",
+  "Erschienen": "Released",
+  "Art": "Genre",
+  "Gruppe": "Group",
+  "Steuerung": "Controls",
+  "Start": "Start",
+  "Bildschirm": "Screen",
+  "Röhren-Look": "CRT look",
+  "Bluetooth": "Bluetooth",
+  "Freunde-Netz": "Friends network",
+  "Fernwartung": "Remote access",
+  "Sprache": "Language",
+  "scharf": "sharp",
+  "Röhre": "CRT",
+  "Röhre kräftig": "Strong CRT",
+  "aus": "off",
+  "an": "on",
+  "nicht verbunden": "not connected",
+  "übers Internet": "over the internet",
+  "für alle Spiele": "for all games",
+  "Drehung & Touch": "Rotation & touch",
+  "nicht verfügbar": "not available",
+  "kein Bild?": "no picture?",
+  "SSH aus": "SSH off",
+  "SSH an": "SSH on",
+  "wartet …": "waiting …",
+  "Scharf (ohne Röhre)": "Sharp (no CRT)",
+  "Klare, scharfe Pixel wie auf einem heutigen Bildschirm.": "Clear, sharp pixels like on a modern screen.",
+  "Röhre (echter PC-Monitor)": "CRT (real PC monitor)",
+  "Wie damals: grobe Spiele bekommen Scanlines, hochauflösende bleiben scharf – genau wie am VGA-Monitor.": "Just like back then: low-res games get scanlines, high-res ones stay sharp – exactly like on a VGA monitor.",
+  "Röhre kräftig (Arcade)": "Strong CRT (arcade)",
+  "Dicke Scanlines und Leuchtpunkte bei jedem Spiel – wie am Spielautomaten.": "Thick scanlines and glowing dots in every game – like an arcade machine.",
+  "Wie sollen die Spiele aussehen? Gilt für alle Spiele – einzelne Spiele kannst du unter „Bearbeiten“ anders einstellen.": "How should games look? This applies to all games – you can set single games differently under “Edit”.",
+  "Monitor-Gehäuse": "Monitor case",
+  "Auf kleinen Displays ist es von selbst aus, damit alles groß bleibt.": "On small displays it's off automatically, so everything stays big.",
+  "Die Dave Box spricht Deutsch.": "Dave Box speaks German.",
+  "In welcher Sprache soll die Dave Box laufen?": "Which language should the Dave Box use?",
+  "Menüs, Meldungen und Spielbeschreibungen wechseln die Sprache. Spielnamen bleiben im Original. Weitere Sprachen folgen.": "Menus, messages and game descriptions switch language. Game names stay in the original. More languages coming soon.",
+  "Die Demoszene": "The demoscene",
+  "– Kunst aus Code und Musik, gebaut von Gruppen auf der ganzen Welt. Keine Spiele, sondern kleine Shows: Grafik und Trackermusik in Echtzeit, oft nur ein paar hundert Kilobyte groß.": "– art made of code and music, built by groups all over the world. Not games, but little shows: graphics and tracker music in real time, often just a few hundred kilobytes in size.",
+  "Alle Demos kommen direkt von archive.org (Sammlung „MS-DOS demoscene“). Gefällt dir eine nicht, lösch sie einfach wie ein Spiel.": "All demos come straight from archive.org (collection “MS-DOS demoscene”). Don't like one? Just delete it like a game.",
+  "Klassiker": "Classics",
+  "Musik machen wie damals (Tracker)": "Make music like back then (trackers)",
+  "★ Alle Klassiker einbinden": "★ Add all classics",
+  "Mehr Demos suchen": "Find more demos",
+  "▶ Abspielen": "▶ Play",
+  "⬇ Einbinden": "⬇ Add",
+  "Warte …": "Waiting …",
+  "Packe aus …": "Unpacking …",
+  "Binde „": "Adding “",
+  "“ ein …": "” …",
+  "Verbinde …": "Connecting …",
+  "Soundkarte: Sound Blaster 16 · Port 220 · IRQ 5 · DMA 1 · HDMA 5 — Musik: General MIDI / MPU-401 · Port 330": "Sound card: Sound Blaster 16 · Port 220 · IRQ 5 · DMA 1 · HDMA 5 — Music: General MIDI / MPU-401 · Port 330",
+  "Pentium (schnell)": "Pentium (fast)",
+  "486er": "486",
+  "386er": "386",
+  "286er": "286",
+  "XT (ganz alt)": "XT (very old)",
+  "Doppelklick auf ein Spiel (ZIP, Ordner, CD- oder Disketten-Abbild) fügt es hinzu. Mehrere auswählen: Strg- oder Umschalt-Klick, oder „☑ Mehrere“.": "Double-click a game (ZIP, folder, CD or floppy disk image) to add it. To select several: Ctrl- or Shift-click, or “☑ Multiple”.",
+  "Spiel hinzufügen – Datei wählen": "Add game – Choose a file",
+  "Datei wählen": "Choose a file",
+  "＋ Als Spiel hinzufügen": "＋ Add as game",
+  "Nur mal starten": "Just try it",
+  "☑ Mehrere": "☑ Multiple",
+  "🗑 Löschen": "🗑 Delete",
+  "Dateien": "Files",
+  "Starten": "Start",
+  "Hier liegt nichts.": "Nothing here.",
+  "Eine Ebene höher": "Up one level",
+  "Eingang": "Inbox",
+  "Ich schaue mir „": "Taking a look at “",
+  "“ an …": "” …",
+  "– keins –": "– none –",
+  "– keine Programme gefunden –": "– no programs found –",
+  "Tempo": "Speed",
+  "Direkt spielbar": "Ready to play",
+  "– Dateien kopieren, fertig": "– just copy the files, done",
+  "Erst installieren": "Install first",
+  "– Installationsprogramm starten": "– run the install program",
+  "Startprogramm": "Start program",
+  "Installationsprogramm": "Install program",
+  "Spiel braucht die Maus": "Game needs the mouse",
+  "CD-Abbild": "CD image",
+  "Disketten-Abbild": "Floppy disk image",
+  "Archiv": "Archive",
+  "1 Diskette": "1 floppy disk",
+  "Spiel hinzufügen – Vorschlag": "Add game – Suggestion",
+  "Vorschlag": "Suggestion",
+  "＋ Hinzufügen": "＋ Add",
+  "Hinzufügen": "Add",
+  "Bitte ein Startprogramm auswählen.": "Please choose a start program.",
+  "“ kommt in die Dave Box …": "” is being added to the Dave Box …",
+  "Fragt das Programm nach dem Ziel: einfach so lassen (C:\\…) und Enter drücken.": "If the program asks for a destination: just leave it as it is (C:\\…) and press Enter.",
+  "Nächste Diskette oder CD: unten auf das Disketten- bzw. CD-Symbol klicken (oder im Spiel Strg + F4). Am Ende landest du wieder hier.": "Next floppy disk or CD: click the floppy or CD icon at the bottom (or press Ctrl + F4 in the game). When it's done, you'll be back here.",
+  "Installation": "Install",
+  "Tipp: Gibt es keinen Ton, im Setup diese Werte wählen:": "Tip: If there's no sound, choose these values in the Setup:",
+  "ist jetzt in der Dave Box. Gleich ausprobieren?": "is now in the Dave Box. Try it right away?",
+  "Fertig!": "Done!",
+  "Installation beendet. Jetzt nur noch sagen, womit das Spiel startet:": "Install finished. Now just choose what starts the game:",
+  "Auf der Spiel-Festplatte ist nichts angekommen – die Installation hat offenbar nicht geklappt. Mit „Nochmal installieren“ startet das Installationsprogramm noch einmal.": "Nothing arrived on the game hard drive – the install apparently didn't work. “Install again” runs the install program one more time.",
+  "Startparameter": "Start parameters",
+  "z.B. -nocutscenes": "e.g. -nocutscenes",
+  "braucht die Maus": "needs the mouse",
+  "Röhrenmonitor-Look nur für dieses Spiel. Für alle Spiele: Dave-Menü → Einstellungen.": "CRT monitor look for this game only. For all games: Dave menu → Settings.",
+  "CD beim Start": "CD at start",
+  "Filme": "Videos",
+  "Spiel": "Game",
+  "Daten": "Data",
+  "Das Spiel hat eine CD – die liegt immer drin.": "The game has one CD – it's always in the drive.",
+  "Diese CD liegt beim Spielstart im Laufwerk. Zum Installieren nimmt die Dave Box automatisch die CD mit dem Installationsprogramm.": "This CD is in the drive when the game starts. To install, the Dave Box automatically uses the CD with the install program.",
+  "Wie bei allen Spielen": "Same as all games",
+  "Installation fertig": "Install complete",
+  "Speichern": "Save",
+  "Probestart": "Test run",
+  "Nochmal installieren": "Install again",
+  "Soll „": "Remove “",
+  "“ aus der Dave Box entfernt werden?": "” from the Dave Box?",
+  "auch alle Dateien löschen (Spielstände gehen verloren)": "also delete all files (saved games will be lost)",
+  "Freeware-Spiele": "Freeware games",
+  "DOS-Spiele": "DOS games",
+  "Überall suchen": "Search everywhere",
+  "ganz Archive.org": "all of Archive.org",
+  "DOS-Programme": "DOS programs",
+  "Ganz Archive.org": "All of Archive.org",
+  "Rohdaten (KryoFlux) – meist nicht nötig": "Raw data (KryoFlux) – usually not needed",
+  "Cover/Fotos – kein Spiel": "Covers/photos – not a game",
+  "Disketten-/CD-Abbilder": "Floppy disk/CD images",
+  "Zusatz (Musik/Sprache) – zum Spiel dazu": "Add-on (music/speech) – goes with the game",
+  "Deutsch": "German",
+  "Auf archive.org liegen auch Kopien von Originalspielen. Solche Kopien herunterzuladen ist ohne eigene Lizenz illegal. Erlaubt sind z.B. Shareware, Freeware und Demos. Die Dave Box zeigt nur, was archive.org anbietet – was du herunterlädst, verantwortest du selbst.": "Archive.org also has copies of original commercial games. Downloading such copies without your own license is illegal. Allowed are e.g. shareware, freeware and demos. The Dave Box only shows what archive.org offers – you are responsible for what you download.",
+  "Bevor es losgeht": "Before you start",
+  "Verstanden": "Got it",
+  "🔍 Suchen": "🔍 Search",
+  "⬇ Laden & hinzufügen": "⬇ Download & add",
+  "✔ Von den Herstellern verschenkt – völlig legal.": "✔ Given away by the makers – completely legal.",
+  "⚠ Ohne eigene Lizenz erlaubt: Freeware, Shareware und Demos.": "⚠ Allowed without your own license: freeware, shareware and demos.",
+  "Filtern, z.B. Steel Sky (leer = alle)": "Filter, e.g. Steel Sky (empty = all)",
+  "Demo oder Gruppe, z.B. Second Reality": "Demo or group, e.g. Second Reality",
+  "Spiel suchen, z.B. Lemmings": "Search for a game, e.g. Lemmings",
+  "Tippe oben einen Namen ein und drücke Enter.": "Type a name above and press Enter.",
+  "Suche …": "Searching …",
+  "Nichts gefunden. Probier ein anderes Wort.": "Nothing found. Try another word.",
+  "auch auf Deutsch": "also in German",
+  "Text/Buch": "Text/book",
+  "Film": "Movie",
+  "Ton": "Audio",
+  "1 Treffer": "1 result",
+  "Mehr zeigen": "Show more",
+  "In diesem Eintrag gibt es keine Datei, die die Dave Box verwenden kann (ZIP, CD- oder Disketten-Abbild).": "This entry has no file the Dave Box can use (ZIP, CD or floppy disk image).",
+  "Hier gibt es mehrere Dateien. Kreuze an, was du laden willst (auch mehrere).": "There are several files here. Tick what you want to download (several are fine).",
+  "Diese Datei wird geladen:": "This file will be downloaded:",
+  "📖 Handbuch lädt automatisch mit": "📖 Manual downloads automatically too",
+  "⬇ Laden": "⬇ Download",
+  "Herunterladen": "Download",
+  "Alles, was es bei": "Everything at",
+  "zu „": "for “",
+  "“ gibt. Handbücher, Scans, Karten und Texte kommen zum Spiel unter": "”. Manuals, scans, maps and texts go with the game under",
+  "Nichts ausgewählt": "Nothing selected",
+  "sehr groß – lädt lange": "very large – takes long to download",
+  "Handbücher, Scans & Extras": "Manuals, scans & extras",
+  "Spieldateien": "Game files",
+  "In diesem Eintrag gibt es keine weiteren Dateien.": "This entry has no other files.",
+  "Download-Seite": "Download page",
+  "⬇ Zum Spiel dazulegen": "⬇ Add to the game",
+  "Als neues Spiel laden": "Download as new game",
+  "Lade Extras zu „": "Downloading extras for “",
+  "Dazugelegt": "Added",
+  "Geladen – aber darin war nichts Neues zum Lesen oder Anschauen (oder es war schon da).": "Downloaded – but there was nothing new to read or look at (or it was already there).",
+  "Im Spiel: Strg + F4 oder Gamepad Select + R1 = nächste CD": "In game: Ctrl + F4 or gamepad Select + R1 = next CD",
+  "wird eingelegt": "inserting …",
+  "eingelegt": "inserted",
+  "ausgeworfen": "ejected",
+  "ausgeworfen – der USB-Stick kann jetzt entfernt werden": "ejected – you can now remove the USB stick",
+  "CD wechseln": "Change CD",
+  "Diskette wechseln": "Change floppy disk",
+  "Im Laufwerk:": "In the drive:",
+  "Im Laufwerk A:": "In drive A:",
+  "im Laufwerk": "in the drive",
+  "Diskettenlaufwerk A:": "Floppy drive A:",
+  "Tipp: Wechseln, sobald das Spiel nach der nächsten Diskette fragt – dann Enter drücken.": "Tip: Change it as soon as the game asks for the next floppy disk – then press Enter.",
+  "Das Spiel ist beendet. Der USB-Stick kann jetzt entfernt werden.": "The game has ended. You can now remove the USB stick.",
+  "Die CD ließ sich nicht lesen.": "The CD couldn't be read.",
+  "Das CD-Abbild ist kürzer als in der CUE angegeben – es fehlen Spuren.": "The CD image is shorter than the CUE says – tracks are missing.",
+  "Diese Datei kann die Dave Box nicht verwenden. Erlaubt sind Ordner, ZIP/7z, CD- und Disketten-Abbilder.": "The Dave Box can't use this file. Allowed are folders, ZIP/7z, CD and floppy disk images.",
+  "Das CD-Abbild ließ sich nicht lesen. Es wird trotzdem eingelegt.": "The CD image couldn't be read. It will be inserted anyway.",
+  "Die Diskette ließ sich nicht lesen.": "The floppy disk couldn't be read.",
+  "Das sieht nach einem Windows-Spiel aus. Die Dave Box ist für DOS-Spiele gemacht – es startet wahrscheinlich nicht.": "This looks like a Windows game. The Dave Box is made for DOS games – it probably won't start.",
+  "Das Spiel muss erst installiert werden. Die Dave Box startet dafür das Installationsprogramm.": "The game has to be installed first. The Dave Box runs the install program for that.",
+  "Kein Startprogramm gefunden. Bitte selbst eins auswählen.": "No start program found. Please choose one yourself.",
+  "Neues Spiel": "New game",
+  "Verbinden": "Connect",
+  "Trennen": "Disconnect",
+  "Vergessen": "Forget",
+  "Suchen": "Search",
+  "An": "On",
+  "Aus": "Off",
+  "WLAN aus": "Wi-Fi off",
+  "WLAN: nicht verbunden": "Wi-Fi: not connected",
+  "Bluetooth aus": "Bluetooth off",
+  "Bluetooth an": "Bluetooth on",
+  "Verborgenes Netz …": "Hidden network …",
+  "Verborgenes Netz": "Hidden network",
+  "Netz vergessen": "Forget network",
+  "WLAN ist ausgeschaltet.": "Wi-Fi is turned off.",
+  "Nicht verbunden": "Not connected",
+  "Schalte das WLAN ein, um Netze zu sehen.": "Turn on Wi-Fi to see networks.",
+  "Keine Netze gefunden.": "No networks found.",
+  "Verbunden": "Connected",
+  "Gespeichert": "Saved",
+  "offen": "open",
+  "Suche Netze …": "Searching for networks …",
+  "Netzwerkname (SSID)": "Network name (SSID)",
+  "Kennwort (leer lassen, wenn offen)": "Password (leave empty if the network is open)",
+  "Kennwort für „": "Password for “",
+  "Meist steht es auf der Unterseite des Routers („WLAN-Netzwerkschlüssel“).": "It's usually printed on the bottom of the router (“Wi-Fi key”).",
+  "WLAN-Kennwort": "Wi-Fi password",
+  "Neues Gerät? Erst in den Kopplungsmodus bringen (meist Knopf gedrückt halten, bis die Lampe blinkt), dann „Suchen“.": "New device? Put it in pairing mode first (usually hold a button until the light blinks), then press “Search”.",
+  "Gerät entfernen": "Remove device",
+  "Kein Bluetooth gefunden.": "No Bluetooth found.",
+  "Bluetooth ist ausgeschaltet.": "Bluetooth is turned off.",
+  "Kein Gerät verbunden": "No device connected",
+  "1 Gerät verbunden": "1 device connected",
+  "Schalte Bluetooth ein, um Geräte zu sehen.": "Turn on Bluetooth to see devices.",
+  "Keine Geräte gefunden. Gerät in den Kopplungsmodus bringen und „Suchen“ drücken.": "No devices found. Put your device in pairing mode and press “Search”.",
+  "Gekoppelt": "Paired",
+  "Suche Geräte … (ca. 8 Sekunden)": "Searching for devices … (about 8 seconds)",
+  "Gamepad": "Gamepad",
+  "Kopfhörer": "Headphones",
+  "Lautsprecher": "Speaker",
+  "Tastatur": "Keyboard",
+  "Telefon": "Phone",
+  "Computer": "Computer",
+  "Kopple …": "Pairing …",
+  "Kein Netz gewählt.": "No network selected.",
+  "Das Netz ist nicht mehr zu sehen.": "The network can't be seen anymore.",
+  "Das Kennwort stimmt nicht.": "The password is wrong.",
+  "Verbinden hat nicht geklappt.": "Couldn't connect.",
+  "Ungültiges Gerät.": "Invalid device.",
+  "Gerät nicht gefunden.": "Device not found.",
+  "Das Gerät hat das Koppeln abgelehnt. Ist es im Kopplungsmodus?": "The device refused to pair. Is it in pairing mode?",
+  "Das Gerät hat nicht geantwortet. Ist es im Kopplungsmodus?": "The device didn't answer. Is it in pairing mode?",
+  "Gekoppelt, aber die Verbindung klappt noch nicht. Gerät einmal aus- und einschalten.": "Paired, but it won't connect yet. Turn the device off and on again.",
+  "Unbekannte Aktion.": "Unknown action.",
+  "Klappt mit allen DOS-Spielen, die ein IPX-Netzwerkspiel haben – z.B. Doom, Duke Nukem 3D, Warcraft II, Command & Conquer, Descent, Heretic, Rise of the Triad. Im Spiel dann „Mehrspieler“ → „IPX“ bzw. „Netzwerk“ wählen.": "Works with every DOS game that has an IPX network mode – e.g. Doom, Duke Nukem 3D, Warcraft II, Command & Conquer, Descent, Heretic, Rise of the Triad. In the game, choose “Multiplayer” → “IPX” or “Network”.",
+  "🖧 LAN-Party ist offen – andere Dave Boxen im Netz sehen dich und können mitspielen. Im Spiel „Mehrspieler → IPX/Netzwerk“ wählen.": "🖧 LAN party is open – other Dave Boxes on the network can see you and join in. In the game, choose “Multiplayer → IPX/Network”.",
+  "Zusammen spielen wie auf einer LAN-Party.": "Play together like at a LAN party.",
+  "Alle Dave Boxen im selben Netz (WLAN oder Kabel) finden sich von selbst.": "All Dave Boxes on the same network (Wi-Fi or cable) find each other automatically.",
+  "Offene Spiele im Netz": "Open games on the network",
+  "Suche nach anderen Dave Boxen …": "Looking for other Dave Boxes …",
+  "Selbst ein Spiel eröffnen": "Host a game yourself",
+  "Freunde übers Internet?": "Friends over the internet?",
+  "Mit dem Freunde-Netz klappt die LAN-Party auch quer durch Deutschland.": "With the friends network, the LAN party works across the whole country.",
+  "Freunde-Netz ›": "Friends network ›",
+  "Über IP-Adresse mitspielen (für Bastler mit Portfreigabe)": "Join by IP address (for tinkerers with port forwarding)",
+  "IP-Adresse, z.B. 192.168.178.42": "IP address, e.g. 192.168.178.42",
+  "Wer eröffnet, muss dafür im Router den UDP-Port 21213 zu seiner Dave Box weiterleiten.": "Whoever hosts has to forward UDP port 21213 to their Dave Box in the router.",
+  "Noch keine DOS-Spiele in der Dave Box.": "No DOS games in the Dave Box yet.",
+  "Eröffnen": "Host",
+  "🌍 Freunde-Netz": "🌍 Friends network",
+  "offen seit gerade eben": "open just now",
+  "▶ Mitspielen": "▶ Join",
+  "Mitspielen": "Join",
+  "Spiel fehlt": "Game missing",
+  "Dieses Spiel ist in deiner Dave Box nicht drin.": "This game isn't in your Dave Box.",
+  "Spiel nicht gefunden.": "Game not found.",
+  "ScummVM-Spiele haben keinen Netzwerk-Modus.": "ScummVM games have no network mode.",
+  "Dieses Spiel gibt es in deiner Dave Box nicht.": "This game isn't in your Dave Box.",
+  "Das ist keine gültige IP-Adresse (Beispiel: 192.168.178.42).": "That's not a valid IP address (example: 192.168.178.42).",
+  "Wartet auf Freischaltung": "Waiting for approval",
+  "Netz nicht gefunden – ID prüfen": "Network not found – check the ID",
+  "Fehler im Netzwerk-Dienst": "Error in the network service",
+  "ZeroTier ist zu alt": "ZeroTier is too old",
+  "Mit Freunden übers Internet spielen.": "Play with friends over the internet.",
+  "Das Freunde-Netz verbindet eure Dave Boxen, als stünden sie im selben Zimmer – ohne Router-Gefummel. Danach findet die LAN-Party eure Spiele ganz von selbst.": "The friends network connects your Dave Boxes as if they were in the same room – no fiddling with the router. Then the LAN party finds your games all by itself.",
+  "Technik: ZeroTier (kostenlos für kleine Gruppen).": "Technology: ZeroTier (free for small groups).",
+  "Meine Freunde-Netze": "My friends networks",
+  "Netz-ID (16 Zeichen), z.B. a0b1c2d3e4f56789": "Network ID (16 characters), e.g. a0b1c2d3e4f56789",
+  "Beitreten": "Join",
+  "So legt ihr ein Freunde-Netz an (einmalig, ca. 3 Minuten)": "How to set up a friends network (once, about 3 minutes)",
+  "Einer aus eurer Gruppe meldet sich am PC oder Handy kostenlos auf": "One person in your group signs up for free on a PC or phone at",
+  "an.": ".",
+  "Dort auf": "There, click",
+  "„Create A Network“": "“Create A Network”",
+  "klicken. Die": ". The",
+  "(16 Zeichen) ist eure Netz-ID.": "(16 characters) is your network ID.",
+  "Die Netz-ID an alle Freunde schicken. Jeder trägt sie hier in seiner Dave Box ein und klickt „Beitreten“.": "Send the network ID to all your friends. Everyone enters it here in their Dave Box and clicks “Join”.",
+  "Auf my.zerotier.com unter": "On my.zerotier.com, under",
+  "„Members“": "“Members”",
+  "bei jeder Dave Box den Haken bei": ", tick",
+  "„Auth“": "“Auth”",
+  "setzen. Welche Box welche ist, seht ihr an der": "for every Dave Box. You can tell which box is which by the",
+  "Box-Adresse": "Box address",
+  "oben.": "shown above.",
+  "Zur LAN-Party": "To the LAN party",
+  "Der Freunde-Netz-Dienst (ZeroTier) läuft auf dieser Dave Box nicht.": "The friends network service (ZeroTier) isn't running on this Dave Box.",
+  "Daran erkennt ihr diese Dave Box beim Freischalten.": "Use this to recognize this Dave Box when approving it.",
+  "Noch in keinem Freunde-Netz. Netz-ID unten eintragen.": "Not in any friends network yet. Enter a network ID below.",
+  "Verlassen": "Leave",
+  "auf my.zerotier.com unter „Members“ den Haken bei „Auth“ setzen": "on my.zerotier.com, under “Members”, tick “Auth”",
+  "Der ZeroTier-Dienst ist nicht eingerichtet (Schlüssel fehlt).": "The ZeroTier service isn't set up (key missing).",
+  "Die Netz-ID hat 16 Zeichen (Ziffern 0–9 und Buchstaben a–f), z.B. a0b1c2d3e4f56789.": "The network ID has 16 characters (digits 0–9 and letters a–f), e.g. a0b1c2d3e4f56789.",
+  "Ungültige Netz-ID.": "Invalid network ID.",
+  "Fernwartung (SSH)": "Remote access (SSH)",
+  "Fernwartung per SSH.": "Remote access via SSH.",
+  "Damit kann man sich vom PC aus über das Heimnetz auf diese Dave Box einloggen – zum Beispiel, damit Claude hier nach dem Rechten sieht oder Neues einbaut.": "This lets you log in to this Dave Box from a PC on your home network – for example, so Claude can check on things or add new features.",
+  "Anmeldung nur mit dem Schlüssel des eingerichteten PCs – ein Passwort gibt es nicht.": "Login only works with the key of the PC that was set up – there is no password.",
+  "Nicht verfügbar": "Not available",
+  "Fernwartung gibt es nur auf der Dave Box selbst, nicht in der Vorschau am PC.": "Remote access is only available on the Dave Box itself, not in the PC preview.",
+  "Am PC eingeben": "Type on your PC",
+  "SSH-Dienst läuft": "SSH service is running",
+  "SSH-Dienst ist aus": "SSH service is off",
+  "noch keine Netzwerk-Adresse": "no network address yet",
+  "Er wird beim Einrichten des SD-Images eingeschaltet (pi_ssh_einrichten.sh).": "It gets turned on when the SD image is set up (pi_ssh_einrichten.sh).",
+  "bereit": "ready",
+  "Mit eingerichtetem Kurznamen am PC einfach: ssh davebox": "With the shortcut name set up on your PC, simply: ssh davebox",
+  "Normal": "Normal",
+  "90° rechts": "90° right",
+  "Kopfüber": "Upside down",
+  "90° links": "90° left",
+  "Bildschirm & Touch.": "Display & touch.",
+  "Hier siehst du, welcher Bildschirm an der Dave Box hängt, und kannst ihn drehen und den Touchscreen genau einstellen.": "Here you can see which display is connected to the Dave Box, rotate it and fine-tune the touchscreen.",
+  "Touch funktioniert überall wie die Maus: tippen = klicken, zweimal tippen = Doppelklick, lange drücken = Menü, wischen = blättern.": "Touch works like the mouse everywhere: tap = click, tap twice = double-click, long press = menu, swipe = scroll.",
+  "Suche Bildschirme …": "Looking for displays …",
+  "Bildschirm-Einstellungen gibt es nur auf der Dave Box selbst.": "Display settings are only available on the Dave Box itself.",
+  "Vorschau am PC:": "PC preview:",
+  "Die Werte stammen von einem nachgebauten Raspberry Pi (Touch Display 2 an DSI, Waveshare 7″ HDMI mit USB-Touch). Änderungen landen nur dort.": "These values come from a simulated Raspberry Pi (Touch Display 2 on DSI, Waveshare 7″ HDMI with USB touch). Changes only go there.",
+  "Demo zurücksetzen": "Reset demo",
+  "Die Einrichtung ist auf dieser Box nicht installiert – anzeigen geht, ändern nicht. (Beim Bau des SD-Images: werkzeuge/pi/anzeige/installieren.sh)": "The setup isn't installed on this box – you can view, but not change. (When building the SD image: werkzeuge/pi/anzeige/installieren.sh)",
+  "Gespeichert. Wirkt nach einem Neustart der Dave Box.": "Saved. Takes effect after restarting the Dave Box.",
+  "Jetzt neu starten": "Restart now",
+  "Erkannte Bildschirme": "Detected displays",
+  "Kein Bildschirm gemeldet. Ein DSI-Display (Flachbandkabel) erscheint erst, wenn unten sein Modell gewählt und neu gestartet wurde.": "No display reported. A DSI display (ribbon cable) only shows up after you choose its model below and restart.",
+  "ohne Touch": "no touch",
+  "Touchscreen": "Touchscreen",
+  "Touch kalibrieren": "Calibrate touch",
+  "Kalibrierung zurücksetzen": "Reset calibration",
+  "Kein Touchscreen gefunden – bedienen mit Maus oder Gamepad.": "No touchscreen found – use a mouse or gamepad.",
+  "Mehrfinger": "multi-touch",
+  "ein Finger": "single touch",
+  "nicht kalibriert": "not calibrated",
+  "Drehung": "Rotation",
+  "Display-Modell": "Display model",
+  "(für Displays am Flachbandkabel nötig)": "(needed for displays on a ribbon cable)",
+  "Übernehmen": "Apply",
+  "Automatisch erkennen": "Detect automatically",
+  "nicht empfohlen": "not recommended",
+  "config.txt: keine Zusatz-Overlays (HDMI braucht keine).": "config.txt: no extra overlays (HDMI doesn't need any).",
+  "Nochmal": "Try again",
+  "Die Punkte passen nicht zusammen. Bitte nochmal.": "The points don't match up. Please try again.",
+  "Der Touchscreen sitzt schon genau. Du kannst trotzdem übernehmen.": "The touchscreen is already accurate. You can still apply.",
+  "Fertig! Tippe zum Ausprobieren irgendwo hin – der gelbe Punkt zeigt, wo der Finger künftig landet.": "Done! Tap anywhere to try it out – the yellow dot shows where your finger will land from now on.",
+  "Die Bildschirm-Einrichtung ist auf dieser Box nicht installiert (werkzeuge/pi/anzeige/installieren.sh).": "The display setup isn't installed on this box (werkzeuge/pi/anzeige/installieren.sh).",
+  "unbekannter Fehler": "unknown error",
+  "Die Einrichtung ist fehlgeschlagen.": "The setup failed.",
+  "Bildschirm-Einstellungen gibt es nur auf der Dave Box.": "Display settings are only available on the Dave Box.",
+  "Ungültige Kalibrierung.": "Invalid calibration.",
+  "Port muss dsi0 oder dsi1 sein.": "Port must be dsi0 or dsi1.",
+  "Drehung muss 0, 90, 180 oder 270 sein.": "Rotation must be 0, 90, 180 or 270.",
+  "Die Kalibrierung braucht 6 Zahlen.": "The calibration needs 6 numbers.",
+  "Die Messpunkte passen nicht zusammen – bitte nochmal genau tippen.": "The measured points don't match up – please tap precisely again.",
+  "Matrix nicht umkehrbar": "Matrix can't be inverted",
+  "Raspberry Pi Touch Display (7″, 1. Generation)": "Raspberry Pi Touch Display (7″, 1st generation)",
+  "Raspberry Pi Monitor (15,6″, ohne Touch)": "Raspberry Pi Monitor (15.6″, no touch)",
+  "HDMI-Monitor mit USB-Touch (allgemein)": "HDMI monitor with USB touch (generic)",
+  "3,5″ SPI-Display mit XPT2046 (Waveshare 3.5″ (A), ‚MHS35‘, Kuman …)": "3.5″ SPI display with XPT2046 (Waveshare 3.5″ (A), ‘MHS35’, Kuman …)",
+  "Am Pi 5 wird das Display am Port DISP1 per display_auto_detect=1 erkannt. An DISP0 die Zeile mit ',dsi0' setzen und display_auto_detect entfernen. Das Overlay hat keinen rotation-Parameter: Drehung über Compositor + Touch-Matrix.": "On the Pi 5 the display on port DISP1 is detected via display_auto_detect=1. On DISP0, set the line with ',dsi0' and remove display_auto_detect. The overlay has no rotation parameter: rotation via compositor + touch matrix.",
+  "Panel ist hochkant (720×1280). Für die Dave Box (Querformat) Drehung 90° oder 270° wählen. Wird nicht automatisch erkannt – Overlay muss gesetzt werden (Skript: --modell rpi-touch-display-2-7).": "The panel is portrait (720×1280). For the Dave Box (landscape), choose rotation 90° or 270°. Not detected automatically – the overlay has to be set (script: --modell rpi-touch-display-2-7).",
+  "Gleiche Auflösung wie die 7″-Version – das Skript kann 5″ und 7″ nicht unterscheiden; Modell in den Einstellungen wählen.": "Same resolution as the 7″ version – the script can't tell 5″ and 7″ apart; choose the model in the settings.",
+  "Waveshare hat mehrere Generationen. Neuere ‚DSI-TOUCH‘-Modelle nutzen vc4-kms-dsi-waveshare-panel-v2 mit eigenem Größennamen (z. B. 5_0_inch_a) – im Zweifel die Zeile von der Waveshare-Wiki-Seite des genauen Modells übernehmen.": "Waveshare has several generations. Newer ‘DSI-TOUCH’ models use vc4-kms-dsi-waveshare-panel-v2 with their own size name (e.g. 5_0_inch_a) – if in doubt, copy the line from the Waveshare wiki page for the exact model.",
+  "Das ist das beliebteste Waveshare-DSI-Display für Retro-Kisten (1024×600 passt gut zu 4:3-Spielen mit Rand). Neuere Revision ‚7-DSI-TOUCH-C‘: dtoverlay=vc4-kms-dsi-waveshare-panel-v2,7_0_inch_c.": "This is the most popular Waveshare DSI display for retro boxes (1024×600 suits 4:3 games with borders). Newer revision ‘7-DSI-TOUCH-C’: dtoverlay=vc4-kms-dsi-waveshare-panel-v2,7_0_inch_c.",
+  "Verhält sich wie das offizielle Touch Display 1 und nutzt dessen Overlay.": "Behaves like the official Touch Display 1 and uses its overlay.",
+  "Braucht am Pi 5 ein 22-auf-15-Pin-DSI-Kabel passend zum Port (DISP0/DISP1). Variante (E) mit 4 Lanes: 10_1_inchE_4lane.": "On the Pi 5 it needs a 22-to-15-pin DSI cable matching the port (DISP0/DISP1). Variant (E) with 4 lanes: 10_1_inchE_4lane.",
+  "Die alte Anleitung mit hdmi_cvt/hdmi_group gilt nur für den Legacy-Treiber. Unter KMS reicht die EDID; nur wenn das Bild fehlt, den cmdline-Zusatz setzen. Touch-USB-Kabel an den Pi, sonst kein Touch.": "The old instructions with hdmi_cvt/hdmi_group only apply to the legacy driver. Under KMS the EDID is enough; only set the cmdline addition if there's no picture. Connect the touch USB cable to the Pi, otherwise no touch.",
+  "Achtung: Das ältere ‚5inch HDMI LCD‘ ohne (B) hat resistiven Touch (XPT2046) über die GPIO-Leiste – dann zusätzlich dtoverlay=ads7846,… wie beim SPI-Display.": "Note: the older ‘5inch HDMI LCD’ without (B) has resistive touch (XPT2046) via the GPIO header – then also add dtoverlay=ads7846,… like with the SPI display.",
+  "Passt mit 1280×800 fast genau zur Dave-Box-Oberfläche (1280×720).": "At 1280×800 it fits the Dave Box interface (1280×720) almost exactly.",
+  "Kein Touch – Bedienung mit Maus/Gamepad. Ton kommt über HDMI.": "No touch – use a mouse/gamepad. Sound comes through HDMI.",
+  "Fast alle USB-Touchscreens melden sich als HID-Multitouch und laufen ohne Zusatztreiber. Erkannt wird jedes Eingabegerät mit INPUT_PROP_DIRECT und ABS_MT_POSITION_X/Y. Bei zwei Bildschirmen muss der Touch dem richtigen Ausgang zugeordnet werden (Skript schreibt das in die Sitzungsdatei).": "Almost all USB touchscreens report as HID multitouch and work without extra drivers. Any input device with INPUT_PROP_DIRECT and ABS_MT_POSITION_X/Y is detected. With two displays, the touch has to be assigned to the right output (the script writes this to the session file).",
+  "Nur der Vollständigkeit halber: Über SPI schafft das Display nur wenige Bilder pro Sekunde – für Spiele ungeeignet. Die Hersteller-Overlays (waveshare35a, LCD-show) sind für den alten fbtft-Weg gebaut; am Pi 5 mit KMS das piscreen-Overlay (ILI9486) oder mipi-dbi-spi nehmen. Wird nicht automatisch eingerichtet.": "Just for completeness: over SPI the display manages only a few frames per second – not suitable for games. The manufacturer overlays (waveshare35a, LCD-show) are built for the old fbtft way; on the Pi 5 with KMS use the piscreen overlay (ILI9486) or mipi-dbi-spi. Not set up automatically.",
+  "Gerade ist keine Diskette eingelegt.": "There's no floppy disk inserted right now.",
+  "Diese Diskette gibt es nicht.": "That floppy disk doesn't exist.",
+  "Gerade ist keine CD eingelegt.": "There's no CD inserted right now.",
+  "Diese CD gibt es nicht.": "That CD doesn't exist.",
+  "Die Diskette ließ sich nicht wechseln. Im Spiel geht es auch mit Strg + F4.": "Couldn't switch the floppy disk. In the game you can also press Ctrl + F4.",
+  "Die CD ließ sich nicht wechseln. Im Spiel geht es auch mit Strg + F4.": "Couldn't switch the CD. In the game you can also press Ctrl + F4.",
+  "Es läuft schon ein Spiel.": "A game is already running.",
+  "Es läuft gerade schon ein Spiel.": "A game is already running.",
+  "Ein Spiel": "A game",
+  "Das Spiel": "The game",
+  "Für dieses Spiel braucht die Dave Box Windows 3.11. Bitte zuerst im Dave-Menü „Windows 3.11 einrichten“ wählen.": "This game needs Windows 3.11 on the Dave Box. Please choose “Set up Windows 3.11” in the Dave menu first.",
+  "ScummVM fehlt in dieser Dave Box.": "ScummVM is missing from this Dave Box.",
+  "Die Spieldateien fehlen.": "The game files are missing.",
+  "Lese die CD für ScummVM …": "Reading the CD for ScummVM …",
+  "Frage ScummVM …": "Asking ScummVM …",
+  "ScummVM kennt diese Ausgabe noch nicht genau. Es kann sein, dass sie (noch) nicht startet.": "ScummVM doesn't know this edition exactly yet. It might not start (yet).",
+  "Windows 3.11 ist schon eingerichtet.": "Windows 3.11 is already set up.",
+  "Windows 3.11 einrichten": "Set up Windows 3.11",
+  "Kopiere Windows-Dateien": "Copying Windows files",
+  "Bitte die Windows-Disketten (Abbilder) oder einen Ordner mit den Windows-Dateien wählen.": "Please choose the Windows floppy disks (images) or a folder with the Windows files.",
+  "In den Dateien ist kein Windows-Setup (SETUP.EXE). Sind das die Windows-3.11-Disketten?": "There's no Windows setup (SETUP.EXE) in these files. Are these the Windows 3.11 floppy disks?",
+  "Starte Windows-Setup …": "Starting Windows Setup …",
+  "USB-Stick nicht gefunden.": "USB stick not found.",
+  "Ungültiger Pfad.": "Invalid path.",
+  "Dieser Speicherort ist nicht mehr da (USB-Stick abgezogen?).": "This storage location is gone (USB stick unplugged?).",
+  "Nichts ausgewählt.": "Nothing selected.",
+  "Gerade läuft ein Programm von hier. Bitte erst beenden.": "A program from here is running right now. Please quit it first.",
+  "Der ganze Speicherort lässt sich nicht löschen.": "You can't delete the whole storage location.",
+  "Löschen ging nicht.": "Couldn't delete.",
+  "Unbekannte Aufgabe": "Unknown task",
+  "Ungültig": "Invalid",
+  "Ungültige Spiel-ID.": "Invalid game ID.",
+  "Spiel prüfen": "Checking game",
+  "Schaue mir die Dateien an …": "Looking at the files …",
+  "Schaue nach dem Originaltitel …": "Looking up the original title …",
+  "Achtung: Auf der Dave Box ist dafür kaum noch Platz.": "Careful: there's hardly enough space left on the Dave Box for this.",
+  "Ungültiger Name.": "Invalid name.",
+  "Die Prüfung ist abgelaufen. Bitte das Spiel noch einmal auswählen.": "The check has expired. Please select the game again.",
+  "Lege die Spieldateien ab …": "Putting the game files in place …",
+  "Kopiere Spieldateien": "Copying game files",
+  "Kopiere Installationsdateien": "Copying installation files",
+  "Starte das Installationsprogramm …": "Starting the installer …",
+  "Für dieses Spiel kennt die Dave Box kein Installationsprogramm.": "The Dave Box doesn't know an installer for this game.",
+  "Die Installationsdateien sind nicht mehr da. Bitte das Spiel entfernen und neu hinzufügen.": "The installation files are gone. Please remove the game and add it again.",
+  "Für dieses Spiel gibt es kein Setup.": "There's no setup for this game.",
+  "Dieses Spiel gibt es bei scummvm.org nicht (mehr).": "This game isn't available on scummvm.org (any more).",
+  "Kein Bild": "No picture",
+  "Freeware von scummvm.org": "Freeware from scummvm.org",
+  "Freeware von scummvm.org · auch auf Deutsch": "Freeware from scummvm.org · also in German",
+  "Bitte mindestens eine Datei auswählen.": "Please select at least one file.",
+  "Packe aus und sortiere ein …": "Unpacking and sorting …",
+  "Zum Spiel dazuladen": "Download extras for the game",
+  "Von scummvm.org laden": "Download from scummvm.org",
+  "Von Archive.org laden": "Download from Archive.org",
+  "Handbuch (Scans)": "Manual (scans)",
+  "Packung & Scans": "Box & scans",
+  "Suche ein Cover …": "Looking for a cover …",
+  "Kein passendes Cover gefunden.": "No matching cover found.",
+  "Keine Demo gewählt.": "No demo selected.",
+  "Demoszene einbinden": "Add demoscene",
+  "Die berühmteste PC-Demo überhaupt.": "The most famous PC demo of all time.",
+  "Der erste große Wurf von Future Crew.": "Future Crew's first big hit.",
+  "Frühe Future-Crew-Demo voller Effekte.": "Early Future Crew demo packed with effects.",
+  "Von Triton – den Machern von FastTracker.": "By Triton – the makers of FastTracker.",
+  "Der spanische Klassiker.": "The Spanish classic.",
+  "Stimmungsvolle Bilder und Musik.": "Atmospheric pictures and music.",
+  "Ruhige, schwebende Effekte.": "Calm, floating effects.",
+  "Finnische Demo-Kunst.": "Finnish demo art.",
+  "Schräg, bunt und künstlerisch.": "Quirky, colorful and artistic.",
+  "Saftige Farben, treibende Musik.": "Juicy colors, driving music.",
+  "Eine Reise zu den Sternen.": "A journey to the stars.",
+  "Flug durch eine 3D-Welt.": "A flight through a 3D world.",
+  "Der Roboter ist zurück.": "The robot is back.",
+  "Völlig verrückt und lustig.": "Totally crazy and funny.",
+  "Noch mehr Unsinn mit Stil.": "Even more nonsense – with style.",
+  "Wild zusammengeschnittene Kunst.": "Wildly cut-together art.",
+  "Elegante Effekte mit Gefühl.": "Elegant effects with feeling.",
+  "Das Musikprogramm der Szene.": "The scene's music program.",
+  "Tracker für ausgefeilte Stücke.": "A tracker for sophisticated tunes.",
+  "Der Tracker von Future Crew.": "Future Crew's tracker.",
+  "Updates": "Updates",
+  "Ich schaue bei GitHub nach": "Checking GitHub",
+  "Installiert:": "Installed:",
+  "Installiert": "Installed",
+  "Die Dave Box ist auf dem neuesten Stand.": "Dave Box is up to date.",
+  "Es gibt 1 Update:": "There is 1 update:",
+  "Jetzt aktualisieren": "Update now",
+  "Am PC wird nicht aktualisiert – das ist der Entwicklungsordner.": "No updates on the PC – this is the development folder.",
+  "Auf der Box wurde am Code etwas geändert – Update abgebrochen, damit nichts verloren geht.": "The code on this box was changed – update stopped so nothing gets lost.",
+  "Die Dave Box startet danach kurz neu. Spiele und Spielstände bleiben.": "Dave Box restarts briefly afterwards. Games and saves stay.",
+  "Update wird geladen": "Downloading update",
+  "Fertig! Die Dave Box startet neu": "Done! Dave Box is restarting",
+  "schaue nach": "checking",
+  "aktuell": "up to date",
+  "offline": "offline",
+  "1 Update da": "1 update available",
+  "Diese Dave Box ist kein Git-Klon – Updates gehen hier nicht.": "This Dave Box is not a Git clone – updates don't work here.",
+  "GitHub ist gerade nicht erreichbar.": "GitHub can't be reached right now.",
+  "Kein Zugang zu GitHub (Update-Zugang eingerichtet?).": "No access to GitHub (is update access set up?).",
+  "Erst das Spiel beenden, dann aktualisieren.": "Quit the game first, then update.",
+  "Erst warten, bis die Downloads fertig sind.": "Wait until the downloads are finished.",
+  "Das Update läuft schon.": "The update is already running.",
+  "Dave Box speaks English.": "Dave Box speaks English."
+ },
+ "muster": [
+  [
+   "(Shooter|Strategie|Adventure|Action|Horror|Aufbauspiel|Knobelspiel|Jump ’n’ Run|Rennspiel|Sport|Rollenspiel|Simulation|Lernspiel|Prügelspiel|Flugsimulation|Brettspiel|Kasino|Sammlung|Beat ’em up|Shoot ’em up|Schleichspiel|Musik|Quiz|Sandbox|Lebenssimulation|Partyspiel|Fahrzeugsimulation|Flipper|Kartenspiel), (Shooter|Strategie|Adventure|Action|Horror|Aufbauspiel|Knobelspiel|Jump ’n’ Run|Rennspiel|Sport|Rollenspiel|Simulation|Lernspiel|Prügelspiel|Flugsimulation|Brettspiel|Kasino|Sammlung|Beat ’em up|Shoot ’em up|Schleichspiel|Musik|Quiz|Sandbox|Lebenssimulation|Partyspiel|Fahrzeugsimulation|Flipper|Kartenspiel), (Shooter|Strategie|Adventure|Action|Horror|Aufbauspiel|Knobelspiel|Jump ’n’ Run|Rennspiel|Sport|Rollenspiel|Simulation|Lernspiel|Prügelspiel|Flugsimulation|Brettspiel|Kasino|Sammlung|Beat ’em up|Shoot ’em up|Schleichspiel|Musik|Quiz|Sandbox|Lebenssimulation|Partyspiel|Fahrzeugsimulation|Flipper|Kartenspiel)",
+   "$1, $2, $3"
+  ],
+  [
+   "(Shooter|Strategie|Adventure|Action|Horror|Aufbauspiel|Knobelspiel|Jump ’n’ Run|Rennspiel|Sport|Rollenspiel|Simulation|Lernspiel|Prügelspiel|Flugsimulation|Brettspiel|Kasino|Sammlung|Beat ’em up|Shoot ’em up|Schleichspiel|Musik|Quiz|Sandbox|Lebenssimulation|Partyspiel|Fahrzeugsimulation|Flipper|Kartenspiel), (Shooter|Strategie|Adventure|Action|Horror|Aufbauspiel|Knobelspiel|Jump ’n’ Run|Rennspiel|Sport|Rollenspiel|Simulation|Lernspiel|Prügelspiel|Flugsimulation|Brettspiel|Kasino|Sammlung|Beat ’em up|Shoot ’em up|Schleichspiel|Musik|Quiz|Sandbox|Lebenssimulation|Partyspiel|Fahrzeugsimulation|Flipper|Kartenspiel)",
+   "$1, $2"
+  ],
+  [
+   "(\\d+) Dateien und (\\d+) Ordner \\(mit allem darin\\) – (.+) und (\\d+) weitere – vom Stick „(.+?)“ löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete $1 files and $2 folders (with everything in them) – $3 and $4 more – from the stick “$5”? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "(\\d+) Dateien und (\\d+) Ordner \\(mit allem darin\\) – (.+) und (\\d+) weitere – aus dem Eingang löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete $1 files and $2 folders (with everything in them) – $3 and $4 more – from the Inbox? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "(\\d+) Dateien und 1 Ordner \\(mit allem darin\\) – (.+) und (\\d+) weitere – vom Stick „(.+?)“ löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete $1 files and 1 folder (with everything in it) – $2 and $3 more – from the stick “$4”? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "1 Datei und (\\d+) Ordner \\(mit allem darin\\) – (.+) und (\\d+) weitere – vom Stick „(.+?)“ löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete 1 file and $1 folders (with everything in them) – $2 and $3 more – from the stick “$4”? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "(\\d+) Dateien und 1 Ordner \\(mit allem darin\\) – (.+) und (\\d+) weitere – aus dem Eingang löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete $1 files and 1 folder (with everything in it) – $2 and $3 more – from the Inbox? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "1 Datei und (\\d+) Ordner \\(mit allem darin\\) – (.+) und (\\d+) weitere – aus dem Eingang löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete 1 file and $1 folders (with everything in them) – $2 and $3 more – from the Inbox? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "1 Datei und 1 Ordner \\(mit allem darin\\) – (.+) und (\\d+) weitere – vom Stick „(.+?)“ löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete 1 file and 1 folder (with everything in it) – $1 and $2 more – from the stick “$3”? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "1 Datei und 1 Ordner \\(mit allem darin\\) – (.+) und (\\d+) weitere – aus dem Eingang löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete 1 file and 1 folder (with everything in it) – $1 and $2 more – from the Inbox? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "(\\d+) Ordner \\(mit allem darin\\) – (.+) und (\\d+) weitere – vom Stick „(.+?)“ löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete $1 folders (with everything in them) – $2 and $3 more – from the stick “$4”? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "(\\d+) Dateien und (\\d+) Ordner \\(mit allem darin\\) – (.+) – vom Stick „(.+?)“ löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete $1 files and $2 folders (with everything in them) – $3 – from the stick “$4”? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "(\\d+) Ordner \\(mit allem darin\\) – (.+) und (\\d+) weitere – aus dem Eingang löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete $1 folders (with everything in them) – $2 and $3 more – from the Inbox? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "(\\d+) Dateien und (\\d+) Ordner \\(mit allem darin\\) – (.+) – aus dem Eingang löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete $1 files and $2 folders (with everything in them) – $3 – from the Inbox? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "(\\d+) Dateien und 1 Ordner \\(mit allem darin\\) – (.+) – vom Stick „(.+?)“ löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete $1 files and 1 folder (with everything in it) – $2 – from the stick “$3”? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "1 Datei und (\\d+) Ordner \\(mit allem darin\\) – (.+) – vom Stick „(.+?)“ löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete 1 file and $1 folders (with everything in them) – $2 – from the stick “$3”? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "(\\d+) Dateien und 1 Ordner \\(mit allem darin\\) – (.+) – aus dem Eingang löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete $1 files and 1 folder (with everything in it) – $2 – from the Inbox? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "1 Datei und (\\d+) Ordner \\(mit allem darin\\) – (.+) – aus dem Eingang löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete 1 file and $1 folders (with everything in them) – $2 – from the Inbox? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "1 Datei und 1 Ordner \\(mit allem darin\\) – (.+) – vom Stick „(.+?)“ löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete 1 file and 1 folder (with everything in it) – $1 – from the stick “$2”? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "1 Datei und 1 Ordner \\(mit allem darin\\) – (.+) – aus dem Eingang löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete 1 file and 1 folder (with everything in it) – $1 – from the Inbox? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "(\\d+) Ordner \\(mit allem darin\\) – (.+) – vom Stick „(.+?)“ löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete $1 folders (with everything in them) – $2 – from the stick “$3”? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "(\\d+) Dateien – (.+) und (\\d+) weitere – vom Stick „(.+?)“ löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete $1 files – $2 and $3 more – from the stick “$4”? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "(\\d+) Ordner \\(mit allem darin\\) – (.+) – aus dem Eingang löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete $1 folders (with everything in them) – $2 – from the Inbox? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "(\\d+) Dateien – (.+) und (\\d+) weitere – aus dem Eingang löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete $1 files – $2 and $3 more – from the Inbox? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "Den Ordner „(.+)“ mit allem darin vom Stick „(.+?)“ löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete the folder “$1” and everything in it from the stick “$2”? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "Den Ordner „(.+)“ mit allem darin aus dem Eingang löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete the folder “$1” and everything in it from the Inbox? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "(\\d+) Dateien – (.+) – vom Stick „(.+?)“ löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete $1 files – $2 – from the stick “$3”? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "„(.+)“ lädt jetzt im Hintergrund \\(mit Handbuch\\)\\. Die Kachel ganz vorne im Menü zeigt den Fortschritt – ist sie fertig, einfach anklicken und installieren\\.",
+   "“$1” is now downloading in the background (with manual). The first tile in the menu shows the progress – when it's done, just click it and install."
+  ],
+  [
+   "(\\d+) Dateien – (.+) – aus dem Eingang löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete $1 files – $2 – from the Inbox? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "Die Datei „(.+)“ vom Stick „(.+?)“ löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete the file “$1” from the stick “$2”? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "Die Datei „(.+)“ aus dem Eingang löschen\\? Das ist endgültig – es gibt keinen Papierkorb\\. Schon hinzugefügte Spiele in der Dave Box bleiben erhalten\\.",
+   "Delete the file “$1” from the Inbox? This is permanent – there is no recycle bin. Games already added to the Dave Box stay."
+  ],
+  [
+   "„(.+)“ lädt jetzt im Hintergrund\\. Die Kachel ganz vorne im Menü zeigt den Fortschritt – ist sie fertig, einfach anklicken und installieren\\.",
+   "“$1” is now downloading in the background. The first tile in the menu shows the progress – when it's done, just click it and install."
+  ],
+  [
+   "„(.+?)“ endgültig von der Dave Box löschen\\? Das lässt sich nicht rückgängig machen – über die Download-Seite kannst du es aber neu laden\\.",
+   "Delete “$1” from the Dave Box for good? This can't be undone – but you can download it again from the download page."
+  ],
+  [
+   "„(.+)“ liegt jetzt als „HALB FERTIG“ im Menü\\. Installieren geht, sobald das pausierte Spiel beendet ist: Kachel anklicken\\.",
+   "“$1” is now in the menu as “HALF DONE”. You can install it once the paused game has ended: just click the tile."
+  ],
+  [
+   "(\\d+) Disketten gefunden\\. Wenn das Installationsprogramm nach der nächsten fragt: Strg \\+ F4 drücken\\.",
+   "$1 floppy disks found. When the install program asks for the next one: press Ctrl + F4."
+  ],
+  [
+   "„(.+?)“ ist nur pausiert\\. Erst weiterspielen oder beenden – dann kann ein anderes Spiel starten\\.",
+   "“$1” is only paused. Resume or quit it first – then another game can start."
+  ],
+  [
+   "(Kopiere Windows-Dateien|Kopiere Spieldateien|Kopiere Installationsdateien) \\((\\d+) von (\\d+) MB\\)",
+   "$1 ($2 of $3 MB)"
+  ],
+  [
+   "Löschen ging nicht\\. „(.+?)“: nicht erlaubt \\(Stick schreibgeschützt oder Datei in Benutzung\\?\\)",
+   "Couldn't delete. “$1”: not allowed (stick write-protected or file in use?)"
+  ],
+  [
+   "Soll „(.+?)“ vergessen werden\\? Beim nächsten Mal muss das Kennwort neu eingegeben werden\\.",
+   "Forget “$1”? You'll have to enter the password again next time."
+  ],
+  [
+   "„(.+?)“ wird noch geladen \\((\\d+) %\\)\\. Du kannst solange weiter stöbern oder spielen\\.",
+   "“$1” is still downloading ($2 %). Meanwhile you can keep browsing or playing."
+  ],
+  [
+   "Soll „(.+?)“ entfernt werden\\? Zum erneuten Verbinden muss es wieder gekoppelt werden\\.",
+   "Remove “$1”? To connect it again, you'll have to pair it again."
+  ],
+  [
+   "🖧 Verbunden mit (.+?)\\. Im Spiel „Mehrspieler → IPX/Netzwerk“ wählen und beitreten\\.",
+   "🖧 Connected to $1. In the game, choose “Multiplayer → IPX/Network” and join."
+  ],
+  [
+   "„(.+?)“: nicht erlaubt \\(Stick schreibgeschützt oder Datei in Benutzung\\?\\)",
+   "“$1”: not allowed (stick write-protected or file in use?)"
+  ],
+  [
+   "(\\d+) von (\\d+) Cover gefunden\\. Die übrigen behalten ihr Pixel-Symbol\\.",
+   "Found $1 of $2 covers. The rest keep their pixel icon."
+  ],
+  [
+   "Erkannt: (.+)\\. Läuft mit ScummVM – ohne Windows und ohne Installation\\.",
+   "Detected: $1. Runs with ScummVM – no Windows and no installation needed."
+  ],
+  [
+   "Tippe genau in die Mitte des Kreuzes \\((\\d+) von 4\\)\\. Esc bricht ab\\.",
+   "Tap exactly in the center of the cross ($1 of 4). Esc cancels."
+  ],
+  [
+   "(\\d+) CDs gefunden\\. Im Spiel wechselt Strg \\+ F4 zur nächsten CD\\.",
+   "$1 CDs found. In the game, Ctrl + F4 switches to the next CD."
+  ],
+  [
+   "USB-Touch (.+?) \\((.+?)\\) steckt, hat aber keinen Treiber geladen\\.",
+   "USB touch $1 ($2) is plugged in but has no driver loaded."
+  ],
+  [
+   "„(.+?)“ ist nur pausiert\\. Bitte erst weiterspielen oder beenden\\.",
+   "“$1” is only paused. Please resume or quit it first."
+  ],
+  [
+   "„(.+?)“ beenden\\? Nicht gespeicherte Spielstände gehen verloren\\.",
+   "Quit “$1”? Unsaved progress will be lost."
+  ],
+  [
+   "„(.+?)“ konnte nicht geladen werden: (.+) – Kachel entfernen\\?",
+   "“$1” couldn't be downloaded: $2 – remove the tile?"
+  ],
+  [
+   "Zur CD fehlt die Datei „(.+)“\\. Das Abbild ist unvollständig\\.",
+   "The file “$1” for the CD is missing. The image is incomplete."
+  ],
+  [
+   "Lade (.+) herunter \\((\\d+) von (\\d+)\\) … (\\d+) MB von (\\d+) MB",
+   "Downloading $1 ($2 of $3) … $4 MB of $5 MB"
+  ],
+  [
+   "Zum Auspacken von (.+)-Dateien fehlt das Programm 7-Zip\\.",
+   "The 7-Zip program needed to unpack $1 files is missing."
+  ],
+  [
+   "startet (.+) mit den Einstellungen aus der Installation",
+   "starts $1 with the settings from the install"
+  ],
+  [
+   "Lade (.+) \\((\\d+) von (\\d+)\\) … (\\d+) MB von (\\d+) MB",
+   "Downloading $1 ($2 of $3) … $4 MB of $5 MB"
+  ],
+  [
+   "Die Spieleliste konnte nicht geladen werden: (.+)",
+   "Couldn't load the game list: $1"
+  ],
+  [
+   "Dort nichts gefunden – das hier kommt aus „(.+)“:",
+   "Nothing found there – these results are from “$1”:"
+  ],
+  [
+   "Lade (.+) herunter \\((\\d+) von (\\d+)\\) … (\\d+) MB",
+   "Downloading $1 ($2 of $3) … $4 MB"
+  ],
+  [
+   "Im Laufwerk A: (.+) \\(Klick: Diskette wechseln\\)",
+   "In drive A: $1 (click: change floppy disk)"
+  ],
+  [
+   "Startprogramm von Archive\\.org übernommen: (.+)",
+   "Start program taken from Archive.org: $1"
+  ],
+  [
+   "Suche Cover, CDs und Disketten für „(.+?)“ …",
+   "Looking for covers, CDs and floppy disks for “$1” …"
+  ],
+  [
+   "(\\d+) gelöscht, aber nicht alles ging: (.*)",
+   "$1 deleted, but not everything worked: $2"
+  ],
+  [
+   "(.+) fehlt – ist das ein Raspberry Pi OS\\?",
+   "$1 is missing – is this Raspberry Pi OS?"
+  ],
+  [
+   "Lade (.+) herunter … (\\d+) MB von (\\d+) MB",
+   "Downloading $1 … $2 MB of $3 MB"
+  ],
+  [
+   "(.+) \\((Installation|Filme|Spiel|Daten)\\)",
+   "$1 ($2)"
+  ],
+  [
+   "CD konnte nicht gelesen werden \\((.*)\\)\\.",
+   "The CD couldn't be read ($1)."
+  ],
+  [
+   "Verbinde „(.+?)“ … \\(bis zu 30 Sekunden\\)",
+   "Connecting “$1” … (up to 30 seconds)"
+  ],
+  [
+   "📖 (\\d+) Handbücher laden automatisch mit",
+   "📖 $1 manuals download automatically too"
+  ],
+  [
+   "Im Laufwerk: (.+) \\(Klick: CD wechseln\\)",
+   "In the drive: $1 (click: change CD)"
+  ],
+  [
+   "Bluetooth ließ sich nicht schalten: (.+)",
+   "Couldn't switch Bluetooth: $1"
+  ],
+  [
+   "Lade (.+) \\((\\d+) von (\\d+)\\) … (\\d+) MB",
+   "Downloading $1 ($2 of $3) … $4 MB"
+  ],
+  [
+   "„(.+?)“ gibt es bei scummvm\\.org nicht\\.",
+   "“$1” isn't available on scummvm.org."
+  ],
+  [
+   "Kopple „(.+?)“ … \\(bis zu 30 Sekunden\\)",
+   "Pairing “$1” … (up to 30 seconds)"
+  ],
+  [
+   "(.+) wurde mit dem Notausgang beendet\\.",
+   "$1 was closed with the emergency exit."
+  ],
+  [
+   "„(.+?)“ gibt es schon in der Dave Box\\.",
+   "“$1” is already in the Dave Box."
+  ],
+  [
+   "\\((\\d+) von (\\d+)\\) Packe „(.+?)“ aus …",
+   "($1 of $2) Unpacking “$3” …"
+  ],
+  [
+   "„(.+?)“: keine ladbare Datei gefunden\\.",
+   "“$1”: no downloadable file found."
+  ],
+  [
+   "„(.+?)“: kein Startprogramm gefunden\\.",
+   "“$1”: no start program found."
+  ],
+  [
+   "WLAN ließ sich nicht schalten: (.+)",
+   "Couldn't switch Wi-Fi: $1"
+  ],
+  [
+   "(\\d[\\d.]*) von (\\d[\\d.]*) Treffern",
+   "$1 of $2 results"
+  ],
+  [
+   "\\((\\d+) von (\\d+)\\) Lade „(.+?)“ …",
+   "($1 of $2) Downloading “$3” …"
+  ],
+  [
+   "Lade (.+) … (\\d+) MB von (\\d+) MB",
+   "Downloading $1 … $2 MB of $3 MB"
+  ],
+  [
+   "(\\d+) von (\\d+) Cover gefunden\\.",
+   "Found $1 of $2 covers."
+  ],
+  [
+   "(\\d+) Spiele in deiner Sammlung",
+   "$1 games in your collection"
+  ],
+  [
+   "Lese Diskette (\\d+) von (\\d+) …",
+   "Reading floppy disk $1 of $2 …"
+  ],
+  [
+   "Wie bei allen Spielen \\((.+)\\)",
+   "Same as all games ($1)"
+  ],
+  [
+   "Auspacken fehlgeschlagen: (.*)",
+   "Unpacking failed: $1"
+  ],
+  [
+   "Lade (.+) herunter … (\\d+) MB",
+   "Downloading $1 … $2 MB"
+  ],
+  [
+   "Prüfe das Cover von „(.+?)“ …",
+   "Checking the cover of “$1” …"
+  ],
+  [
+   "Neu unter 📖 Handbuch: (.+)\\.",
+   "New under 📖 Manual: $1."
+  ],
+  [
+   "deine Adresse darin: ([^·]+)",
+   "your address in it: $1"
+  ],
+  [
+   "Adresse im Heimnetz: ([^·]+)",
+   "Home network address: $1"
+  ],
+  [
+   "Gefunden: „(.+)“ \\((.+)\\)\\.",
+   "Found: “$1” ($2)."
+  ],
+  [
+   "1 Spiel in deiner Sammlung",
+   "1 game in your collection"
+  ],
+  [
+   "Bluetooth: (\\d+) verbunden",
+   "Bluetooth: $1 connected"
+  ],
+  [
+   "Weitere Adressen: ([^·]+)",
+   "Other addresses: $1"
+  ],
+  [
+   "meldet sich als „([^“]+)“",
+   "reports as “$1”"
+  ],
+  [
+   "Löschen ging nicht\\. (.+)",
+   "Couldn't delete. $1"
+  ],
+  [
+   "Unbekanntes Modell: (.+)",
+   "Unknown model: $1"
+  ],
+  [
+   "Keine Verbindung: (.*)",
+   "No connection: $1"
+  ],
+  [
+   "(\\d+) Geräte verbunden",
+   "$1 devices connected"
+  ],
+  [
+   "Verbinde mit „(.+?)“ …",
+   "Connecting to “$1” …"
+  ],
+  [
+   "offen seit (\\d+) Min\\.",
+   "open for $1 min"
+  ],
+  [
+   "Es gibt (\\d+) Updates:",
+   "There are $1 updates:"
+  ],
+  [
+   "(\\d+) Spiele · Ordner",
+   "$1 games · folder"
+  ],
+  [
+   "(\\d+) Stücke · Ordner",
+   "$1 pieces · folder"
+  ],
+  [
+   "Verbunden mit „(.+?)“",
+   "Connected to “$1”"
+  ],
+  [
+   "Lade (.+) … (\\d+) MB",
+   "Downloading $1 … $2 MB"
+  ],
+  [
+   "🗑 Löschen \\((\\d+)\\)",
+   "🗑 Delete ($1)"
+  ],
+  [
+   "(\\S+ [MG]B|\\?) groß",
+   "$1 in size"
+  ],
+  [
+   "(\\d[\\d.]*)× geladen",
+   "$1 downloads"
+  ],
+  [
+   "Im Laufwerk A: (.+)",
+   "In drive A: $1"
+  ],
+  [
+   "Packe „(.+?)“ aus …",
+   "Unpacking “$1” …"
+  ],
+  [
+   "Eigene \\(([^)]+)\\)",
+   "Custom ($1)"
+  ],
+  [
+   "(\\d[\\d.]*) Treffer",
+   "$1 results"
+  ],
+  [
+   "Kopiere CD (\\d+) …",
+   "Copying CD $1 …"
+  ],
+  [
+   "(.+?) – Rückseite",
+   "$1 – back of the box"
+  ],
+  [
+   "Im Laufwerk: (.+)",
+   "In the drive: $1"
+  ],
+  [
+   "Box-Name: ([^·]+)",
+   "Box name: $1"
+  ],
+  [
+   "1 Stück · Ordner",
+   "1 piece · folder"
+  ],
+  [
+   "(Eingang):\\\\(.*)",
+   "$1:\\$2"
+  ],
+  [
+   "(\\d+) Handbücher",
+   "$1 manuals"
+  ],
+  [
+   "(\\S+ [MG]B) frei",
+   "$1 free"
+  ],
+  [
+   "(\\d+) ausgewählt",
+   "$1 selected"
+  ],
+  [
+   "📖 Handbuch: (.+)",
+   "📖 Manual: $1"
+  ],
+  [
+   "Laufwerk A: (.+)",
+   "Drive A: $1"
+  ],
+  [
+   "Packe (.+) aus …",
+   "Unpacking $1 …"
+  ],
+  [
+   "(\\d+) Updates da",
+   "$1 updates available"
+  ],
+  [
+   "Handbuch – (.+)",
+   "Manual – $1"
+  ],
+  [
+   "1–(\\d+) Spieler",
+   "1–$1 players"
+  ],
+  [
+   "Verlag: ([^·]+)",
+   "Publisher: $1"
+  ],
+  [
+   "(\\d+) verbunden",
+   "$1 connected"
+  ],
+  [
+   "(.+?) verbunden",
+   "$1 connected"
+  ],
+  [
+   "(\\d+) Disketten",
+   "$1 floppy disks"
+  ],
+  [
+   "Lädt … (\\d+) %",
+   "Downloading … $1 %"
+  ],
+  [
+   "Technik – (.+)",
+   "Tech – $1"
+  ],
+  [
+   "Diskette: (.+)",
+   "Floppy disk: $1"
+  ],
+  [
+   "Diskette (\\d+)",
+   "Disk $1"
+  ],
+  [
+   "Diskette (\\d+)",
+   "Floppy disk $1"
+  ],
+  [
+   "Lade „(.+?)“ …",
+   "Downloading “$1” …"
+  ],
+  [
+   "Text: ([^·]+)",
+   "Source: $1"
+  ],
+  [
+   "🖼 Scans: (.+)",
+   "🖼 Scans: $1"
+  ],
+  [
+   "(\\d+) Spiele",
+   "$1 games"
+  ],
+  [
+   "(\\d+) Stücke",
+   "$1 pieces"
+  ],
+  [
+   "Fehler (\\d+)",
+   "Error $1"
+  ],
+  [
+   "(\\d+) Bilder",
+   "$1 pictures"
+  ],
+  [
+   "SSH · (.+)",
+   "SSH · $1"
+  ],
+  [
+   "WLAN: (.+)",
+   "Wi-Fi: $1"
+  ]
+ ]
+}

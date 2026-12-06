@@ -1,0 +1,9 @@
+* text=auto
+# laeuft auf dem Pi (Linux): immer LF
+*.sh text eol=lf
+*.service text eol=lf
+*.py text eol=lf
+werkzeuge/pi/authorized_keys* text eol=lf
+*.ttf binary
+*.png binary
+*.jpg binary
