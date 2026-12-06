@@ -996,6 +996,7 @@ img.art.scheibe-foto { object-fit: contain; image-rendering: auto; }
 .bildlage .knopf { min-height: 60px; min-width: 76px; font-size: 22px; }
 .bildlage-knoepfe .knopf { min-width: 150px; }
 .bildlage-werte { opacity: .75; }
+.bildlage-hinweis { color: var(--gelb); min-height: 1.2em; }
 .bildlage-kante { position: absolute; display: flex; gap: 6px; pointer-events: auto; }
 .bildlage-kante .knopf { min-width: 54px; min-height: 54px; font-size: 20px; }
 .bildlage-kante.links { left: 10px; top: 50%; transform: translateY(-50%); }

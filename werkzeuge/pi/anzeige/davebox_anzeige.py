@@ -56,6 +56,14 @@ DREH_MATRIX = {
 RAND_SEITEN = ("links", "rechts", "oben", "unten")
 RAND_KERNEL = {"links": "margin_left", "rechts": "margin_right", "oben": "margin_top", "unten": "margin_bottom"}
 RAND_MAX = 400
+# Der Rand wird so gespeichert, wie man das Bild sieht (gedreht). Der Kernel rechnet ungedreht:
+# Seite im Bild -> Seite am Panel je Drehung (wlr-randr-Transform, gegen den Uhrzeigersinn).
+RAND_PANEL = {
+    0: {"links": "links", "rechts": "rechts", "oben": "oben", "unten": "unten"},
+    90: {"oben": "links", "links": "unten", "unten": "rechts", "rechts": "oben"},
+    180: {"links": "rechts", "rechts": "links", "oben": "unten", "unten": "oben"},
+    270: {"oben": "rechts", "rechts": "unten", "unten": "links", "links": "oben"},
+}
 
 # Drehung -> Wayland-Transform (wlr-randr) und xrandr-Name
 WLR = {0: "normal", 90: "90", 180: "180", 270: "270"}
@@ -416,7 +424,9 @@ def einrichten(sy, modell=None, port=None, trocken=False):
 
 def video_mit_rand(z, erk, cmd):
     """Haengt die Raender an den video=-Eintrag des HDMI-Ausgangs (oder legt ihn an)."""
-    rand = {k: int(z["rand"].get(k, 0)) for k in RAND_SEITEN}
+    abb = RAND_PANEL.get(z.get("drehung", 0), RAND_PANEL[0])
+    rand = {abb[k]: int(z["rand"].get(k, 0)) for k in RAND_SEITEN}
+    rand = {k: rand[k] for k in RAND_SEITEN}
     if not any(rand.values()):
         return cmd
     zusatz = ",".join(f"{RAND_KERNEL[k]}={v}" for k, v in rand.items() if v)
@@ -452,7 +462,10 @@ def drehen(sy, grad):
     # Kalibrierung liegt im Rohraum des Touch-Panels und bleibt beim Drehen gueltig
     z["drehung"] = grad
     nachziehen(sy, z)
-    return {"ok": True, "drehung": grad, "matrix": mat_text(endmatrix(z))}
+    neu = False
+    if any(z["rand"].values()):   # Rand haengt an der Drehung -> Startzeile anpassen
+        neu = einrichten(sy).get("neustart_noetig", False)
+    return {"ok": True, "drehung": grad, "matrix": mat_text(endmatrix(z)), "neustart_noetig": neu}
 
 
 def kalibrieren(sy, korrektur=None):
@@ -477,7 +490,22 @@ def status(sy):
     erk = erkennen(sy)
     erk["matrix"] = mat_text(endmatrix(erk["zustand"]))
     erk["neustart_noetig"] = False
+    erk["rand_aktiv"] = rand_aktiv(sy)
     return erk
+
+
+def rand_aktiv(sy):
+    """Rand, mit dem der Pi gerade gestartet ist (aus /proc/cmdline, nicht aus der gespeicherten Datei)."""
+    panel = {k: 0 for k in RAND_SEITEN}
+    for t in (sy.lesen("proc/cmdline") or "").split():
+        if t.startswith("video=HDMI-A-"):
+            for teil in t.split(",")[1:]:
+                name, _, wert = teil.partition("=")
+                for k, kern in RAND_KERNEL.items():
+                    if name == kern and wert.isdigit():
+                        panel[k] = int(wert)
+    abb = RAND_PANEL.get(zustand_lesen(sy).get("drehung", 0), RAND_PANEL[0])
+    return {k: panel[abb[k]] for k in RAND_SEITEN}   # so, wie man das Bild sieht
 
 
 def main(argv=None):

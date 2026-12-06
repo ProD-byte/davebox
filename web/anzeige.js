@@ -108,7 +108,9 @@ function anzeigeFenster() {
           <div class="anzeige-reihe"><button class="knopf haupt gross-touch">Bildlage einstellen</button><span class="anzeige-matrix"></span></div></div>`);
       $(".anzeige-matrix", bl).textContent = Object.values(r).some(v => v)
         ? `Rand: links ${r.links}, rechts ${r.rechts}, oben ${r.oben}, unten ${r.unten} Pixel` : "kein Rand eingestellt";
-      $("button", bl).onclick = () => { klang.klick(); bildlageEinstellen(r, w => senden({ aktion: "rand", rand: w }, true)); };
+      const hd = verbunden.find(a => a.art === "hdmi"), modus = ((hd && hd.modi[0]) || "").split("x").map(Number);
+      if (st.zustand.drehung % 180) modus.reverse();   // hochkant: Breite und Hoehe tauschen
+      $("button", bl).onclick = () => { klang.klick(); bildlageEinstellen(r, st.rand_aktiv || r, modus, w => senden({ aktion: "rand", rand: w }, true)); };
       box.appendChild(bl);
     }
 
@@ -148,9 +150,9 @@ function anzeigeFenster() {
    kleiner/groesser, bis der Rahmen ringsum ganz zu sehen ist (z. B. im Gehaeuse-Ausschnitt).
    Die Vorschau verschiebt nur den Rahmen; der Pi uebernimmt es als Rand (cmdline.txt)
    beim naechsten Start - dann gilt es fuer alles, auch DOSBox und ScummVM. */
-function bildlageEinstellen(start, fertig) {
+function bildlageEinstellen(start, aktiv, modus, fertig) {
   const SCHRITT = 10, MAX = 400, SEITEN = ["links", "rechts", "oben", "unten"];
-  const alt = { ...start };
+  const alt = { links: 0, rechts: 0, oben: 0, unten: 0, ...aktiv };   // der Rand, der gerade wirklich wirkt
   let r = { ...start };
   const o = el(`<div class="bildlage"><div class="bildlage-rahmen">
         <div class="bildlage-kante links"><button class="knopf" data-kante="links" data-d="-1">◀</button><button class="knopf" data-kante="links" data-d="1">▶</button></div>
@@ -166,18 +168,24 @@ function bildlageEinstellen(start, fertig) {
         <button class="knopf" data-k="unten">▼</button>
       </div>
       <div class="bildlage-tasten2"><button class="knopf" data-k="kleiner">− kleiner</button><button class="knopf" data-k="groesser">+ größer</button></div>
-      <small class="bildlage-werte"></small>
+      <small class="bildlage-werte"></small><small class="bildlage-hinweis"></small>
       <div class="bildlage-knoepfe"><button class="knopf haupt" data-k="ok">Übernehmen</button>
         <button class="knopf" data-k="null">Kein Rand</button><button class="knopf" data-k="ab">Abbrechen</button></div>
       </div></div>`);
   document.body.appendChild(o);
-  const rahmen = $(".bildlage-rahmen", o), werte = $(".bildlage-werte", o);
+  const rahmen = $(".bildlage-rahmen", o), werte = $(".bildlage-werte", o), hinweis = $(".bildlage-hinweis", o);
   const begrenzen = v => Math.max(0, Math.min(MAX, v));
   function malen() {
-    // Vorschau: nur der Unterschied zur jetzt aktiven Einstellung ist sichtbar
-    const f = devicePixelRatio || 1;
-    for (const [seite, css] of [["links", "left"], ["rechts", "right"], ["oben", "top"], ["unten", "bottom"]])
-      rahmen.style[css] = Math.max(0, (r[seite] - alt[seite]) / f) + "px";
+    // Vorschau: nur der Unterschied zum gerade aktiven Rand ist sichtbar. Der aktive Rand
+    // verkleinert das ganze Bild, darum Bildschirm-Pixel in Seiten-Pixel umrechnen.
+    // modus = Aufloesung des Ausgangs (z. B. 1280x720); die Seite fuellt sie, verkleinert um den aktiven Rand
+    const dpr = devicePixelRatio || 1;
+    const B = modus && modus[0] > 0 ? modus[0] : innerWidth * dpr, H = modus && modus[1] > 0 ? modus[1] : innerHeight * dpr;
+    const fx = innerWidth / Math.max(1, B - alt.links - alt.rechts), fy = innerHeight / Math.max(1, H - alt.oben - alt.unten);
+    for (const [seite, css, f] of [["links", "left", fx], ["rechts", "right", fx], ["oben", "top", fy], ["unten", "bottom", fy]])
+      rahmen.style[css] = Math.max(0, (r[seite] - alt[seite]) * f) + "px";
+    const kleiner = SEITEN.some(x => r[x] < alt[x]);
+    hinweis.textContent = kleiner ? "Weniger Rand als jetzt lässt sich erst nach dem Neustart sehen." : "";
     werte.textContent = `Rand: links ${r.links}, rechts ${r.rechts}, oben ${r.oben}, unten ${r.unten} Pixel`;
   }
   function schieben(k) {
