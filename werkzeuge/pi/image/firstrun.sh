@@ -62,6 +62,8 @@ autoconnect=true
 [wifi]
 mode=infrastructure
 ssid=$SSID
+# 2,4 GHz fest: 5-GHz-Radarkanaele (DFS) lehnt der Pi-Chip an vielen Routern ab
+band=bg
 
 [wifi-security]
 key-mgmt=wpa-psk

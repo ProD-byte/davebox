@@ -171,6 +171,11 @@ class Wlan:
         alte = profile.get(ssid, [])
         if alte and not kennwort:
             code, aus, fehler = _lauf(["nmcli", "connection", "up", "id", alte[0]], 45)
+            if code:   # siehe unten: 5-GHz-Radarkanal -> auf 2,4 GHz festlegen und nochmal
+                _, band, _ = _lauf(["nmcli", "-g", "802-11-wireless.band", "connection", "show", "id", alte[0]], 5)
+                if not band.strip():
+                    _lauf(["nmcli", "connection", "modify", "id", alte[0], "802-11-wireless.band", "bg"], 10)
+                    code, aus, fehler = _lauf(["nmcli", "connection", "up", "id", alte[0]], 45)
             neu_name = None
         else:
             # Neues Profil unter eigenem Namen anlegen. Alte Profile (auch das laufende!) bleiben,
@@ -185,6 +190,22 @@ class Wlan:
             if verborgen:
                 befehl += ["hidden", "yes"]
             code, aus, fehler = _lauf(befehl, 45)
+            if code and "no network with ssid" not in (fehler or aus).lower():
+                # Haeufig auf dem Pi: Router sendet dasselbe Netz auch auf 5-GHz-Radarkanaelen (DFS),
+                # dort lehnt er den Pi-Chip ab - und nmcli meldet das als "secrets required".
+                # Darum ein zweiter Versuch fest auf 2,4 GHz.
+                _lauf(["nmcli", "connection", "delete", "id", neu_name], 10)
+                anlegen = ["nmcli", "connection", "add", "type", "wifi", "con-name", neu_name, "ssid", ssid,
+                           "802-11-wireless.band", "bg"]
+                if kennwort:
+                    anlegen += ["wifi-sec.key-mgmt", "wpa-psk", "wifi-sec.psk", kennwort]
+                if verborgen:
+                    anlegen += ["802-11-wireless.hidden", "yes"]
+                c2, a2, f2 = _lauf(anlegen, 15)
+                if not c2:
+                    c2, a2, f2 = _lauf(["nmcli", "connection", "up", "id", neu_name], 45)
+                if not c2:
+                    code = 0
             if not code:
                 for a in alte:                                   # erst jetzt die alten ersetzen
                     _lauf(["nmcli", "connection", "delete", "id", a], 10)

@@ -33,7 +33,9 @@ done
 {
   echo "[connection]"; echo "id=davebox-wlan"; echo "type=wifi"; echo "autoconnect=true"
   echo "autoconnect-priority=10"; echo
-  echo "[wifi]"; echo "mode=infrastructure"; echo "ssid=$SSID"; echo
+  echo "[wifi]"; echo "mode=infrastructure"; echo "ssid=$SSID"
+  # 2,4 GHz fest: 5-GHz-Radarkanaele (DFS) lehnt der Pi-Chip an vielen Routern ab
+  echo "band=bg"; echo
   if [ -n "$PSK" ]; then echo "[wifi-security]"; echo "key-mgmt=wpa-psk"; echo "psk=$PSK"; echo; fi
   echo "[ipv4]"; echo "method=auto"; echo
   echo "[ipv6]"; echo "method=auto"
