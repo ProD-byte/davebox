@@ -20,7 +20,7 @@ sys.path.insert(0, str(HIER.parent))
 import gemeinsam  # noqa: E402
 
 CSC = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
-QUELLEN = ["Programm.cs", "Oberflaeche.cs", "Datentraeger.cs", "Laden.cs", "Xz.cs", "Texte.cs"]
+QUELLEN = ["Programm.cs", "Oberflaeche.cs", "Datentraeger.cs", "Laden.cs", "Bau.cs", "Xz.cs", "Texte.cs"]
 
 
 def symbol(ziel):

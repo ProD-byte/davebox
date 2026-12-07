@@ -30,7 +30,11 @@ namespace DaveBoxFlasher
         // Zustand Seite 1
         volatile string suchStatus;           // Text der Suche
         ImageInfo neuestes;
-        readonly Laden laden = new Laden();
+        Laden laden = new Laden();
+        // Bau-Karte (Entwickler): Raspberry Pi OS Lite + Voreinstellungen wie beim Imager
+        public static bool StartBau;
+        bool bauModus;
+        readonly BauEinstellungen bau = new BauEinstellungen();
         string bild, bildSha;                 // gewaehlte Datei
         bool bildGeprueft;
         string gefunden;                      // schon geladene Datei im Download-Ordner
@@ -104,8 +108,25 @@ namespace DaveBoxFlasher
             takt.Tick += delegate { Takt(); };
             takt.Start();
 
+            string schluessel = BauEinstellungen.SchluesselFinden();
+            if (schluessel != null) bau.SchluesselLaden(schluessel);
+            bauModus = StartBau;
+            if (bauModus) wlanAn = true;
+            // Suchen erst, wenn das Fenster da ist (OnHandleCreated) – sonst kann die Antwort zu frueh kommen
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
             ImageSuchen();
             KartenSuchen();
+        }
+
+        /// <summary>Ergebnis eines Hintergrund-Threads in der Oberflaeche ausfuehren (nie, wenn das Fenster schon zu ist).</summary>
+        void Spaeter(Action a)
+        {
+            try { if (IsHandleCreated && !IsDisposed) BeginInvoke(a); }
+            catch (InvalidOperationException) { }
         }
 
         FontFamily SchriftLaden(string res)
@@ -144,18 +165,20 @@ namespace DaveBoxFlasher
 
         void ImageSuchen()
         {
-            suchStatus = Texte.T("s1_suche");
+            bool b = bauModus;
+            suchStatus = Texte.T(b ? "bau_suche" : "s1_suche");
             neuestes = null;
-            gefunden = SchonGeladen();
+            gefunden = SchonGeladen(b);
             ThreadPool.QueueUserWorkItem(delegate
             {
                 try
                 {
-                    var n = Laden.Neuestes();
-                    BeginInvoke((Action)delegate
+                    var n = b ? BauQuelle.Neuestes() : Laden.Neuestes();
+                    Spaeter(delegate
                     {
+                        if (b != bauModus) return;   // inzwischen umgeschaltet
                         neuestes = n;
-                        suchStatus = n == null ? Texte.T("s1_keins") : null;
+                        suchStatus = n == null ? Texte.T(b ? "bau_keins" : "s1_keins") : null;
                         if (n != null && gefunden != null && Path.GetFileName(gefunden) == n.Name) gefunden = null; // "Herunterladen" erkennt es selbst
                         Invalidate();
                     });
@@ -163,13 +186,44 @@ namespace DaveBoxFlasher
                 catch (Exception e)
                 {
                     string m = e.Message;
-                    BeginInvoke((Action)delegate { suchStatus = Texte.F("s1_offline", m); Invalidate(); });
+                    Spaeter(delegate { suchStatus = Texte.F("s1_offline", m); Invalidate(); });
                 }
             });
         }
 
-        static string SchonGeladen()
+        void BauUmschalten()
         {
+            if (laden.Laeuft) return;
+            bauModus = !bauModus;
+            laden = new Laden();
+            bild = null; bildSha = null; bildGroesse = -1; gewaehlt = -1;
+            wlanAn = bauModus;
+            FelderZeigen();
+            ImageSuchen();
+        }
+
+        void SchluesselWaehlen()
+        {
+            using (var d = new OpenFileDialog())
+            {
+                d.Filter = Texte.T("bau_schluesselfilter");
+                d.InitialDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ssh");
+                if (d.ShowDialog(this) != DialogResult.OK) return;
+                if (!bau.SchluesselLaden(d.FileName)) MessageBox.Show(this, Texte.T("bau_ssh_fehlt"), Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
+        static string SchonGeladen(bool bauModus)
+        {
+            if (bauModus)
+            {
+                try
+                {
+                    if (!Directory.Exists(Laden.Ordner)) return null;
+                    return Directory.GetFiles(Laden.Ordner, "*-raspios-*-arm64-lite.img.xz").OrderByDescending(f => f).FirstOrDefault();
+                }
+                catch { return null; }
+            }
             try
             {
                 if (!Directory.Exists(Laden.Ordner)) return null;
@@ -216,7 +270,7 @@ namespace DaveBoxFlasher
                 catch { l = new List<Datentraeger>(); }
                 try
                 {
-                    BeginInvoke((Action)delegate
+                    Spaeter(delegate
                     {
                         sucheKarten = false;
                         karten = l;
@@ -256,7 +310,7 @@ namespace DaveBoxFlasher
                 if (aktuell != null && !netze.Contains(aktuell)) netze.Insert(0, aktuell);
                 try
                 {
-                    BeginInvoke((Action)delegate
+                    Spaeter(delegate
                     {
                         string text = wlanName.Text;
                         wlanName.Items.Clear();
@@ -297,7 +351,15 @@ namespace DaveBoxFlasher
             if (karte == null) return;
             sicherheitsfrage = false;
             schreiber = new Schreiber { Bild = bild, Sha256Soll = bildSha, Disk = karte.Nummer };
-            if (wlanAn)
+            if (bauModus)
+            {
+                bau.WlanName = wlanAn ? wlanName.Text.Trim() : null;
+                bau.WlanPasswort = wlanAn ? wlanPasswort.Text : null;
+                bau.Land = LandCode;
+                schreiber.Bau = bau;
+                if (neuestes != null && Path.GetFileName(bild) == neuestes.Name) schreiber.EntpacktSha = neuestes.EntpacktSha;
+            }
+            else if (wlanAn)
             {
                 schreiber.WlanName = wlanName.Text.Trim();
                 schreiber.WlanPasswort = wlanPasswort.Text;
@@ -590,8 +652,18 @@ namespace DaveBoxFlasher
         {
             FelderZeigen();
             float y = r.Y;
-            y += TextBlock(g, Texte.T("s1_titel"), new RectangleF(r.X, y, r.Width, 30 * s), 24, Schwarz, FontStyle.Bold) + 8 * s;
-            y += TextBlock(g, Texte.T("s1_text"), new RectangleF(r.X, y, r.Width, 50 * s), 18, Hex("3d382f")) + 18 * s;
+            y += TextBlock(g, Texte.T(bauModus ? "bau_s1_titel" : "s1_titel"), new RectangleF(r.X, y, r.Width, 30 * s), 24, bauModus ? Petrol : Schwarz, FontStyle.Bold) + 8 * s;
+            y += TextBlock(g, Texte.T(bauModus ? "bau_s1_text" : "s1_text"), new RectangleF(r.X, y, r.Width, 50 * s), bauModus ? 16 : 18, Hex("3d382f")) + 18 * s;
+            if (!laden.Laeuft)
+            {
+                // kleiner Link: Bau-Karte (Entwickler) <-> Dave Box
+                var link = new RectangleF(r.X + r.Width / 2 - 150 * s, r.Bottom - 38 * s, 300 * s, 24 * s);
+                using (var f = Schrift(15, FontStyle.Underline))
+                using (var b = new SolidBrush(Hover(link) ? Rot : Petrol))
+                using (var sf = new StringFormat { Alignment = StringAlignment.Center })
+                    g.DrawString(Texte.T(bauModus ? "bau_normal" : "bau_link"), f, b, link, sf);
+                bereiche.Add(new Bereich { R = link, Klick = BauUmschalten });
+            }
 
             if (bild != null)
             {
@@ -636,7 +708,7 @@ namespace DaveBoxFlasher
             {
                 TextBlock(g, Texte.F("s1_gefunden", Path.GetFileName(gefunden)), new RectangleF(r.X, y + 12 * s, r.Width - 260 * s, 30 * s), 18, Schwarz);
                 string gf = gefunden;
-                Knopf(g, new RectangleF(r.Right - 240 * s, y, 240 * s, 48 * s), Texte.T("s1_nehmen"), false, true, delegate { BildSetzen(gf, Laden.ShaNeben(gf), false); });
+                Knopf(g, new RectangleF(r.Right - 240 * s, y, 240 * s, 48 * s), Texte.T("s1_nehmen"), false, true, delegate { BildSetzen(gf, Laden.ShaNeben(gf), Laden.ShaNeben(gf) != null); });
             }
             Knopf(g, new RectangleF(r.X, r.Bottom - 56 * s, 230 * s, 54 * s), Texte.T("s1_datei"), false, true, DateiWaehlen);
             Knopf(g, new RectangleF(r.Right - 300 * s, r.Bottom - 56 * s, 300 * s, 54 * s), "⬇  " + Texte.T("s1_laden"), true, neuestes != null, LadenStarten);
@@ -654,7 +726,14 @@ namespace DaveBoxFlasher
         {
             float y = r.Y;
             y += TextBlock(g, Texte.T("s2_titel"), new RectangleF(r.X, y, r.Width, 30 * s), 24, Schwarz, FontStyle.Bold) + 6 * s;
-            if (!wlanAn) y += TextBlock(g, Texte.T("s2_text"), new RectangleF(r.X, y, r.Width, 46 * s), 17, Hex("3d382f")) + 10 * s;
+            if (bauModus)
+            {
+                bool da = bau.SshSchluessel != null;
+                TextBlock(g, da ? Texte.F("bau_ssh", bau.SchluesselKurz) : Texte.T("bau_ssh_fehlt"), new RectangleF(r.X, y + 8 * s, r.Width - 150 * s, 24 * s), 15, da ? Petrol : Rot, FontStyle.Bold);
+                Knopf(g, new RectangleF(r.Right - 140 * s, y, 140 * s, 38 * s), Texte.T("bau_schluessel"), false, true, SchluesselWaehlen, 16);
+                y += 46 * s;
+            }
+            else if (!wlanAn) y += TextBlock(g, Texte.T("s2_text"), new RectangleF(r.X, y, r.Width, 46 * s), 17, Hex("3d382f")) + 10 * s;
             else y += 4 * s;
 
             // Kartenliste
@@ -703,7 +782,7 @@ namespace DaveBoxFlasher
                 using (var p = new Pen(Schwarz, 4 * s) { StartCap = LineCap.Round, EndCap = LineCap.Round })
                     g.DrawLines(p, new[] { new PointF(box.X + 6 * s, box.Y + 15 * s), new PointF(box.X + 12 * s, box.Y + 21 * s), new PointF(box.X + 22 * s, box.Y + 7 * s) });
             var wlanZeile = new RectangleF(r.X, y, r.Width * 0.9f, 30 * s);
-            TextBlock(g, Texte.T("s2_wlan"), new RectangleF(r.X + 40 * s, y + 1 * s, r.Width - 40 * s, 28 * s), 18, Schwarz, FontStyle.Bold);
+            TextBlock(g, Texte.T(bauModus ? "bau_wlan" : "s2_wlan"), new RectangleF(r.X + 40 * s, y + 1 * s, r.Width - 40 * s, 28 * s), 18, Schwarz, FontStyle.Bold);
             bereiche.Add(new Bereich { R = wlanZeile, Klick = delegate { wlanAn = !wlanAn; FelderZeigen(); if (wlanAn) { if (wlanName.Items.Count == 0) WlanNetzeSuchen(); wlanName.Focus(); } } });
             y += 40 * s;
             felderY = y;
@@ -726,7 +805,7 @@ namespace DaveBoxFlasher
             var karte = karten.FirstOrDefault(k => k.Nummer == gewaehlt);
             Knopf(g, new RectangleF(r.X, r.Bottom - 56 * s, 200 * s, 54 * s), "◀  " + Texte.T("zurueck"), false, true, delegate { seite = 1; FelderZeigen(); });
             Knopf(g, new RectangleF(r.Right - 330 * s, r.Bottom - 56 * s, 330 * s, 54 * s), Texte.T("s2_schreiben") + "  ▶", true,
-                  karte != null && wf == null, delegate { sicherheitsfrage = true; FelderZeigen(); });
+                  karte != null && wf == null && (!bauModus || bau.SshSchluessel != null), delegate { sicherheitsfrage = true; FelderZeigen(); });
 
             if (sicherheitsfrage && karte != null) Sicherheitsfrage(g, karte);
         }
@@ -776,9 +855,9 @@ namespace DaveBoxFlasher
             float y = r.Y;
             y += TextBlock(g, Texte.T("s3_titel"), new RectangleF(r.X, y, r.Width, 30 * s), 24, Schwarz, FontStyle.Bold) + 12 * s;
             string[] phasen = { "vorbereiten", "schreiben", "pruefen", "wlan" };
-            string[] namen = { Texte.T("p_vorbereiten"), Texte.T("p_schreiben"), Texte.T("p_pruefen"), Texte.T("p_wlan") };
+            string[] namen = { Texte.T("p_vorbereiten"), Texte.T("p_schreiben"), Texte.T("p_pruefen"), Texte.T(sc.Bau != null ? "p_bau" : "p_wlan") };
             int jetzt = Array.IndexOf(phasen, sc.Phase);
-            int anzahl = string.IsNullOrEmpty(sc.WlanName) ? 3 : 4;
+            int anzahl = string.IsNullOrEmpty(sc.WlanName) && sc.Bau == null ? 3 : 4;
             float px = r.X;
             for (int i = 0; i < anzahl; i++)
             {
@@ -862,11 +941,13 @@ namespace DaveBoxFlasher
                 Haken(g, new RectangleF(r.X, y, 54 * s, 54 * s));
                 using (var f = new Font(marker, 38 * s, FontStyle.Regular, GraphicsUnit.Pixel))
                 using (var b = new SolidBrush(Rot))
-                    g.DrawString(Texte.T("s4_titel"), f, b, r.X + 70 * s, y - 6 * s);
+                    g.DrawString(Texte.T(sc.Bau != null ? "bau_s4_titel" : "s4_titel"), f, b, r.X + 70 * s, y - 6 * s);
                 y += 74 * s;
-                y += TextBlock(g, Texte.T("s4_text"), new RectangleF(r.X, y, r.Width, 80 * s), 19, Schwarz) + 14 * s;
-                if (!string.IsNullOrEmpty(sc.WlanName) && sc.WlanErgebnis != null)
-                    y += TextBlock(g, Texte.F("s4_wlan", sc.WlanName), new RectangleF(r.X, y, r.Width, 28 * s), 18, Petrol, FontStyle.Bold) + 10 * s;
+                y += TextBlock(g, Texte.T(sc.Bau != null ? "bau_s4_text" : "s4_text"), new RectangleF(r.X, y, r.Width, 80 * s), sc.Bau != null ? 17 : 19, Schwarz) + 14 * s;
+                if (sc.Bau != null) y += TextBlock(g, Texte.T("bau_s4_hostkey"), new RectangleF(r.X, y, r.Width, 40 * s), 15, Hex("5d574b")) + 8 * s;
+                string wn = sc.Bau != null ? sc.Bau.WlanName : sc.WlanName;
+                if (!string.IsNullOrEmpty(wn) && sc.WlanErgebnis != null)
+                    y += TextBlock(g, Texte.F("s4_wlan", wn), new RectangleF(r.X, y, r.Width, 28 * s), 18, Petrol, FontStyle.Bold) + 10 * s;
                 TextBlock(g, Texte.T("s4_format"), new RectangleF(r.X, y, r.Width, 44 * s), 16, Hex("5d574b"));
                 Knopf(g, new RectangleF(r.X, r.Bottom - 56 * s, 240 * s, 54 * s), Texte.T("s4_nochmal"), false, true, delegate { seite = 2; gewaehlt = -1; KartenSuchen(); });
                 Knopf(g, new RectangleF(r.Right - 220 * s, r.Bottom - 56 * s, 220 * s, 54 * s), Texte.T("schliessen"), true, true, Close);
@@ -930,6 +1011,16 @@ namespace DaveBoxFlasher
                     o.Foto(Path.Combine(ordner, k + "-4-fertig.png"));
                     o.schreiber.Phase = "fehler"; o.schreiber.Fehler = Texte.T("vergleich_falsch");
                     o.Foto(Path.Combine(ordner, k + "-4-fehler.png"));
+                    // Bau-Karte
+                    o.bauModus = true; o.seite = 1; o.bild = null; o.bildGroesse = -1; o.suchStatus = null;
+                    o.neuestes = new ImageInfo { Name = "2026-12-05-raspios-trixie-arm64-lite.img.xz", Version = "2026-12-05", Groesse = 562261348 };
+                    o.Foto(Path.Combine(ordner, k + "-bau-1.png"));
+                    o.seite = 2; o.wlanAn = true; o.bildGroesse = 3112173568;
+                    o.Foto(Path.Combine(ordner, k + "-bau-2.png"));
+                    o.bau.WlanName = "FRITZ!Box 7590 XY";
+                    o.schreiber = new Schreiber { Bau = o.bau, Phase = "fertig", WlanErgebnis = "x", Gesamt = 1 };
+                    o.seite = 4;
+                    o.Foto(Path.Combine(ordner, k + "-bau-4.png"));
                 }
             }
         }

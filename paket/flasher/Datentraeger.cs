@@ -136,6 +136,8 @@ namespace DaveBoxFlasher
         public int Disk = -1;            // physischer Datentraeger
         public string ZielDatei;         // statt Disk: in eine Datei schreiben (Tests ohne Admin)
         public string WlanName, WlanPasswort, WlanLand;
+        public BauEinstellungen Bau;     // Bau-Karte: Pi OS Lite + cloud-init statt davebox-wlan.txt
+        public string EntpacktSha;       // erwartete Pruefsumme des entpackten Images (Pi-OS-Liste)
 
         // Fortschritt (vom Oberflaechen-Thread gelesen)
         public volatile string Phase = "vorbereiten";   // vorbereiten, schreiben, pruefen, wlan, fertig, fehler
@@ -256,6 +258,8 @@ namespace DaveBoxFlasher
                     shaDatei = leser.DateiSha;
                 }
                 shaBild.TransformFinalBlock(new byte[0], 0, 0);
+                if (!string.IsNullOrEmpty(EntpacktSha) && !string.Equals(EntpacktSha, Hex(shaBild.Hash), StringComparison.OrdinalIgnoreCase))
+                    throw new Exception(Texte.T("pruefsumme_falsch"));
                 if (Sha256Soll != null && !string.Equals(Sha256Soll, shaDatei, StringComparison.OrdinalIgnoreCase))
                     throw new Exception(Texte.T("pruefsumme_falsch"));
                 // Kopf zuletzt
@@ -293,8 +297,13 @@ namespace DaveBoxFlasher
                 if (puffer != IntPtr.Zero) Win32.VirtualFree(puffer, UIntPtr.Zero, 0x8000);
             }
 
-            // 4) WLAN-Datei auf die Bootpartition
-            if (!string.IsNullOrEmpty(WlanName))
+            // 4) Bau-Karte: Voreinstellungen (cloud-init) bzw. WLAN-Datei auf die Bootpartition
+            if (Bau != null)
+            {
+                Phase = "wlan";
+                WlanErgebnis = BauSchreiben();
+            }
+            else if (!string.IsNullOrEmpty(WlanName))
             {
                 Phase = "wlan";
                 WlanErgebnis = WlanSchreiben();
@@ -312,6 +321,48 @@ namespace DaveBoxFlasher
             sb.Append("WLAN_PASSWORT=").Append(passwort ?? "").Append('\n');
             if (!string.IsNullOrEmpty(land)) sb.Append("WLAN_LAND=").Append(land).Append('\n');
             return sb.ToString();
+        }
+
+        string BauSchreiben()
+        {
+            var dateien = Bau.Dateien();
+            var utf8 = new UTF8Encoding(false);
+            Func<string, string> schreiben = wurzel =>
+            {
+                foreach (var d in dateien)
+                {
+                    File.WriteAllText(wurzel + d.Key, d.Value, utf8);
+                    if (File.ReadAllText(wurzel + d.Key, utf8) != d.Value) throw new IOException(d.Key + " nicht korrekt geschrieben");
+                }
+                string cmd = wurzel + "cmdline.txt";
+                if (File.Exists(cmd)) File.WriteAllText(cmd, Bau.Cmdline(File.ReadAllText(cmd, utf8)), utf8);
+                Log("Bau-Einstellungen geschrieben: " + string.Join(", ", dateien.Keys) + ", cmdline.txt");
+                return wurzel;
+            };
+            if (ZielDatei != null)
+            {
+                string ordner = ZielDatei + ".bootfs\\";
+                Directory.CreateDirectory(ordner);
+                File.WriteAllText(ordner + "cmdline.txt", "console=serial0,115200 console=tty1 root=PARTUUID=1234-02 rootfstype=ext4 fsck.repair=yes rootwait\n");
+                return schreiben(ordner);
+            }
+            for (int i = 0; i < 60; i++)
+            {
+                foreach (var vol in Win32.VolumesVonDisk(Disk))
+                {
+                    string wurzel = vol + "\\";
+                    try
+                    {
+                        if (!File.Exists(wurzel + "cmdline.txt")) continue;
+                        schreiben(wurzel);
+                        using (var h = Win32.Oeffnen(vol, Win32.GENERIC_READ | Win32.GENERIC_WRITE)) { if (!h.IsInvalid) Win32.FlushFileBuffers(h); }
+                        return vol;
+                    }
+                    catch (Exception e) { Log("Bau auf " + vol + ": " + e.Message); }
+                }
+                Thread.Sleep(500);
+            }
+            throw new Exception(Texte.T("bau_nicht_geschrieben"));
         }
 
         string WlanSchreiben()

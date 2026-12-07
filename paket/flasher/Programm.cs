@@ -2,6 +2,8 @@
 //   --log DATEI                  Ausgaben (Kommandozeile) in eine Datei
 //   --quelle URL                 andere Release-Liste (GitHub-API-Format), fuer Tests
 //   --laden                      neuestes Image herunterladen (Test)
+//   --bau                        Bau-Karte: Raspberry Pi OS Lite + Voreinstellungen (Oberflaeche und --schreiben;
+//                                dazu --ssh-schluessel DATEI.pub, --sha-entpackt HASH)
 //   --liste                      gefundene SD-Karten ausgeben
 //   --schreiben BILD --datei Z   Image in eine Datei schreiben und pruefen (Test ohne Admin)
 //   --schreiben BILD --disk N --ja [--wlan NAME --wlan-land DE]   ohne Oberflaeche auf Karte N
@@ -39,6 +41,7 @@ namespace DaveBoxFlasher
                     Console.WriteLine(d.Nummer + "\t" + d.Bus + "\t" + d.Groesse + "\t" + d.Beschreibung);
                 return 0;
             }
+            if (args.Contains("--bau")) { Oberflaeche.StartBau = true; }
             if (Wert(args, "--vorschau") != null) { Oberflaeche.Vorschau(Wert(args, "--vorschau")); return 0; }
             if (args.Contains("--laden"))
             {
@@ -81,9 +84,22 @@ namespace DaveBoxFlasher
                 Console.WriteLine("Ziel: " + karte.Beschreibung);
             }
             else { Console.WriteLine("--datei oder --disk fehlt"); return 2; }
-            sc.WlanName = Wert(args, "--wlan");
-            sc.WlanPasswort = Environment.GetEnvironmentVariable("DAVEBOX_WLAN_PASSWORT") ?? "";
-            sc.WlanLand = Wert(args, "--wlan-land") ?? "DE";
+            if (args.Contains("--bau"))
+            {
+                var b = new BauEinstellungen { WlanName = Wert(args, "--wlan"), Land = Wert(args, "--wlan-land") ?? "DE",
+                                               WlanPasswort = Environment.GetEnvironmentVariable("DAVEBOX_WLAN_PASSWORT") ?? "" };
+                string k = Wert(args, "--ssh-schluessel") ?? BauEinstellungen.SchluesselFinden();
+                if (k == null || !b.SchluesselLaden(k)) { Console.WriteLine("Kein oeffentlicher SSH-Schluessel (--ssh-schluessel DATEI.pub)"); return 2; }
+                Console.WriteLine("Bau-Karte, SSH-Schluessel: " + b.SchluesselKurz + " (" + k + ")");
+                sc.Bau = b;
+                sc.EntpacktSha = Wert(args, "--sha-entpackt");
+            }
+            else
+            {
+                sc.WlanName = Wert(args, "--wlan");
+                sc.WlanPasswort = Environment.GetEnvironmentVariable("DAVEBOX_WLAN_PASSWORT") ?? "";
+                sc.WlanLand = Wert(args, "--wlan-land") ?? "DE";
+            }
             var t = new Thread(sc.Ausfuehren);
             t.Start();
             string letzte = null;

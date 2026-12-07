@@ -17,6 +17,9 @@ namespace DaveBoxFlasher
         public string Url = "";
         public long Groesse;
         public string ShaUrl;             // .sha256-Datei, falls vorhanden
+        public string ShaDirekt;          // Pruefsumme der Download-Datei, schon bekannt
+        public string EntpacktSha;        // Pruefsumme des entpackten Images (Pi-OS-Liste)
+        public long EntpacktGroesse;
     }
 
     public sealed class Laden
@@ -41,7 +44,7 @@ namespace DaveBoxFlasher
             catch (NotSupportedException) { ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072; }
         }
 
-        static HttpWebRequest Anfrage(string url)
+        internal static HttpWebRequest Anfrage(string url)
         {
             var r = (HttpWebRequest)WebRequest.Create(url);
             r.UserAgent = "DaveBox-Flasher";
@@ -117,12 +120,17 @@ namespace DaveBoxFlasher
                 Directory.CreateDirectory(Ordner);
                 Datei = Path.Combine(Ordner, Info.Name);
                 string teil = Datei + ".teil";
-                if (Info.ShaUrl != null)
+                ShaSoll = Info.ShaDirekt;
+                if (ShaSoll == null && Info.ShaUrl != null)
                 {
-                    using (var a = Anfrage(Info.ShaUrl).GetResponse())
-                    using (var s = new StreamReader(a.GetResponseStream())) ShaSoll = ShaAusText(s.ReadToEnd());
-                    File.WriteAllText(Datei + ".sha256", ShaSoll + "  " + Info.Name + "\n");
+                    try
+                    {
+                        using (var a = Anfrage(Info.ShaUrl).GetResponse())
+                        using (var s = new StreamReader(a.GetResponseStream())) ShaSoll = ShaAusText(s.ReadToEnd());
+                    }
+                    catch (WebException) { ShaSoll = null; }   // ohne .sha256: Entpacken (CRC) und Zuruecklesen pruefen trotzdem
                 }
+                if (ShaSoll != null) File.WriteAllText(Datei + ".sha256", ShaSoll + "  " + Info.Name + "\n");
                 // schon fertig geladen?
                 if (File.Exists(Datei) && new FileInfo(Datei).Length == Info.Groesse)
                 {
