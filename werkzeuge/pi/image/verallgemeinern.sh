@@ -29,6 +29,7 @@ systemctl disable davebox-erststart.service 2>/dev/null
 
 say "Code auf den Stand von GitHub (main), oeffentliche Adresse"
 sudo -u "$BENUTZER" git -C "$CODE" remote set-url origin https://github.com/ProD-byte/davebox.git
+sudo -u "$BENUTZER" git -C "$CODE" config core.fileMode false      # chmod +x aus einrichten.sh ist keine Aenderung
 sudo -u "$BENUTZER" git -C "$CODE" fetch --quiet origin main && sudo -u "$BENUTZER" git -C "$CODE" merge --ff-only --quiet origin/main \
   || echo "!!! Code nicht aktualisiert (lokale Aenderungen?) – bitte pruefen: git -C $CODE status"
 [ -z "$(sudo -u "$BENUTZER" git -C "$CODE" status --porcelain --untracked-files=no)" ] || echo "!!! $CODE hat lokale Aenderungen"
@@ -120,7 +121,8 @@ rest=0
 for p in /etc/NetworkManager/system-connections "$HEIM/.ssh" "$DATEN/ki-zugang.json" "$DATEN/ki-openai.json" "$DATEN/ki-gemini.json"; do
   if [ -e "$p" ] && [ -n "$(ls -A "$p" 2>/dev/null)" ]; then echo "  NOCH DA: $p"; rest=1; fi
 done
-grep -rIl "psk=" /etc/NetworkManager /etc/netplan $BOOT 2>/dev/null | sed 's/^/  KENNWORT-SPUR: /' && rest=1
+spur="$(grep -rIl "psk=" /etc/NetworkManager /etc/netplan $BOOT 2>/dev/null)"
+[ -n "$spur" ] && { echo "$spur" | sed 's/^/  KENNWORT-SPUR: /'; rest=1; }
 grep -qE '^\s*PasswordAuthentication\s+yes' /etc/ssh/sshd_config /etc/ssh/sshd_config.d/*.conf 2>/dev/null \
   && { echo "  SSH ERLAUBT KENNWOERTER – bitte pruefen"; rest=1; }
 [ $rest = 0 ] && echo "  ok – keine persoenlichen Daten gefunden"

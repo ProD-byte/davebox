@@ -129,6 +129,9 @@ else
   als_benutzer git clone --quiet --branch "$ZWEIG" "$REPO" "$CODE"
 fi
 BILD="$CODE/werkzeuge/pi/image"
+# Ausfuehrbar-Bits sind keine "eigenen Aenderungen": sonst haelt die Box chmod fuer geaenderten Code
+# und verweigert jedes Update (updates.py prueft git status).
+als_benutzer git -C "$CODE" config core.fileMode false
 chmod +x "$BILD"/*.sh
 
 # ---------------------------------------------------------------- Daten
