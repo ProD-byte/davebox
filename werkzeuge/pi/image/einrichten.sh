@@ -293,9 +293,7 @@ bash "$CODE/werkzeuge/pi/nachruesten/installieren.sh" "$BENUTZER" || warn "Nachr
 /usr/local/sbin/davebox-nachruesten || warn "Nachruesten meldet einen Fehler (journalctl -u davebox-nachruesten)."
 
 # ---------------------------------------------------------------- Erstbefuellung
-say "Demoszene-Klassiker einbinden"
-als_benutzer env DAVEBOX_DATEN="$DATEN" python3 "$CODE/server.py" --demoszene \
-  || warn "Demoszene liess sich nicht einbinden (spaeter im Menue moeglich)."
+# Demoszene-Klassiker werden bewusst NICHT vorinstalliert: die holt sich jeder selbst (Menue "Demoszene").
 
 # ---------------------------------------------------------------- Pruefung
 say "Pruefung"
@@ -304,7 +302,7 @@ pruefe "DOSBox Staging"        "LD_BIND_NOW=1 $CODE/dosbox/linux/dosbox --versio
 pruefe "ScummVM"               "command -v scummvm || test -x /usr/games/scummvm"
 pruefe "labwc + wlrctl"        "command -v labwc && command -v wlrctl"
 pruefe "Chromium"              "command -v chromium || command -v chromium-browser"
-pruefe "cog (schlanker Browser)" "command -v cog && gst-inspect-1.0 avdec_h264 >/dev/null"
+pruefe "cog (schlanker Browser)" "command -v cog && ls /usr/lib/*/gstreamer-1.0/libgstlibav.so"   # H.264-Decoder (gst-inspect fehlt auf Lite)
 pruefe "Chromium ohne Uebersetzer" "[ -f /etc/chromium/policies/managed/davebox.json ]"
 pruefe "Lautstaerke (wpctl)"   "command -v wpctl"
 pruefe "WLAN (nmcli)"          "command -v nmcli"
