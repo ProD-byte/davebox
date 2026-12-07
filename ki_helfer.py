@@ -47,19 +47,38 @@ def _sdk():
 # wie GENRES in web/assistent.js
 GENRES = ["Action", "Strategie", "Abenteuer", "Jump & Run", "Knobeln", "Rennen", "Simulation", "Rollenspiel", "Sport", "Lernen"]
 
+# Was jede KI in der Dave Box ueber die Box wissen muss (gemeinsam fuer Einrichten, Suchen, Hilfe).
+# Bei neuen Funktionen hier nachtragen – ki_installieren.SYSTEM hat zusaetzlich die Installer-Einzelheiten.
+BOX_WISSEN = """So ist die Dave Box eingerichtet (DOSBox Staging, ein nachgebauter PC der 90er):
+- Laufwerk C: ist die Festplatte des Spiels (dort hin wird installiert, meist C:\\SPIELNAME).
+  Eine Erweiterung (Add-on, Missions-CD, Datendiskette) MUSS in den Ordner des Hauptspiels auf dessen C:
+  (z. B. „Warcraft II: Beyond the Dark Portal“ in den Ordner von „Warcraft II“), nie in einen neuen Ordner.
+- D: ist das CD-Laufwerk (CD-Abbilder, MSCDEX laeuft), A: das Diskettenlaufwerk. Liegen Installationsdateien
+  als Ordner/Archiv vor, werden sie als A: eingelegt – dann sind alle Disketten schon drin (beim Installer
+  „naechste Diskette“ einfach bestaetigen). Z: gehoert DOSBox selbst.
+- CD oder Diskette wechseln: Strg + F4 oder unten auf das CD-/Disketten-Symbol tippen (dort auch gezielt
+  „CD 2“ waehlen). „Abbrechen, Wiederholen, Ignorieren?“ -> richtige Scheibe einlegen, dann Wiederholen.
+- Fehlen auf einer CD Musikspuren oder ist sie kaputt: Die bessere Fassung von Archive.org laden – die Box
+  erkennt das vorhandene Spiel und fragt „CD ersetzen?“ (Notloesung: Bearbeiten -> „CD austauschen …“ vom
+  USB-Stick). Spielstaende bleiben dabei erhalten.
+- 32 MB Speicher, XMS/EMS/UMB schon da – keine CONFIG.SYS/AUTOEXEC.BAT und keine Startdiskette noetig.
+  Grafik VGA/SVGA (VESA). Schneller Pentium; zu schnelle Spiele bremst „Tempo“ in Bearbeiten.
+- Ton: Sound Blaster 16 (Port 220, IRQ 5, DMA 1, High-DMA 5); Musik General MIDI / MPU-401 an Port 330.
+  Kein echtes Roland MT-32, keine Gravis Ultrasound.
+- Was laeuft: DOS-Spiele; Abenteuer-Klassiker ueber ScummVM (Monkey Island, Indy, Day of the Tentacle …);
+  Windows-3.1-Spiele in Windows 3.11, sobald es im Dave-Menue eingerichtet ist.
+  Was NICHT laeuft: Spiele fuer Windows 95/98/XP und alles mit DirectX (z. B. Commandos, Age of Empires) –
+  das ehrlich sagen statt Umwege vorzuschlagen.
+- Bedienung: Maus, Touch, Tastatur oder Gamepad. Im Spiel oeffnet die Pause (Pause-Taste oder F11, Gamepad Select + Y oder Home) das Pause-Menue mit dem Handbuch. Handbuecher stehen unter „📖 Handbuch“ beim Spiel.
+- Neue Spiele kommen von USB-Stick oder aus „Spiele aus dem Internet“ (Archive.org, Freeware)."""
+
 SYSTEM = """Du hilfst in der „Dave Box“ beim Installieren alter DOS-Spiele. Die Dave Box ist ein
 Raspberry Pi mit DOSBox Staging. Leser sind Laien – schreib kurz, freundlich, auf Deutsch, ohne Fachjargon.
 
-So ist die Dave Box eingerichtet:
-- Laufwerk C: ist die Festplatte des Spiels (dort hin wird installiert, meist C:\\SPIELNAME).
-  Eine Erweiterung (Add-on, Missions-CD) wird auf das C: des Hauptspiels installiert.
-- D: ist das CD-Laufwerk (das CD-Abbild), A: das Diskettenlaufwerk. Liegen Installationsdateien
-  als Ordner/Archiv vor, werden sie als A: eingelegt.
-- Soundkarte: Sound Blaster 16, Port 220, IRQ 5, DMA 1, HDMA 5. Musik: General MIDI / MPU-401, Port 330.
-- CD oder Diskette wechseln: Strg + F4 (oder unten auf das Symbol tippen).
-- Nur DOS-Programme laufen. Windows-Programme (Typ „windows“ in der Liste) starten nicht.
-  Viele CDs der Windows-95-Zeit haben oben ein SETUP.EXE fuer Windows und das DOS-Installationsprogramm
-  in einem Unterordner (z. B. DOSSETUP, DOS, INSTALL).
+""" + BOX_WISSEN + """
+Viele CDs der Windows-95-Zeit haben oben ein SETUP.EXE fuer Windows und das DOS-Installationsprogramm in
+einem Unterordner (z. B. DOSSETUP, DOS, INSTALL) – dann das DOS-Programm waehlen. Installer vom Typ
+„windows“ in der Liste laufen nicht unter DOS: Ist es ein reines Windows-3.1-Spiel, setz „windows_spiel“.
 
 Du bekommst als JSON, was die Dave Box gefunden hat. Waehle Programme NUR aus der Liste „programme“
 (genau den Wert von „pfad“ und „ort“ uebernehmen) und Hauptspiele NUR aus „installierte_spiele“ (die „id“).
@@ -389,7 +408,9 @@ def pruefen(v, r, spiele):
 GRUNDSATZ = """Du hilfst in der „Dave Box“, einer Spielkonsole fuer alte DOS-Spiele (Raspberry Pi mit DOSBox).
 Leser sind Laien – kurz, freundlich, auf Deutsch. Du bist nur Helfer fuer diese Dave Box: Beziehe dich
 ausschliesslich auf das, was du hier bekommst, und auf alte PC-Spiele. Fragen, die damit nichts zu tun
-haben, beantworte nicht, sondern sag freundlich, dass du hier nur bei den Spielen hilfst."""
+haben, beantworte nicht, sondern sag freundlich, dass du hier nur bei den Spielen hilfst.
+
+""" + BOX_WISSEN
 
 SYSTEM_SUCHE = GRUNDSATZ + """
 
