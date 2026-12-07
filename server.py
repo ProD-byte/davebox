@@ -4829,6 +4829,7 @@ def auto_cover(a, sid, notbild=None):
 # ---------------------------------------------------------------- Komplettloesungen (Adventures)
 LOESUNG_SPERRE = threading.Lock()
 LOESUNG_WIEDER = 30 * 86400          # nichts gefunden: nach 30 Tagen noch einmal suchen
+LOESUNG_STAND = 2           # hochzaehlen bei neuer Quelle: Spiele ohne Loesung werden dann gleich neu versucht
 
 
 def _loesung_versuchen(sid):
@@ -4850,11 +4851,23 @@ def _ak_liste():
     return liste
 
 
+def _bigell_liste():
+    """Uebersicht von bigell.de, 30 Tage zwischengespeichert."""
+    datei = COVER / "loesungen-bigell.json"
+    if datei.exists() and time.time() - datei.stat().st_mtime < 30 * 86400:
+        return json.loads(datei.read_text(encoding="utf-8"))
+    liste = loesungen.bigell_liste(_hole)
+    if liste:
+        COVER.mkdir(parents=True, exist_ok=True)
+        datei.write_text(json.dumps(liste, ensure_ascii=False), encoding="utf-8")
+    return liste
+
+
 def _loesung_merken(sid, **werte):
     spiele = lade_spiele()
     for x in spiele:
         if x["id"] == sid:
-            x["loesung"] = {"geprueft": time.time(), **werte}
+            x["loesung"] = {"geprueft": time.time(), "stand": LOESUNG_STAND, **werte}
             namen = handbuch.eintraege(HANDBUECHER / sid)
             if namen:
                 x["handbuecher"] = namen
@@ -4863,13 +4876,14 @@ def _loesung_merken(sid, **werte):
 
 def loesung_holen(sid, nochmal=False):
     """Komplettloesung zu einem Adventure suchen und bei den Handbuechern ablegen.
-    Reihenfolge: deutsche Web-Loesung (adventures-kompakt.de), dann Archive.org in der Sprache der Box,
+    Reihenfolge: deutsche Web-Loesung (adventures-kompakt.de, sonst bigell.de), dann Archive.org in der Sprache der Box,
     dann in der anderen Sprache. -> Name der Datei oder None"""
     s = next((x for x in lade_spiele() if x["id"] == sid), None)
     if not s or not loesungen.ist_adventure(s):
         return None
     alt = s.get("loesung") or {}
-    if not nochmal and (alt.get("datei") or time.time() - alt.get("geprueft", 0) < LOESUNG_WIEDER):
+    if not nochmal and (alt.get("datei") or (time.time() - alt.get("geprueft", 0) < LOESUNG_WIEDER
+                                             and alt.get("stand", 1) >= LOESUNG_STAND)):
         return alt.get("datei")
     with LOESUNG_SPERRE:
         namen = list(dict.fromkeys(namen_varianten(s["name"])))
@@ -4898,7 +4912,22 @@ def loesung_holen(sid, nochmal=False):
             name = f"Komplettlösung (Deutsch) – {titel}.html"
             (ordner / name).write_text(seite, encoding="utf-8")
             return name, treffer[1]
-        ergebnis = deutsch_web() if sp == "de" else None
+        # 1b. deutsch als Word-Datei von bigell.de (alte Adventures, die adventures-kompakt nicht hat)
+        def deutsch_bigell():
+            try:
+                treffer = loesungen.bigell_finden(namen, _bigell_liste(), cover_normal, cover_zahlen)
+                seite = treffer and loesungen.bigell_holen(treffer[1], treffer[0], _hole)
+            except Exception as e:
+                print("Komplettlösung bigell.de:", e, flush=True)
+                return None
+            if not seite:
+                return None
+            ordner.mkdir(parents=True, exist_ok=True)
+            titel = re.sub(r"[^\w .,!&()+-]", " ", treffer[0]).strip()
+            name = f"Komplettlösung (Deutsch) – {titel}.html"
+            (ordner / name).write_text(seite, encoding="utf-8")
+            return name, treffer[1]
+        ergebnis = (deutsch_web() or deutsch_bigell()) if sp == "de" else None
         # 2. Archive.org (Loesungshefte, Hint Books, Text-Loesungen)
         if not ergebnis:
             try:
@@ -4915,7 +4944,7 @@ def loesung_holen(sid, nochmal=False):
                 if ergebnis:
                     break
         if not ergebnis and sp != "de":
-            ergebnis = deutsch_web()
+            ergebnis = deutsch_web() or deutsch_bigell()
         if not ergebnis:
             _loesung_merken(sid, datei=None)
             print(f"Keine Komplettlösung gefunden: {s['name']}", flush=True)
@@ -4971,7 +5000,8 @@ def loesungen_nachholen():
     nach 30 Tagen noch einmal)."""
     for s in lade_spiele():
         if loesungen.ist_adventure(s) and not (s.get("loesung") or {}).get("datei"):
-            if time.time() - (s.get("loesung") or {}).get("geprueft", 0) < LOESUNG_WIEDER:
+            alt = s.get("loesung") or {}
+            if time.time() - alt.get("geprueft", 0) < LOESUNG_WIEDER and alt.get("stand", 1) >= LOESUNG_STAND:
                 continue
             _loesung_versuchen(s["id"])
             time.sleep(3)                     # die Quellen nicht bedraengen

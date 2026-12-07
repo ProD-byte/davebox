@@ -60,7 +60,7 @@ beides bekommt der Assistent automatisch dazu.
   Spiele ohne Cover sucht die Box nach einem Update, das die Cover-Suche verbessert, beim Start von selbst noch einmal.
 
 - Komplettlösungen: Zu jedem Adventure (Art „Abenteuer“ oder ScummVM-Spiel) holt die Box nach dem Hinzufügen von
-  selbst eine Komplettlösung – zuerst deutsch von adventures-kompakt.de, sonst Lösungshefte/Hint Books von
+  selbst eine Komplettlösung – zuerst deutsch von adventures-kompakt.de oder bigell.de (alte Word-Lösungen, die Box wandelt sie in eine lesbare Seite um), sonst Lösungshefte/Hint Books von
   Archive.org (in der Sprache der Box, sonst englisch). Für schon vorhandene Adventures holt sie das beim Start im
   Hintergrund nach; findet sie nichts, sucht sie nach 30 Tagen noch einmal. Die Lösung steht beim Handbuch des
   Spiels als „Komplettlösung (Deutsch) – …“ – auch im Spiel über Pause & Handbuch (Pause-Taste oder F11).

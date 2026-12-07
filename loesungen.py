@@ -152,7 +152,16 @@ def ak_finden(namen, liste, cover_normal, cover_zahlen):
     ("loesung-the-secret-of-monkey-island-1") – beides wird verglichen."""
     def ohne_eins(n):
         return re.sub(r" 1$", "", n)
-    for name in namen:
+
+    def kompakt(n):
+        """"king s quest 6" == "kings quest 6", "ecoquest" == "eco quest 1" """
+        return re.sub(r"\s+", "", ohne_eins(n))
+    alle_namen = []
+    for name in namen:                              # auch die Kurzform vor ":" bzw. " - "
+        for n in (name, name.split(":")[0], name.split(" - ")[0]):
+            if n.strip() and n.strip() not in alle_namen:
+                alle_namen.append(n.strip())
+    for name in alle_namen:
         normal = cover_normal(name)
         if len(normal) < 3:
             continue
@@ -160,7 +169,7 @@ def ak_finden(namen, liste, cover_normal, cover_zahlen):
         woerter = [w for w in normal.split() if w not in FUELL]
         for text, url in liste:
             t = cover_normal(text)
-            if ohne_eins(t) == ohne_eins(normal):
+            if ohne_eins(t) == ohne_eins(normal) or (len(kompakt(normal)) >= 6 and kompakt(t) == kompakt(normal)):
                 return text, url
         if len(woerter) >= 3:
             for text, url in liste:
@@ -205,6 +214,12 @@ def ak_holen(url, titel, hole):
         return None                                   # zu wenig Text: keine echte Loesung
     kopf = re.search(r"<h1[^>]*>(.*?)</h1>", seite, re.S)
     ueberschrift = h.escape(h.unescape(re.sub(r"<[^>]+>", "", kopf.group(1))).strip()) if kopf else h.escape(titel)
+    return _seite(ueberschrift, inhalt, "adventures-kompakt.de", url)
+
+
+def _seite(ueberschrift, inhalt, quelle, url):
+    """Eigenstaendige Loesungsseite (ueberschrift schon HTML-sicher)."""
+    import html as h
     return f"""<!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8"><title>{ueberschrift}</title>
 <style>body{{font:18px/1.5 sans-serif;max-width:52em;margin:1em auto;padding:0 1em;color:#222;background:#fffdf6}}
@@ -212,7 +227,142 @@ h1{{font-size:1.5em}}h2{{font-size:1.25em;margin-top:1.4em;border-bottom:1px sol
 .quelle{{margin-top:2em;padding-top:.6em;border-top:1px solid #ccc;font-size:.85em;color:#666}}</style></head>
 <body><h1>{ueberschrift}</h1>
 {inhalt}
-<p class="quelle">Quelle: adventures-kompakt.de – {h.escape(url)}<br>
+<p class="quelle">Quelle: {quelle} – {h.escape(url)}<br>
 Die Lösung gehört ihren Autoren. Die Dave Box hat sie nur für dich zum Nachlesen geholt.</p>
 </body></html>
 """
+
+
+# ---- bigell.de: alte Loesungen als ZIP mit Word-Datei (.doc), manchmal Text oder HTML
+BIGELL_LISTE = "https://www.bigell.de/Loesungen/loesung.htm"
+
+
+def bigell_liste(hole):
+    """[(name, url)] der Loesungen auf bigell.de (nur ZIPs auf bigell.de selbst)."""
+    import html as h
+    seite = hole(BIGELL_LISTE).decode("cp1252", "replace")
+    aus, gesehen = [], set()
+    for href, text in re.findall(r'href="([^"]+)"[^>]*>(.*?)</a>', seite, re.S | re.I):
+        text = re.sub(r"\s+", " ", h.unescape(re.sub(r"<[^>]+>", "", text))).strip()
+        if not text or not re.match(r"https?://(www\.)?bigell\.de/Loesungen/[^/]+\.zip$", href, re.I):
+            continue
+        if re.search(r"karten|editor|charakter", text, re.I):
+            continue
+        text = re.sub(r"\s*-\s*Komplettl.sung$", "", text)
+        url = href.replace("http://", "https://")
+        if url in gesehen:
+            continue
+        gesehen.add(url)
+        aus.append((text, url))
+        ohne = re.sub(r"\s*\(.*?\)", "", text).strip()          # "Vollgas (Fulltrottle)" -> auch "Vollgas"
+        if ohne and ohne != text:
+            aus.append((ohne, url))
+        klammer = re.search(r"\((.+?)\)", text)
+        if klammer:
+            aus.append((klammer.group(1), url))
+    return aus
+
+
+def _text_als_html(t):
+    """Reiner Text -> einfaches HTML: unterstrichene Zeilen (=== / ***) werden Ueberschriften."""
+    import html as h
+    zeilen, aus, absatz = t.replace("\r\n", "\n").split("\n"), [], []
+    strich = re.compile(r"[=*\-_~]{3,}")
+
+    def absatz_ende():
+        if absatz:
+            aus.append("<p>" + "<br>".join(h.escape(z.strip()) for z in absatz) + "</p>")
+            absatz.clear()
+    i = 0
+    while i < len(zeilen):
+        z = zeilen[i].rstrip()
+        naechste = zeilen[i + 1].strip() if i + 1 < len(zeilen) else ""
+        if z.strip() and strich.fullmatch(naechste) and len(z.strip()) < 90:
+            absatz_ende()
+            aus.append(f"<h2>{h.escape(z.strip())}</h2>")
+            i += 2
+            continue
+        if not z.strip():
+            absatz_ende()
+        elif not strich.fullmatch(z.strip()):
+            absatz.append(z)
+        i += 1
+    absatz_ende()
+    return "\n".join(aus)
+
+
+def bigell_holen(url, titel, hole):
+    """ZIP von bigell.de laden -> fertige HTML-Seite oder None."""
+    import html as h
+    import io
+    import zipfile
+    import worddoc
+    daten = hole(url)
+    if len(daten) > 20_000_000:
+        return None
+    try:
+        z = zipfile.ZipFile(io.BytesIO(daten))
+    except Exception:
+        return None
+    texte = []
+    for info in sorted(z.infolist(), key=lambda i: i.filename.lower()):
+        name = info.filename.lower()
+        if info.is_dir() or info.file_size > 30_000_000:
+            continue
+        try:
+            roh = z.read(info)
+            if name.endswith(".doc") and roh[:5] == b"{\\rtf":      # .doc, das in Wahrheit RTF ist
+                texte.append(_text_als_html(_rtf_text(roh.decode("cp1252", "replace"))))
+            elif name.endswith(".doc"):
+                texte.append(_text_als_html(worddoc.text(roh)))
+            elif name.endswith(".rtf"):
+                texte.append(_text_als_html(_rtf_text(roh.decode("cp1252", "replace"))))
+            elif name.endswith(".txt"):
+                texte.append(_text_als_html(roh.decode("cp1252", "replace")))
+            elif name.endswith((".htm", ".html")):
+                texte.append(bereinigen(roh.decode("cp1252", "replace")))
+        except Exception:
+            continue
+    inhalt = "\n".join(t for t in texte if t)
+    if len(re.sub(r"<[^>]+>|\s+", "", inhalt)) < 300:
+        return None
+    return _seite(h.escape(f"{titel} – Komplettlösung"), inhalt, "bigell.de", url)
+
+
+def _rtf_text(rtf):
+    """Grober RTF-Leser: Kopfgruppen weg, \\par -> Zeilenumbruch, \\'xx -> Zeichen."""
+    for gruppe in ("fonttbl", "colortbl", "stylesheet", "info", "pict", "\\*"):
+        while True:
+            i = rtf.find("{\\" + gruppe) if gruppe != "\\*" else rtf.find("{\\*")
+            if i < 0:
+                break
+            tiefe, j = 0, i
+            while j < len(rtf):
+                if rtf[j] == "{" and rtf[j - 1] != "\\":
+                    tiefe += 1
+                elif rtf[j] == "}" and rtf[j - 1] != "\\":
+                    tiefe -= 1
+                    if tiefe == 0:
+                        break
+                j += 1
+            rtf = rtf[:i] + rtf[j + 1:]
+    rtf = re.sub(r"\\'([0-9a-fA-F]{2})", lambda m: bytes([int(m.group(1), 16)]).decode("cp1252", "replace"), rtf)
+    rtf = re.sub(r"\\(par|line)\b ?", "\n", rtf)
+    rtf = re.sub(r"\\tab\b ?", "\t", rtf)
+    rtf = re.sub(r"\\[a-zA-Z]+-?\d* ?", "", rtf)
+    rtf = rtf.replace("\\{", "{").replace("\\}", "}").replace("\\\\", "\\")
+    return re.sub(r"[{}]", "", rtf).replace("\r", "").strip()
+
+
+ROEMISCH = {"i": "1", "ii": "2", "iii": "3", "iv": "4", "v": "5", "vi": "6", "vii": "7", "viii": "8", "ix": "9", "x": "10"}
+
+
+def bigell_finden(namen, liste, cover_normal, cover_zahlen):
+    """Wie ak_finden; Eintraege, deren Datei eine Teilnummer hat, die im Linktext fehlt
+    ("Tomb Raider" -> tomb5.zip), zaehlen nicht."""
+    def stimmig(text, url):
+        datei = url.rsplit("/", 1)[-1].lower()
+        ziffern = set(re.findall(r"\d+", re.sub(r"^\d+", "", datei.replace(".zip", ""))))
+        im_text = set(re.findall(r"\d+", text)) | {ROEMISCH[w] for w in text.lower().split() if w in ROEMISCH}
+        return ziffern <= im_text | {"1"}
+    return ak_finden(namen, [(t, u) for t, u in liste if stimmig(t, u)], cover_normal, cover_zahlen)
