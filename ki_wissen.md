@@ -48,6 +48,9 @@ beides bekommt der Assistent automatisch dazu.
 - Aus dem Internet: Dave-Menü → Spiele aus dem Internet, links die Quelle wählen, suchen, „Laden & hinzufügen“.
   Downloads laufen im Hintergrund als Kachel mit Balken weiter, auch nach einem Neustart. Kopien von
   Originalspielen ohne eigene Lizenz zu laden ist illegal – Freeware/Shareware ist erlaubt.
+- Favoriten im Internet-Fenster: Suchwort eintippen und den Stern ☆ neben „Suchen“ drücken – die Suche
+  (Wort + Quelle) steht dann links unter „★ Favoriten“ (unter Demoszene/Überall suchen). Anklicken sucht sofort
+  wieder; ✖ rechts am Eintrag oder nochmal ★ drücken nimmt sie heraus. Bleibt auch nach einem Neustart.
 - Ein Spiel mit „HALB FERTIG“ ist noch nicht fertig installiert: antippen → Bearbeiten → Startprogramm wählen
   oder „Nochmal installieren“.
 

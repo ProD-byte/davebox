@@ -789,7 +789,7 @@ function archivFenster(start) {
     <nav class="netz-quellen"></nav>
     <div class="netz-rechts">
       <div class="netz-kopf"><div class="netz-titel"></div><div class="netz-anzahl"></div></div>
-      <div class="suchzeile"><input class="eingabe"><button class="knopf">🔍 Suchen</button><button class="knopf netz-ki-knopf versteckt" title="Name vergessen? Beschreib das Spiel, die KI nennt passende Titel.">🤖 KI hilft</button></div>
+      <div class="suchzeile"><input class="eingabe"><button class="knopf netz-suchen">🔍 Suchen</button><button class="knopf netz-fav-knopf" title="Diese Suche als Favorit merken – sie steht dann links im Menü.">☆</button><button class="knopf netz-ki-knopf versteckt" title="Name vergessen? Beschreib das Spiel, die KI nennt passende Titel.">🤖 KI hilft</button></div>
       <div class="netz-ki versteckt"></div>
       <div class="netz-kacheln"></div>
       <div class="rechtshinweis"></div>
@@ -830,6 +830,32 @@ function archivFenster(start) {
     liste.appendChild(l);
   }
 
+  // Favoriten: gemerkte Suchen (Wort + Quelle), stehen links unter den Quellen
+  let favoriten = (zustand.einstellungen && zustand.einstellungen.favoriten) || [];
+  api("/api/einstellungen").then(e => { zustand.einstellungen = e; favoriten = e.favoriten || []; reiter(); }).catch(() => {});
+  const favKnopf = $(".netz-fav-knopf", d);
+  const favIndex = () => favoriten.findIndex(x => x.sammlung === sammlung && x.text.toLowerCase() === ein.value.trim().toLowerCase());
+  const favMalen = () => {
+    const ist = favIndex() >= 0;
+    favKnopf.textContent = ist ? "★" : "☆";
+    favKnopf.classList.toggle("an", ist);
+    favKnopf.title = ist ? "Aus den Favoriten nehmen" : "Diese Suche als Favorit merken – sie steht dann links im Menü.";
+  };
+  async function favSpeichern(neu) {
+    const alt = favoriten; favoriten = neu; reiter();
+    try { zustand.einstellungen = await api("/api/einstellungen", { favoriten: neu }); favoriten = zustand.einstellungen.favoriten || []; }
+    catch (e) { favoriten = alt; meldung("Favoriten", e.message, true); }
+    reiter();
+  }
+  favKnopf.onclick = () => {
+    const text = ein.value.trim();
+    if (!text && sammlung !== "scummvm") { ein.placeholder = "Erst ein Suchwort eintippen, dann ☆ drücken"; ein.focus(); return; }
+    klang.klick();
+    const i = favIndex();
+    favSpeichern(i >= 0 ? favoriten.filter((_, j) => j !== i) : [...favoriten, { text, sammlung }]);
+  };
+  ein.addEventListener("input", () => reiter());
+
   function reiter() {
     const r = $(".netz-quellen", d); r.innerHTML = "";
     QUELLEN.forEach(q => {
@@ -840,6 +866,26 @@ function archivFenster(start) {
       b.onclick = () => { if (q.k === sammlung) return; klang.klick(); sammlung = q.k; localStorage.setItem("davebox-quelle", q.k); reiter(); zeigeQuelle(); };
       r.appendChild(b);
     });
+    if (favoriten.length) {
+      const kopf = el(`<div class="netz-fav-kopf">★ Favoriten</div>`);
+      r.appendChild(kopf);
+      favoriten.forEach((fv, i) => {
+        const b = el(`<div class="netz-quelle netz-fav" role="button" tabindex="0"><span class="netz-fav-stern">★</span><span><b class="kein-tr"></b><small></small></span><button class="netz-fav-weg" title="Aus den Favoriten nehmen">✖</button></div>`);
+        $("b", b).textContent = fv.text || "Alle Freeware-Spiele";
+        $("small", b).textContent = QUELLE_NAME[fv.sammlung] || fv.sammlung;
+        b.classList.toggle("aktiv", fv.sammlung === sammlung && fv.text.toLowerCase() === ein.value.trim().toLowerCase());
+        b.title = (fv.text || QUELLE_NAME[fv.sammlung]) + " – " + (QUELLE_NAME[fv.sammlung] || "");
+        const los = () => { klang.klick(); sammlung = fv.sammlung; ein.value = fv.text;
+          if (QUELLEN.some(q => q.k === sammlung)) localStorage.setItem("davebox-quelle", sammlung);
+          reiter(); suchen(); };
+        b.onclick = e => { if (!e.target.closest(".netz-fav-weg")) los(); };
+        b.onkeydown = e => { if (e.key === "Enter") { e.stopPropagation(); los(); } };
+        $(".netz-fav-weg", b).onclick = e => { e.stopPropagation(); klang.klick(); favSpeichern(favoriten.filter((_, j) => j !== i)); };
+        r.appendChild(b);
+      });
+      $(".netz-fav.aktiv", r)?.scrollIntoView({ block: "nearest" });
+    }
+    favMalen();
     const frei = sammlung === "scummvm";
     $(".netz-titel", d).textContent = QUELLE_NAME[sammlung];
     recht.textContent = frei ? "✔ Von den Herstellern verschenkt – völlig legal." : "⚠ Ohne eigene Lizenz erlaubt: Freeware, Shareware und Demos.";
@@ -913,7 +959,7 @@ function archivFenster(start) {
   }
 
   ein.addEventListener("keydown", e => { if (e.key === "Enter") { e.stopPropagation(); suchen(); } });
-  $(".suchzeile .knopf", d).onclick = () => suchen();
+  $(".netz-suchen", d).onclick = () => suchen();
   reiter();
   zeigeQuelle();
   setTimeout(() => ein.focus(), 60);

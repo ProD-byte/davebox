@@ -663,7 +663,7 @@ TEMPO = {"langsam": "3000", "286": "8000", "386": "20000", "486": "60000", "pent
 # Roehrenmonitor-Look: Stufe -> Shader von DOSBox Staging
 ROEHRE = {"aus": "sharp", "echt": "crt-auto", "kraeftig": "crt/crt-hyllian:arcade-1080p"}
 EINSTELLUNGEN_DATEI = DATEN / "einstellungen.json"
-EINSTELLUNGEN_STANDARD = {"roehre": "echt", "sprache": "de", "rahmen": "auto", "musik": True}
+EINSTELLUNGEN_STANDARD = {"roehre": "echt", "sprache": "de", "rahmen": "auto", "musik": True, "favoriten": []}
 # Erst Deutsch und Englisch; weitere Sprachen folgen (Texte suchen/uebersetzen koennen schon mehr)
 SPRACHEN = {"de": "Deutsch", "en": "English"}
 
@@ -691,6 +691,19 @@ def einstellungen_setzen(daten):
         e["rahmen"] = daten["rahmen"]     # Monitor-Gehaeuse um die Oberflaeche
     if isinstance(daten.get("musik"), bool):
         e["musik"] = daten["musik"]       # leise Chiptune-Musik auf dem Schreibtisch
+    if isinstance(daten.get("favoriten"), list):   # gemerkte Suchen im Fenster „Spiele aus dem Internet“
+        fav, gesehen = [], set()
+        for f in daten["favoriten"][:40]:
+            if not isinstance(f, dict):
+                continue
+            text, sml = str(f.get("text") or "").strip()[:80], str(f.get("sammlung") or "")
+            if sml not in ("scummvm", "spiele", "demoszene", "software", "alle", "archiv") or (sml, text.lower()) in gesehen:
+                continue
+            if not text and sml != "scummvm":
+                continue
+            gesehen.add((sml, text.lower()))
+            fav.append({"text": text, "sammlung": sml})
+        e["favoriten"] = fav
     EINSTELLUNGEN_DATEI.parent.mkdir(parents=True, exist_ok=True)
     EINSTELLUNGEN_DATEI.write_text(json.dumps(e, indent=1, ensure_ascii=False), encoding="utf-8")
     return e

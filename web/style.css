@@ -378,6 +378,20 @@ label.check.unten { align-self: end; padding-bottom: 8px; }
 .netz-quelle.aktiv small { color: #cfe6f0; }
 .netz-quelle.frei small { color: #2a7a3e; }
 .netz-quelle.frei.aktiv small { color: #c8f0c8; }
+.netz-quellen { overflow-y: auto; }
+.netz-fav-kopf { margin: 10px 4px 2px; padding-top: 8px; border-top: 2px dotted var(--grau-hell); font-size: 17px; color: #b07a00; font-weight: bold; }
+.netz-fav { cursor: pointer; position: relative; padding-right: 34px; }
+.netz-fav span:nth-child(2) { min-width: 0; }
+.netz-fav b { font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.netz-fav-stern { width: 32px; flex: none; text-align: center; font-size: 26px; color: #e0a800; }
+.netz-fav.aktiv .netz-fav-stern { color: #ffd84a; }
+.netz-fav-weg { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); background: none; border: none; font-size: 16px;
+  color: #a39b88; padding: 4px 6px; opacity: 0; }
+.netz-fav:hover .netz-fav-weg, .netz-fav:focus-within .netz-fav-weg { opacity: 1; }
+.netz-fav-weg:hover { color: #c0392b; }
+.netz-fav.aktiv .netz-fav-weg { color: #cfe6f0; }
+.netz-fav-knopf { min-width: 52px; font-size: 22px; }
+.netz-fav-knopf.an { color: #d99a00; }
 .netz-rechts { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .netz-kopf { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 6px; }
 .netz-titel { font-size: 26px; font-weight: 700; }
