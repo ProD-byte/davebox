@@ -91,7 +91,7 @@ function lanFenster() {
     if (!document.body.contains(f) || f.classList.contains("geht")) return;
     let erg;
     try { erg = await api("/api/lan"); } catch (e) { erg = { offen: [] }; }
-    const schluessel = JSON.stringify(erg.offen.map(o => [o.ip, o.spiel, o.spiel_id]));
+    const schluessel = JSON.stringify(erg.offen.map(o => [o.ip, o.spiel, o.spiel_id, o.gleich]));
     if (schluessel !== bekannt) {
       const vorher = bekannt ? JSON.parse(bekannt).length : 0; bekannt = schluessel;
       offen.innerHTML = "";
@@ -101,9 +101,22 @@ function lanFenster() {
         $("img", z).src = SYMBOLE.lan;
         $("b", z).textContent = o.spiel;
         const min = o.seit ? Math.max(0, Math.round((Date.now() / 1000 - o.seit) / 60)) : 0;
-        $("small", z).textContent = `${o.box} · ${o.freunde ? "🌍 Freunde-Netz" : o.ip} · offen seit ${min < 1 ? "gerade eben" : min + " Min."}`;
+        $("small", z).textContent = `${o.box} · ${o.freunde ? "🌍 Freunde-Netz" : o.ip} · offen seit ${min < 1 ? "gerade eben" : min + " Min."}` +
+          (o.gleich === true ? " · ✓ gleiche Fassung" : o.gleich === false ? " · ⚠ andere Fassung" : "");
         const b = $("button", z);
-        if (o.spiel_id) { b.textContent = "▶ Mitspielen"; b.onclick = () => { klang.klick(); lanMitspielen(o.spiel_id, o.ip, o.port, o.box); }; }
+        if (o.spiel_id && o.gleich === false) {
+          // andere Fassung (Version/Patch) als beim Gastgeber: Netzspiel klappt dann meist nicht
+          b.textContent = "⚠ Andere Fassung"; b.classList.remove("haupt");
+          b.title = "Deine Fassung des Spiels ist anders als die des Gastgebers.";
+          b.onclick = () => {
+            klang.klick();
+            frage("Andere Fassung", `Dein „${o.spiel}“ ist nicht dieselbe Fassung wie bei ${o.box} (andere Version oder anderer Patch). ` +
+              "Im Netz finden sich verschiedene Fassungen meist nicht oder laufen auseinander. Am besten spielen alle dieselbe Fassung – " +
+              "z. B. in der Windows-App per Rechtsklick „Auf Dave Box übertragen“ auf alle Boxen schicken.",
+              "Trotzdem versuchen", () => lanMitspielen(o.spiel_id, o.ip, o.port, o.box));
+          };
+        }
+        else if (o.spiel_id) { b.textContent = "▶ Mitspielen"; b.onclick = () => { klang.klick(); lanMitspielen(o.spiel_id, o.ip, o.port, o.box); }; }
         else { b.textContent = "Spiel fehlt"; b.disabled = true; b.classList.remove("haupt"); b.title = "Dieses Spiel ist in deiner Dave Box nicht drin."; }
         offen.appendChild(z);
       });

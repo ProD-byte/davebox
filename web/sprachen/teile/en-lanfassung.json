@@ -1,0 +1,14 @@
+{
+  "texte": {
+    "✓ gleiche Fassung": "✓ same version",
+    "⚠ andere Fassung": "⚠ different version",
+    "⚠ Andere Fassung": "⚠ Different version",
+    "Andere Fassung": "Different version",
+    "Trotzdem versuchen": "Try anyway",
+    "Deine Fassung des Spiels ist anders als die des Gastgebers.": "Your version of the game differs from the host's."
+  },
+  "muster": [
+    ["Dein „(.+)“ ist nicht dieselbe Fassung wie bei (.+) \\(andere Version oder anderer Patch\\)\\. Im Netz finden sich verschiedene Fassungen meist nicht oder laufen auseinander\\. Am besten spielen alle dieselbe Fassung – z\\. B\\. in der Windows-App per Rechtsklick „Auf Dave Box übertragen“ auf alle Boxen schicken\\.",
+     "Your “$1” is not the same version as on $2 (different version or patch). Different versions usually can't find each other on the network or run out of sync. It's best if everyone plays the same version – e.g. send it to all boxes in the Windows app via right-click “Transfer to Dave Box”."]
+  ]
+}

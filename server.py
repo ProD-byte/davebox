@@ -11,6 +11,7 @@ Oberflaeche in der Vorschau getestet werden kann.
 Start:  python server.py [--port 8642]
 """
 import argparse
+import hashlib
 import re
 import json
 import os
@@ -1402,6 +1403,66 @@ LAN.weitere_ziele = FREUNDE.rundruf_ziele
 LAN.ist_freunde = FREUNDE.ist_freunde_ip
 
 
+# Fassung eines Spiels fuer die LAN-Party: Im Netz spielen geht nur, wenn beide Boxen dieselbe Fassung
+# haben (gleiche Version, gleiche Patches) – sonst laufen die Spiele auseinander oder finden sich nicht.
+# Fingerabdruck aus den Programmdateien (Name, Groesse, Anfang + Ende des Inhalts); Spielstaende und
+# Einstellungen zaehlen nicht mit.
+FASSUNG_ENDUNGEN = (".exe", ".com", ".ovl", ".ovr", ".dll", ".drv", ".386")
+_FASSUNGEN = {}             # id -> (zeit, fassung)
+
+
+def _ordner_finden(wurzel, ordner):
+    """ordner (DOS-Pfad, Trenner Backslash) unter wurzel – Gross/Klein egal (auf dem Pi zaehlt das)."""
+    p = Path(wurzel)
+    for teil in [x for x in (ordner or "").replace("/", "\\").split("\\") if x]:
+        q = p / teil
+        if not q.exists() and p.is_dir():
+            q = next((x for x in p.iterdir() if x.name.lower() == teil.lower()), q)
+        p = q
+    return p
+
+
+def spiel_fassung(eintrag):
+    """Kurzer Fingerabdruck der Spielfassung oder None (nichts gefunden)."""
+    sid = eintrag["id"]
+    alt = _FASSUNGEN.get(sid)
+    if alt and time.time() - alt[0] < 60:
+        return alt[1]
+    teile = []
+    laufwerk = eintrag.get("laufwerk") or ("C" if eintrag.get("c_ordner") else "D")
+    if laufwerk == "D" and eintrag.get("cds"):
+        # Spiel laeuft von der CD: deren Programmdateien
+        try:
+            teile = [(d["pfad"].upper(), d["groesse"]) for d in assistent.iso_dateien(CD_ORDNER / eintrag["cds"][0], max_tiefe=6)
+                     if not d["ordner"] and d["pfad"].lower().endswith(FASSUNG_ENDUNGEN)]
+        except Exception:
+            teile = []
+    else:
+        if laufwerk == "C" and eintrag.get("c_ordner"):
+            wurzel = c_wurzel(eintrag)
+        elif laufwerk == "A" and eintrag.get("installquelle"):
+            wurzel = INSTALLQ / eintrag["installquelle"]
+        else:
+            wurzel = LAUFWERK_D
+        basis = _ordner_finden(wurzel, eintrag.get("ordner"))
+        if basis.is_dir():
+            for d in sorted(basis.rglob("*"))[:5000]:
+                if d.is_file() and d.suffix.lower() in FASSUNG_ENDUNGEN:
+                    try:
+                        g = d.stat().st_size
+                        with open(d, "rb") as f:
+                            probe = f.read(65536)
+                            if g > 131072:
+                                f.seek(g - 65536)
+                                probe += f.read(65536)
+                        teile.append((d.relative_to(basis).as_posix().upper(), g, hashlib.sha1(probe).hexdigest()[:16]))
+                    except OSError:
+                        pass
+    fassung = hashlib.sha1(json.dumps(sorted(teile)).encode()).hexdigest()[:12] if teile else None
+    _FASSUNGEN[sid] = (time.time(), fassung)
+    return fassung
+
+
 def lan_eroeffnen(sid):
     eintrag = next((s for s in lade_spiele() if s["id"] == sid), None)
     if not eintrag or not eintrag.get("start"):
@@ -1409,7 +1470,7 @@ def lan_eroeffnen(sid):
     if eintrag.get("engine") == "scummvm":
         raise RuntimeError("ScummVM-Spiele haben keinen Netzwerk-Modus.")
     STARTER.starte(eintrag, eintrag["start"], lan_rolle={"rolle": "server", "port": lan.IPX_PORT})
-    LAN.eroeffnen(eintrag)
+    LAN.eroeffnen(eintrag, spiel_fassung(eintrag))
     return STARTER.laeuft
 
 
@@ -4871,7 +4932,7 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/api/einstellungen":
                 return self.antwort(einstellungen())
             if url.path == "/api/lan":
-                return self.antwort(LAN.liste(lade_spiele()))
+                return self.antwort(LAN.liste(lade_spiele(), spiel_fassung))
             if url.path == "/api/fern":
                 if not FERN:
                     return self.antwort({"fehler": "Fernsteuern gibt es nur in der Windows-App."}, 400)

@@ -105,20 +105,23 @@ class LanParty:
             e = self.eroeffnet
             if e:
                 self._senden({"dave": 1, "ich": self.ich, "box": self.box_name, "spiel": e["spiel"],
-                              "archiv": e.get("archiv"), "port": IPX_PORT, "seit": e["seit"]})
+                              "archiv": e.get("archiv"), "port": IPX_PORT, "seit": e["seit"],
+                              "fassung": e.get("fassung")})
             time.sleep(2)
 
     # ------------------------------------------------------------ Steuerung
-    def eroeffnen(self, eintrag):
-        self.eroeffnet = {"spiel": eintrag.get("name"), "archiv": eintrag.get("archiv"), "seit": time.time()}
+    def eroeffnen(self, eintrag, fassung=None):
+        self.eroeffnet = {"spiel": eintrag.get("name"), "archiv": eintrag.get("archiv"), "seit": time.time(),
+                          "fassung": fassung}
 
     def schliessen(self):
         if self.eroeffnet:
             self.eroeffnet = None
             self._senden({"dave": 1, "ich": self.ich, "zu": True})
 
-    def liste(self, spiele):
-        """Offene Spiele im Netz; 'spiel_id' ist das passende eigene Spiel (oder None)."""
+    def liste(self, spiele, fassung_von=None):
+        """Offene Spiele im Netz; 'spiel_id' ist das passende eigene Spiel (oder None).
+        'gleich': True/False = gleiche/andere Fassung als beim Gastgeber, None = unbekannt."""
         jetzt = time.time()
         with self.sperre:
             for k in [k for k, v in self.offen.items() if jetzt - v["zuletzt"] > ABLAUF]:
@@ -129,8 +132,15 @@ class LanParty:
             d = v["daten"]
             passend = next((s for s in spiele if d.get("archiv") and s.get("archiv") == d.get("archiv")), None) \
                 or next((s for s in spiele if normal(s.get("name")) == normal(d.get("spiel"))), None)
+            gleich = None
+            if passend and d.get("fassung") and fassung_von:
+                try:
+                    eigene = fassung_von(passend)
+                    gleich = None if not eigene else eigene == d["fassung"]
+                except Exception:
+                    gleich = None
             aus.append({"box": d.get("box"), "spiel": d.get("spiel"), "ip": v["ip"], "port": d.get("port", IPX_PORT),
-                        "seit": d.get("seit"), "spiel_id": passend["id"] if passend else None,
+                        "seit": d.get("seit"), "spiel_id": passend["id"] if passend else None, "gleich": gleich,
                         "freunde": bool(self.ist_freunde(v["ip"]))})
         aus.sort(key=lambda x: x.get("seit") or 0)
         return {"offen": aus, "ich": self.box_name, "eroeffnet": self.eroeffnet}
