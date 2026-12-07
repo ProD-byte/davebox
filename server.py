@@ -2469,6 +2469,45 @@ def _teile(aid, name):
     return aid, name
 
 
+def _cue_zusammenfassen(aid, dateien, sonstige):
+    """CUE + BIN als ein Eintrag zeigen: Die CUE selbst ist winzig (ein paar hundert Byte), die CD steckt in
+    den BIN/IMG-Dateien, die beim Laden ohnehin mitkommen. Der CUE-Eintrag bekommt deren Groesse und einen
+    Namen wie „Spiel.cue + .bin“; die Teile verschwinden aus den Listen. Eine BIN ohne CUE wird selbst
+    als CD-Abbild angeboten."""
+    alle = {x["name"]: x for x in dateien + sonstige}
+    weg = set()
+    for cue in [x for x in dateien if x["name"].lower().endswith(".cue")]:
+        ordner = cue["name"].rsplit("/", 1)[0] + "/" if "/" in cue["name"] else ""
+        teile = []
+        try:                                     # die CUE ist klein: genau nachsehen, worauf sie zeigt
+            text = _hole(f"https://archive.org/download/{quote(aid)}/{quote(cue['name'])}", timeout=10)
+            for z in text.decode("latin-1").splitlines():
+                m = re.match(r'\s*FILE\s+"?(.+?)"?\s+\w+\s*$', z, re.I)
+                if m:
+                    teile.append(ordner + m.group(1))
+        except Exception:                        # sonst: gleicher Name mit .bin/.img
+            stamm = cue["name"][:-4]
+            teile = [stamm + e for e in (".bin", ".img", ".BIN", ".IMG")]
+        gefunden = []
+        for t in teile:
+            x = alle.get(t) or next((v for k, v in alle.items() if k.lower() == t.lower()), None)
+            if x and x is not cue and x["name"] not in weg:
+                gefunden.append(x)
+        if not gefunden:
+            continue
+        weg.update(x["name"] for x in gefunden)
+        cue["groesse"] += sum(x["groesse"] for x in gefunden)
+        endungen = sorted({Path(x["name"]).suffix.lower() for x in gefunden})
+        cue["anzeige"] = Path(cue["name"]).name + (f" + {len(gefunden)} Spuren" if len(gefunden) > 1
+                                                   else " + " + "/".join(endungen))
+    dateien[:] = [x for x in dateien if x["name"] not in weg]
+    sonstige[:] = [x for x in sonstige if x["name"] not in weg]
+    # BIN/MDF ohne CUE: selbst ein CD-Abbild (die Box legt beim Einrichten eine CUE dazu)
+    for x in [x for x in sonstige if x["name"].lower().endswith((".bin", ".mdf")) and x["groesse"] > 10_000_000]:
+        sonstige.remove(x)
+        dateien.append(x)
+
+
 def archiv_dateien(aid):
     if ist_sv(aid):
         spiel = sv_spiel(aid)
@@ -2492,6 +2531,7 @@ def archiv_dateien(aid):
             dateien.append(eintrag)
         elif eintrag["original"] and not re.search(r"(_meta\.xml|_files\.xml|_meta\.sqlite|_reviews\.xml|\.torrent|__ia_thumb\.jpg)$", name.lower()):
             sonstige.append(eintrag)
+    _cue_zusammenfassen(aid, dateien, sonstige)
     for d in dateien:
         d["hinweis"] = datei_hinweis(d["name"])
     dateien.sort(key=lambda d: (DATEI_RANG.get(d["hinweis"], 1), not d["original"],
