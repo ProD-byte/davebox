@@ -753,6 +753,7 @@ function kontextMenue(e, s) {
     ["Spielen", "spiele", () => starteSpiel(s)],
     s.setup ? ["Einstellungen (Setup)", "programm", () => starteSpiel(s, "setup")] : null,
     s.handbuecher && s.handbuecher.length ? ["Handbuch", "datei", () => handbuchZeigen(s)] : null,
+    s.soundtrack && typeof soundtrackZeigen === "function" ? ["Soundtrack anhören", "spiele", () => soundtrackZeigen(s)] : null,
     s.archiv_id ? [istSv(s.archiv_id) ? "Download-Seite (scummvm.org)" : "Download-Seite (Archive.org)", "welt", () => archivDateiWahl({ id: s.archiv_id, titel: s.name }, s)] : null,
     s.engine !== "scummvm" && s.genre !== "Demoszene" && typeof lanEroeffnen === "function" ? ["LAN-Party eröffnen", "lan", () => lanEroeffnen(s)] : null,
     ["Info", "info", () => spielInfo(s)],
@@ -1011,6 +1012,7 @@ async function spielInfo(s) {
   else $(".pk-cover", d).appendChild(symbolElement(s));
   const knoepfe = [{ text: "▶ Spielen", haupt: true, aktion: () => { starteSpiel(s); } }];
   if (s.handbuecher && s.handbuecher.length) knoepfe.push({ text: "📖 Handbuch", aktion: () => { handbuchZeigen(s); return false; } });
+  if (s.soundtrack && typeof soundtrackZeigen === "function") knoepfe.push({ text: "♫ Soundtrack", aktion: () => { soundtrackZeigen(s); return false; } });
   if (s.setup) knoepfe.push({ text: "Setup", aktion: () => { starteSpiel(s, "setup"); } });
   knoepfe.push({ text: "Technik", aktion: () => { spielTechnik(s); return false; } });
   knoepfe.push({ text: "Schließen" });

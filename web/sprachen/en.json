@@ -690,7 +690,14 @@
   "Das Spiel läuft weiter – ich tippe …": "The game continues – typing …",
   "Es läuft kein Spiel.": "No game is running.",
   "Unbekannte Taste.": "Unknown key.",
-  "Die Tasten ließen sich nicht ans Spiel schicken.": "The keys could not be sent to the game."
+  "Die Tasten ließen sich nicht ans Spiel schicken.": "The keys could not be sent to the game.",
+  "♫ Soundtrack": "♫ Soundtrack",
+  "Soundtrack anhören": "Listen to soundtrack",
+  "Soundtrack": "Soundtrack",
+  "Auf dieser CD ist keine Musik als Audio-Spur.": "This CD has no music as audio tracks.",
+  "Vorheriger Titel": "Previous track",
+  "Nächster Titel": "Next track",
+  "Abspielen": "Play"
  },
  "muster": [
   [
@@ -1138,6 +1145,10 @@
    "There are $1 updates:"
   ],
   [
+   "Titel (\\d+) · CD (\\d+)",
+   "Track $1 · CD $2"
+  ],
+  [
    "(\\d+) Spiele · Ordner",
    "$1 games · folder"
   ],
@@ -1200,6 +1211,10 @@
   [
    "Box-Name: ([^·]+)",
    "Box name: $1"
+  ],
+  [
+   "Soundtrack – (.+)",
+   "Soundtrack – $1"
   ],
   [
    "1 Stück · Ordner",
@@ -1308,6 +1323,10 @@
   [
    "(\\d+) Bilder",
    "$1 pictures"
+  ],
+  [
+   "Titel (\\d+)",
+   "Track $1"
   ],
   [
    "SSH · (.+)",

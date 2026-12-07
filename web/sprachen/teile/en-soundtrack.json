@@ -1,0 +1,16 @@
+{
+  "texte": {
+    "♫ Soundtrack": "♫ Soundtrack",
+    "Soundtrack anhören": "Listen to soundtrack",
+    "Soundtrack": "Soundtrack",
+    "Auf dieser CD ist keine Musik als Audio-Spur.": "This CD has no music as audio tracks.",
+    "Vorheriger Titel": "Previous track",
+    "Nächster Titel": "Next track",
+    "Abspielen": "Play"
+  },
+  "muster": [
+    ["Titel (\\d+) · CD (\\d+)", "Track $1 · CD $2"],
+    ["Titel (\\d+)", "Track $1"],
+    ["Soundtrack – (.+)", "Soundtrack – $1"]
+  ]
+}

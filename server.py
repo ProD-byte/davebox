@@ -36,6 +36,7 @@ import ki_andere
 import ki_installieren
 import handbuch
 import scummvm_frei
+import soundtrack
 from notausgang import Notausgang
 from padmaus import PadMaus
 import pause
@@ -4301,6 +4302,10 @@ class Handler(BaseHTTPRequestHandler):
                     sch = scheiben_liste(s["id"])
                     if sch:
                         s["scheiben"] = sch
+                    if s.get("cds"):                     # Musik-Spuren auf der CD -> „♫ Soundtrack“
+                        n = soundtrack.anzahl([CD_ORDNER / c for c in s["cds"]])
+                        if n:
+                            s["soundtrack"] = n
                 zeiten = spielzeit_laden()
                 for s in spiele:
                     z = zeiten.get(s["id"])
@@ -4328,6 +4333,15 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header("Content-Length", str(len(bild)))
                 self.end_headers()
                 return self.wfile.write(bild)
+            if url.path in ("/api/soundtrack", "/api/soundtrack/spur"):
+                s = next((x for x in lade_spiele() if x["id"] == q.get("id")), None)
+                cds = [CD_ORDNER / c for c in (s or {}).get("cds") or []]
+                if url.path == "/api/soundtrack":
+                    return self.antwort({"spuren": soundtrack.liste(cds)})
+                cd = int(q.get("cd") or 0)
+                if not 0 <= cd < len(cds):
+                    return self.antwort({"fehler": "Diese CD gibt es nicht."}, 404)
+                return soundtrack.senden(self, cds[cd], int(q.get("nr") or 0))
             if url.path == "/api/wlan":
                 return self.antwort(WLAN.netze(q.get("neu") == "1"))
             if url.path == "/api/bluetooth":

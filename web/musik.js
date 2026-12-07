@@ -678,6 +678,7 @@ const musik = (() => {
 function musikAnpassen() {
   const gewollt = (zustand.einstellungen || {}).musik !== false;
   const still = zustand.laeuft || document.hidden || zustand.musikHier === false || !!document.querySelector(".video-gross") ||
+    (typeof soundtrackSpielt === "function" && soundtrackSpielt()) ||
     (zustand.lautstaerke !== undefined && zustand.lautstaerke <= 0);
   if (gewollt && !still) musik.an(); else musik.aus();
 }
