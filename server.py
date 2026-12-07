@@ -4921,6 +4921,13 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         url = urlparse(self.path)
         laenge = int(self.headers.get("Content-Length") or 0)
+        if url.path == "/api/empfang/paket":           # alle Dateien eines Spiels in einem Strom
+            q = {k: v[0] for k, v in parse_qs(url.query).items()}
+            try:
+                return self.antwort(EMPFANG.paket(q.get("token"), laenge, self.rfile))
+            except Exception as e:
+                self.close_connection = True
+                return self.antwort({"fehler": str(e)}, 400)
         if url.path == "/api/empfang/datei":           # grosse Datei: direkt auf die Platte, nicht in den Speicher
             q = {k: v[0] for k, v in parse_qs(url.query).items()}
             try:

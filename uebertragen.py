@@ -26,7 +26,6 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path, PurePosixPath
-from urllib.parse import quote
 
 # Ordner im Datenordner, die zu einem Spiel gehoeren koennen (nur dorthin darf der Empfang schreiben)
 ORDNER = ("laufwerke", "cd", "disketten", "installquellen", "scummvm", "spielstaende", "handbuecher", "icons")
@@ -172,6 +171,24 @@ class Empfang:
         o["zeit"] = time.time()
         return {"ok": True}
 
+    def paket(self, token, laenge, rfile):
+        """Alle Dateien in EINEM Datenstrom: je Datei eine Kopfzeile {"pfad","groesse"} + die Bytes.
+        Eine Verbindung statt hunderter – durch den SSH-Tunnel viel zuverlaessiger (Spiele mit 800+ Dateien)."""
+        rest, anzahl = laenge, 0
+        while rest > 0:
+            zeile = rfile.readline(8192)
+            if not zeile.endswith(b"\n"):
+                raise RuntimeError("Die Verbindung ist abgebrochen.")
+            rest -= len(zeile)
+            kopf = json.loads(zeile)
+            groesse = int(kopf["groesse"])
+            if groesse < 0 or groesse > rest:
+                raise RuntimeError("Ungültige Dateigröße.")
+            self.datei(token, kopf["pfad"], groesse, rfile.read)
+            rest -= groesse
+            anzahl += 1
+        return {"ok": True, "dateien": anzahl}
+
     def fertig(self, token):
         with self.sperre:
             o = self.offen.pop(token, None)
@@ -228,23 +245,6 @@ def _json(url, daten=None, zeit=30):
             raise RuntimeError(json.loads(e.read()).get("fehler") or str(e))
         except ValueError:
             raise RuntimeError(str(e))
-
-
-class _Strom:
-    """Datei als Request-Rumpf, liest stueckweise und meldet den Fortschritt."""
-
-    def __init__(self, pfad, melden):
-        self.f = open(pfad, "rb")
-        self.melden = melden
-
-    def read(self, n=-1):
-        block = self.f.read(1 << 20 if n is None or n < 0 else min(n, 1 << 20))
-        if block:
-            self.melden(len(block))
-        return block
-
-    def close(self):
-        self.f.close()
 
 
 def _tunnel(fern, adresse):
@@ -324,30 +324,43 @@ def senden(daten, s, fern, adresse, aufgabe, ersetzen=False):
             aufgabe.text = (f"Übertrage „{s['name']}“ … {fertig // 1_000_000} von {gesamt // 1_000_000} MB"
                             + (f" ({mbs:.1f} MB/s)" if fertig > 5_000_000 else ""))
 
+        # alle Dateien in einem Datenstrom (je Datei Kopfzeile + Bytes) – eine einzige Verbindung
+        koepfe = [(rel, groesse, (json.dumps({"pfad": rel, "groesse": groesse}) + "\n").encode())
+                  for rel, groesse in liste]
+        laenge = sum(len(k) + g for _, g, k in koepfe)
+        aktuell = {"datei": ""}
+
+        def strom():
+            for rel, groesse, kopf in koepfe:
+                aktuell["datei"] = rel
+                yield kopf
+                rest = groesse
+                with open(Path(daten) / rel, "rb") as f:
+                    while rest > 0:
+                        block = f.read(min(rest, 1 << 20))
+                        if not block:
+                            raise RuntimeError(f"Die Datei {rel} hat sich während des Übertragens verändert.")
+                        rest -= len(block)
+                        melden(len(block))
+                        yield block
+
         ziel = urllib.parse.urlparse(url)
-        verbindung = None
-        for rel, groesse in liste:
-            if verbindung is None:           # eine Verbindung fuer alle Dateien, grosse Bloecke
-                verbindung = http.client.HTTPConnection(ziel.hostname, ziel.port, timeout=120, blocksize=1 << 20)
-            strom = _Strom(Path(daten) / rel, melden)
-            try:
-                verbindung.request("POST", f"/api/empfang/datei?token={token}&pfad={quote(rel)}", body=strom,
-                                   headers={"Content-Type": "application/octet-stream",
-                                            "Content-Length": str(groesse)})
-                antwort = verbindung.getresponse()
-                inhalt = antwort.read()
-                if antwort.status != 200:
-                    try:
-                        raise RuntimeError(json.loads(inhalt).get("fehler") or f"Fehler {antwort.status}")
-                    except ValueError:
-                        raise RuntimeError(f"Fehler {antwort.status}")
-            except (OSError, http.client.HTTPException):
-                verbindung.close()
-                raise RuntimeError("Die Verbindung zur Dave Box ist abgebrochen.")
-            finally:
-                strom.close()
-        if verbindung:
+        verbindung = http.client.HTTPConnection(ziel.hostname, ziel.port, timeout=120)
+        try:
+            verbindung.request("POST", f"/api/empfang/paket?token={token}", body=strom(),
+                               headers={"Content-Type": "application/octet-stream", "Content-Length": str(laenge)})
+            antwort = verbindung.getresponse()
+            inhalt = antwort.read()
+        except (OSError, http.client.HTTPException) as e:
+            print(f"Übertragen: bei {aktuell['datei']}: {e!r}", file=sys.stderr, flush=True)
+            raise RuntimeError("Die Verbindung zur Dave Box ist abgebrochen.")
+        finally:
             verbindung.close()
+        if antwort.status != 200:
+            try:
+                raise RuntimeError(json.loads(inhalt).get("fehler") or f"Fehler {antwort.status}")
+            except ValueError:
+                raise RuntimeError(f"Fehler {antwort.status}")
         aufgabe.text = "Lege das Spiel auf der Dave Box ab …"
         _json(url + "/api/empfang/fertig", {"token": token}, zeit=600)
         token = None
