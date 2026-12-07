@@ -1,0 +1,16 @@
+# Dave Box – System nachruesten (Pakete, Dienste, Regeln) nach einem Update.
+# Laeuft beim Start und wenn der Server es nach einem Update anstoesst. Blockiert nichts:
+# die Box ist waehrenddessen ganz normal benutzbar. Log: journalctl -u davebox-nachruesten
+[Unit]
+Description=Dave Box: System nachruesten
+After=network.target local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/davebox-nachruesten
+TimeoutStartSec=3h
+Nice=10
+IOSchedulingClass=idle
+
+[Install]
+WantedBy=multi-user.target

@@ -247,6 +247,14 @@ systemctl disable --now wayvnc.service wayvnc-control.service >/dev/null 2>&1 ||
 loginctl enable-linger "$BENUTZER" >/dev/null 2>&1 || true
 als_benutzer XDG_RUNTIME_DIR="/run/user/$UID_B" systemctl --user daemon-reload >/dev/null 2>&1 || true
 
+# ---------------------------------------------------------------- Nachruesten nach Updates
+# Systemaenderungen (Pakete, Dienste, Regeln) kommen per git pull nicht an -> nummerierte Schritte
+# in werkzeuge/pi/nachruesten/schritte/, ausgefuehrt von davebox-nachruesten.service (root).
+# Hier einrichten und einmal laufen lassen: merkt sich alle Schritte als erledigt.
+say "Nachruesten nach Updates einrichten"
+bash "$CODE/werkzeuge/pi/nachruesten/installieren.sh" "$BENUTZER" || warn "Nachruesten liess sich nicht einrichten."
+/usr/local/sbin/davebox-nachruesten || warn "Nachruesten meldet einen Fehler (journalctl -u davebox-nachruesten)."
+
 # ---------------------------------------------------------------- Erstbefuellung
 say "Demoszene-Klassiker einbinden"
 als_benutzer env DAVEBOX_DATEN="$DATEN" python3 "$CODE/server.py" --demoszene \
@@ -274,6 +282,7 @@ pruefe "Fernbedienung (noVNC)"   "[ -d /usr/share/novnc ] && command -v wayvnc &
 pruefe "Speicher-Notbremse"     "systemctl is-enabled earlyoom"
 pruefe "Protokolle dauerhaft"   "[ -d /var/log/journal ]"
 pruefe "Anmeldung tty1 an"       "systemctl is-enabled getty@tty1"
+pruefe "Nachruesten nach Updates" "systemctl is-enabled davebox-nachruesten && [ -f /etc/sudoers.d/davebox-nachruesten ]"
 pruefe "Autostart (labwc)"     "[ -f $HEIM/.config/labwc/autostart ]"
 
 echo

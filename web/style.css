@@ -1286,3 +1286,15 @@ html:not(.pad) .bt-hilfe { display: none; }
 .spieltastatur .st-text { font-size: 20px; line-height: 1.35; margin-bottom: 12px; }
 .spieltastatur .st-feld { width: 100%; font-size: 28px; padding: 6px 10px; font-family: var(--schrift); }
 .spieltastatur .st-status { min-height: 26px; margin-top: 8px; font-size: 18px; color: var(--petrol); }
+/* ---- Updates: Hinweis-Punkt (unaufdringlich), System-Nachruesten, Kanal ---- */
+.upd-punkt { position: relative; }
+.upd-punkt::after { content: ""; position: absolute; top: 4px; right: 4px; width: 11px; height: 11px;
+  border-radius: 50%; background: #e0a020; box-shadow: 0 0 0 2px rgba(255,255,255,.85); pointer-events: none; }
+.einst-kachel.upd-punkt::after { top: 10px; right: 12px; width: 14px; height: 14px; }
+.upd-system { margin-top: 16px; padding-top: 12px; border-top: 1px dashed rgba(0,0,0,.2); font-size: 17px; }
+.upd-system .knopf { margin-top: 8px; margin-right: 8px; }
+.upd-kanal { margin-top: 16px; font-size: 15px; color: #6f6a5e; }
+.upd-kanal summary { cursor: pointer; }
+.upd-kanal.test summary { color: #b06a00; font-weight: 700; }
+.upd-kanal p { margin: 8px 0; }
+.upd-kanal-wahl { display: flex; gap: 8px; }

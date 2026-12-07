@@ -39,6 +39,7 @@ import scummvm_frei
 import soundtrack
 import koppeln
 import fernsteuern
+import updates
 from notausgang import Notausgang
 from padmaus import PadMaus
 import pause
@@ -4302,44 +4303,37 @@ def system_aktion(aktion):
 
 
 # ---------------------------------------------------------------- Updates aus GitHub
-# Der Code der Box ist ein Git-Klon von github.com/ProD-byte/davebox (Branch main).
-# Auf dem Pi holt "git pull --ff-only" den neuen Stand (oeffentlich, kein Schluessel noetig),
-# danach startet der Server sich selbst neu. Am PC (Attrappe = Entwicklungsordner) wird nur angezeigt.
+# Der Code der Box ist ein Git-Klon von github.com/ProD-byte/davebox. Kanal "stabil" = Zweig main
+# (alle Boxen), Kanal "test" = Zweig test (Box des Entwicklers, Datei <DATEN>/update-kanal).
+# Nach dem Update startet der Server neu; Systemaenderungen (Pakete, Dienste …) holt der
+# root-Dienst davebox-nachruesten nach. Ablauf fuer Entwickler: README, Abschnitt "Updates".
+# Am PC (Attrappe = Entwicklungsordner) wird nur angezeigt.
 
-UPDATE_ZWEIG = "main"
-UPDATE_LOCK = threading.Lock()
+UPDATES = updates.Updates(HIER, DATEN, ATTRAPPE)
+UPDATE_LOCK = UPDATES.lock
+UPDATE_ZWEIG = UPDATES.zweig()          # (wird beim Kanalwechsel nachgefuehrt)
 
 
 def _git(*args, timeout=60):
-    r = subprocess.run(["git", "-C", str(HIER), *args], capture_output=True, text=True,
-                       encoding="utf-8", errors="replace", timeout=timeout)
-    if r.returncode != 0:
-        raise RuntimeError((r.stderr or r.stdout).strip().splitlines()[-1] if (r.stderr or r.stdout).strip() else "git-Fehler")
-    return r.stdout.strip()
+    return UPDATES.git(*args, timeout=timeout)
 
 
 def _version():
-    zeile = _git("log", "-1", "--format=%h|%cI|%s")
-    h, datum, titel = zeile.split("|", 2)
-    return {"commit": h, "datum": datum, "titel": titel}
+    return UPDATES.version()
 
 
 def update_status(pruefen=True):
-    """Installierte Version und ob auf GitHub etwas Neues liegt."""
-    if not (HIER / ".git").exists() or not shutil.which("git"):
+    """Installierte Version, Kanal, ob auf GitHub etwas Neues liegt, Stand des Nachruestens.
+    pruefen=False fragt GitHub nicht, sondern nimmt das zuletzt Gemerkte (Hintergrund-Pruefung)."""
+    if not UPDATES.ist_klon():
         return {"da": False, "grund": "Diese Dave Box ist kein Git-Klon – Updates gehen hier nicht."}
-    st = {"da": True, "version": _version(), "neu": [], "geprueft": False, "am_pc": ATTRAPPE,
-          "eigene_aenderungen": bool(_git("status", "--porcelain", "--untracked-files=no"))}
-    if pruefen:
-        try:
-            _git("fetch", "--quiet", "origin", UPDATE_ZWEIG, timeout=40)
-            log = _git("log", f"HEAD..origin/{UPDATE_ZWEIG}", "--format=%h|%cI|%s")
-            st["neu"] = [dict(zip(("commit", "datum", "titel"), z.split("|", 2))) for z in log.splitlines() if z]
-            st["geprueft"] = True
-        except Exception as e:
-            st["fehler"] = "GitHub ist gerade nicht erreichbar." if "resolve" in str(e) or "connect" in str(e).lower() \
-                else "Kein Zugang zu GitHub (Update-Zugang eingerichtet?)." if "denied" in str(e).lower() or "auth" in str(e).lower() \
-                else str(e)
+    g = UPDATES.pruefen() if pruefen else UPDATES.gemerkt()
+    st = {"da": True, "version": _version(), "neu": g["neu"], "geprueft": pruefen and not g.get("fehler"),
+          "am_pc": ATTRAPPE, "eigene_aenderungen": UPDATES.eigene_aenderungen(),
+          "kanal": UPDATES.kanal(), "zweig": UPDATES.zweig(), "weiter": bool(g.get("weiter")),
+          "nachruesten": UPDATES.nr_status(), "hinweis": UPDATES.hinweis()}
+    if pruefen and g.get("fehler"):
+        st["fehler"] = g["fehler"]
     return st
 
 
@@ -4351,24 +4345,30 @@ def update_einspielen():
         raise RuntimeError("Erst das Spiel beenden, dann aktualisieren.")
     if any(not d["fertig"] for d in Aufgabe.downloads()):
         raise RuntimeError("Erst warten, bis die Downloads fertig sind.")
-    if not UPDATE_LOCK.acquire(blocking=False):
-        raise RuntimeError("Das Update läuft schon.")
-    try:
-        vorher = _version()["commit"]
-        if _git("status", "--porcelain", "--untracked-files=no"):
-            raise RuntimeError("Auf der Box wurde am Code etwas geändert – Update abgebrochen, damit nichts verloren geht.")
-        _git("pull", "--ff-only", "--quiet", "origin", UPDATE_ZWEIG, timeout=120)
-        nachher = _version()
-    finally:
-        UPDATE_LOCK.release()
-    if nachher["commit"] == vorher:
-        return {"ok": True, "neustart": False, "version": nachher}
+    nachher = UPDATES.einspielen()       # stoesst danach auch das Nachruesten an
+    if not nachher:
+        return {"ok": True, "neustart": False, "version": _version()}
 
     def neu_starten():
         time.sleep(1.5)                          # Antwort noch rausschicken
         os.execv(sys.executable, [sys.executable] + sys.argv)
     threading.Thread(target=neu_starten, daemon=True).start()
     return {"ok": True, "neustart": True, "version": nachher}
+
+
+def update_aktion(daten):
+    """POST /api/update/aktion: Kanal wechseln oder Nachruesten erneut anstossen."""
+    global UPDATE_ZWEIG
+    a = daten.get("aktion")
+    if a == "kanal":
+        UPDATES.kanal_setzen(daten.get("kanal"))
+        UPDATE_ZWEIG = UPDATES.zweig()
+        return update_status(pruefen=True)
+    if a == "nachruesten":
+        if not UPDATES.nr_anstossen():
+            raise RuntimeError("Das Nachrüsten ist auf dieser Box nicht eingerichtet.")
+        return {"ok": True}
+    raise RuntimeError("Unbekannte Aktion.")
 
 
 # ---------------------------------------------------------------- HTTP
@@ -4614,6 +4614,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.antwort(einstellungen_setzen(daten))
             if url.path == "/api/update":
                 return self.antwort(update_einspielen())
+            if url.path == "/api/update/aktion":
+                return self.antwort(update_aktion(daten))
             if url.path == "/api/freunde":
                 if daten.get("aktion") == "beitreten":
                     return self.antwort(FREUNDE.beitreten(daten.get("id")))
@@ -4771,6 +4773,7 @@ def main():
     if FERN:
         import atexit
         atexit.register(FERN.trennen)
+    UPDATES.hintergrund_starten(lambda: bool(STARTER.status()))   # Updates pruefen, System nachruesten
     cover_pruefung_starten()        # falsche Cover (Screenshot, Logo, Schachtelfoto) im Hintergrund ersetzen
     print(f"Dave Box {'(Attrappe) ' if ATTRAPPE else ''}auf http://{a.host}:{a.port}/  Daten: {DATEN}", flush=True)
     ThreadingHTTPServer((a.host, a.port), Handler).serve_forever()

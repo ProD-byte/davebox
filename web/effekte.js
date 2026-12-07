@@ -88,7 +88,7 @@ function einstellungenFenster() {
   z[7].textContent = "für alle Spiele";
   z[8].textContent = spracheName();
   z[9].textContent = "schaue nach …";
-  updateKurz().then(t => { z[9].textContent = t; }).catch(() => { z[9].textContent = "offline"; });
+  updateKurz().then(t => { z[9].textContent = t; z[9].parentNode.classList.toggle("upd-punkt", updateHinweisDa()); }).catch(() => { z[9].textContent = "offline"; });
   z[1].textContent = "Drehung & Touch";
   z[10].textContent = "…";
   api("/api/ki").then(st => { z[10].textContent = st.angemeldet ? st.aktiv_name : "nicht angemeldet"; }).catch(() => { z[10].textContent = ""; });
