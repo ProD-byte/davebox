@@ -1845,7 +1845,7 @@ def direkt_starten(qid, relativ):
     STARTER.starte(eintrag, datei.name, {"E": q["pfad"]})
 
 
-_SEITEN = {}            # Seiten-ID -> (zuletzt gemeldet, letzte Eingabe)
+_SEITEN = {}            # Seiten-ID -> (zuletzt gemeldet, letzte Eingabe, zuerst gesehen)
 _SEITEN_SPERRE = threading.Lock()
 
 
@@ -1860,10 +1860,10 @@ def musik_hier(seite, eingabe):
             eingabe = float(eingabe or 0)
         except ValueError:
             eingabe = 0.0
-        _SEITEN[seite] = (jetzt, eingabe)
-        for k in [k for k, (z, _) in _SEITEN.items() if jetzt - z > 5]:
+        _SEITEN[seite] = (jetzt, eingabe, _SEITEN.get(seite, (0, 0, jetzt))[2])
+        for k in [k for k, (z, _, _e) in _SEITEN.items() if jetzt - z > 15]:
             del _SEITEN[k]
-        chef = max(_SEITEN.items(), key=lambda kv: kv[1][1])[0]
+        chef = max(((k, v) for k, v in _SEITEN.items() if jetzt - v[0] <= 5), key=lambda kv: kv[1][1])[0]
     return chef == seite
 
 
@@ -4692,7 +4692,8 @@ def system_aktion(aktion):
 # root-Dienst davebox-nachruesten nach. Ablauf fuer Entwickler: README, Abschnitt "Updates".
 # Am PC (Attrappe = Entwicklungsordner) wird nur angezeigt.
 
-UPDATES = updates.Updates(HIER, DATEN, ATTRAPPE)
+# Windows-App: kein Git-Klon, holt den Code als ZIP von GitHub (updates.AppUpdates)
+UPDATES = updates.AppUpdates(HIER, DATEN) if DESKTOP else updates.Updates(HIER, DATEN, ATTRAPPE)
 UPDATE_LOCK = UPDATES.lock
 UPDATE_ZWEIG = UPDATES.zweig()          # (wird beim Kanalwechsel nachgefuehrt)
 
@@ -4712,7 +4713,7 @@ def update_status(pruefen=True):
         return {"da": False, "grund": "Diese Dave Box ist kein Git-Klon – Updates gehen hier nicht."}
     g = UPDATES.pruefen() if pruefen else UPDATES.gemerkt()
     st = {"da": True, "version": _version(), "neu": g["neu"], "geprueft": pruefen and not g.get("fehler"),
-          "am_pc": ATTRAPPE, "eigene_aenderungen": UPDATES.eigene_aenderungen(),
+          "am_pc": ENTWICKLUNG, "app": DESKTOP, "auto": UPDATES.auto(), "eigene_aenderungen": UPDATES.eigene_aenderungen(),
           "kanal": UPDATES.kanal(), "zweig": UPDATES.zweig(), "weiter": bool(g.get("weiter")),
           "nachruesten": UPDATES.nr_status(), "hinweis": UPDATES.hinweis(), "neue_nummer": g.get("nummer")}
     if pruefen and g.get("fehler"):
@@ -4720,23 +4721,83 @@ def update_status(pruefen=True):
     return st
 
 
-def update_einspielen():
+def update_einspielen(automatisch=False):
     """Neuen Stand holen und den Server neu starten – nur wenn gerade nichts laeuft."""
-    if ATTRAPPE:
+    if ENTWICKLUNG or (ATTRAPPE and not DESKTOP):
         raise RuntimeError("Am PC wird nicht aktualisiert – das ist der Entwicklungsordner.")
     if STARTER.status():
         raise RuntimeError("Erst das Spiel beenden, dann aktualisieren.")
     if any(not d["fertig"] for d in Aufgabe.downloads()):
         raise RuntimeError("Erst warten, bis die Downloads fertig sind.")
+    vorher = VERSION_JETZT
     nachher = UPDATES.einspielen()       # stoesst danach auch das Nachruesten an
     if not nachher:
         return {"ok": True, "neustart": False, "version": _version()}
+    try:                                 # nach dem Neustart einmal zeigen: „Die Dave Box ist jetzt aktuell“
+        (DATEN / "update-meldung.json").write_text(json.dumps(
+            {"von": vorher, "nach": nachher.get("commit"), "titel": nachher.get("titel"), "zeit": time.time(),
+             "automatisch": automatisch}, ensure_ascii=False), encoding="utf-8")
+    except OSError:
+        pass
 
     def neu_starten():
         time.sleep(1.5)                          # Antwort noch rausschicken
+        if DESKTOP:
+            os._exit(3)                          # davebox_start.py startet den Server mit dem neuen Code neu
         os.execv(sys.executable, [sys.executable] + sys.argv)
     threading.Thread(target=neu_starten, daemon=True).start()
     return {"ok": True, "neustart": True, "version": nachher}
+
+
+try:
+    VERSION_JETZT = (_version() or {}).get("commit") if UPDATES.ist_klon() else None
+except Exception:
+    VERSION_JETZT = None
+SERVER_START = time.time()
+LAN.version = VERSION_JETZT
+AUTO_RUHE = 5 * 60                       # so lange niemand an der Box: dann darf das Update kommen
+
+
+def update_meldung():
+    """Nach einem Update (10 Minuten lang) – die Oberflaeche zeigt es einmal an."""
+    try:
+        m = json.loads((DATEN / "update-meldung.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if time.time() - m.get("zeit", 0) > 600 or m.get("nach") != VERSION_JETZT:
+        return None
+    return m
+
+
+def ui_ruhe():
+    """Sekunden seit der letzten Bedienung an einer offenen Oberflaeche (None = keine offen)."""
+    jetzt = time.time()
+    with _SEITEN_SPERRE:
+        offen = [(z, e, erst) for z, e, erst in _SEITEN.values() if jetzt - z < 15]
+    if not offen:
+        return None
+    return min(jetzt - max(e, erst) for _, e, erst in offen)
+
+
+def update_auto_versuch():
+    """Hintergrund: Update liegt bereit – einspielen, wenn die Box gerade frei ist. Alle Boxen sollen gleich
+    aktuell sein (LAN-Party, Spiel holen, Uebertragen haengen an derselben Version)."""
+    if STARTER.status() or any(not d["fertig"] for d in Aufgabe.downloads()):
+        return
+    if any(not a.fertig for a in list(Aufgabe.alle.values())):
+        return                                   # Installation, Uebertragung, Holen … laeuft
+    if (EMPFANG.stand or {}).get("zustand") == "laeuft" or FREIGABE.angebot or LAN.eroeffnet:
+        return
+    ruhe = ui_ruhe()
+    gerade_an = time.time() - SERVER_START < 180 and ruhe is not None and \
+        all(e == 0 for z, e, erst in list(_SEITEN.values()))   # Box eben eingeschaltet, noch nichts bedient
+    if ruhe is not None and ruhe < AUTO_RUHE and not gerade_an:
+        return
+    try:
+        r = update_einspielen(automatisch=True)
+        print("Automatisches Update:", r.get("version"), flush=True)
+    except Exception as e:
+        print("Automatisches Update geht gerade nicht:", e, flush=True)
 
 
 def update_aktion(daten):
@@ -4747,6 +4808,9 @@ def update_aktion(daten):
         UPDATES.kanal_setzen(daten.get("kanal"))
         UPDATE_ZWEIG = UPDATES.zweig()
         return update_status(pruefen=True)
+    if a == "auto":
+        UPDATES.auto_setzen(bool(daten.get("an")))
+        return update_status(pruefen=False)
     if a == "nachruesten":
         if not UPDATES.nr_anstossen():
             raise RuntimeError("Das Nachrüsten ist auf dieser Box nicht eingerichtet.")
@@ -4945,7 +5009,8 @@ class Handler(BaseHTTPRequestHandler):
                                      "ki_install": ki_installieren.KI.zustand(),
                                      "kopplung": KOPPLUNG.status() if KOPPLUNG else None,
                                      "empfang": EMPFANG.status(),
-                                     "musik_hier": musik_hier(q.get("seite"), q.get("eingabe"))})
+                                     "musik_hier": musik_hier(q.get("seite"), q.get("eingabe")),
+                                     "version": VERSION_JETZT, "aktualisiert": update_meldung()})
             if url.path == "/api/ki-installieren/bild":
                 bild = ki_installieren.KI.bild
                 if not bild:
@@ -5320,7 +5385,7 @@ def main():
     if FERN:
         import atexit
         atexit.register(FERN.trennen)
-    UPDATES.hintergrund_starten(lambda: bool(STARTER.status()))   # Updates pruefen, System nachruesten
+    UPDATES.hintergrund_starten(lambda: bool(STARTER.status()), update_auto_versuch)   # Updates pruefen, System nachruesten
     cover_pruefung_starten()        # falsche Cover (Screenshot, Logo, Schachtelfoto) im Hintergrund ersetzen
     print(f"Dave Box {'(Attrappe) ' if ATTRAPPE else ''}auf http://{a.host}:{a.port}/  Daten: {DATEN}", flush=True)
     ThreadingHTTPServer((a.host, a.port), Handler).serve_forever()

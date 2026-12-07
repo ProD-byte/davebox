@@ -170,6 +170,8 @@ async function updateFenster() {
     if (st.am_pc) {
       knopf.disabled = true;
       hinweis.textContent = "Am PC wird nicht aktualisiert – das ist der Entwicklungsordner.";
+    } else if (st.app) {
+      hinweis.textContent = "Die Dave Box lädt das Update und startet danach kurz neu. Spiele und Spielstände bleiben.";
     } else if (st.eigene_aenderungen) {
       knopf.disabled = true;
       hinweis.textContent = "Auf der Box wurde am Code etwas geändert – Update abgebrochen, damit nichts verloren geht.";
@@ -186,7 +188,34 @@ async function updateFenster() {
       } catch (e) { zeile.textContent = e.message; knopf.disabled = false; }
     };
   }
+  updateAutoTeil(d, st);
   updateSystemTeil(d, st);
+}
+
+// Automatisch aktualisieren (Standard: an) – alle Boxen bleiben so auf demselben Stand
+function updateAutoTeil(d, st) {
+  if (st.am_pc) return;
+  const z = el(`<label class="upd-auto"><input type="checkbox"> <span>Automatisch aktualisieren</span>
+    <small>Neue Updates kommen von selbst, wenn gerade niemand spielt – so passen alle Dave Boxen bei der LAN-Party zusammen.</small></label>`);
+  const c = $("input", z);
+  c.checked = st.auto !== false;
+  c.onchange = async () => {
+    klang.klick();
+    try { await api("/api/update/aktion", { aktion: "auto", an: c.checked }); }
+    catch (e) { c.checked = !c.checked; meldung("Updates", e.message, true); }
+  };
+  d.appendChild(z);
+}
+
+// nach einem Update (auch einem automatischen) einmal kurz Bescheid sagen
+function updateGemeldet(m) {
+  const schluessel = "davebox-update-gemeldet";
+  try { if (localStorage.getItem(schluessel) === m.nach) return; localStorage.setItem(schluessel, m.nach); } catch (e) { return; }
+  const text = m.automatisch
+    ? "Die Dave Box hat sich gerade von selbst aktualisiert – so bleiben alle Dave Boxen auf demselben Stand."
+    : "Die Dave Box ist jetzt auf dem neuesten Stand.";
+  klang.erfolg && klang.erfolg();
+  meldung("Updates", m.titel ? `${text} Neu: ${m.titel}` : text);
 }
 
 // nach dem Update: warten, bis der Server wieder antwortet, dann neu laden

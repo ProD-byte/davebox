@@ -124,7 +124,7 @@ function lanFenster() {
     try { erg = await api("/api/lan"); } catch (e) { erg = { offen: [] }; }
     const fw = $(".lan-firewall", d);
     if (fw) fw.classList.toggle("versteckt", erg.firewall !== false);
-    const schluessel = JSON.stringify(erg.offen.map(o => [o.ip, o.spiel, o.spiel_id, o.gleich, !!o.holen]));
+    const schluessel = JSON.stringify(erg.offen.map(o => [o.ip, o.spiel, o.spiel_id, o.gleich, !!o.holen, o.box_gleich]));
     if (schluessel !== bekannt) {
       const vorher = bekannt ? JSON.parse(bekannt).length : 0; bekannt = schluessel;
       offen.innerHTML = "";
@@ -135,7 +135,10 @@ function lanFenster() {
         $("b", z).textContent = o.spiel;
         const min = o.seit ? Math.max(0, Math.round((Date.now() / 1000 - o.seit) / 60)) : 0;
         $("small", z).textContent = `${o.box} · ${o.freunde ? "🌍 Freunde-Netz" : o.ip} · offen seit ${min < 1 ? "gerade eben" : min + " Min."}` +
-          (o.gleich === true ? " · ✓ gleiche Fassung" : o.gleich === false ? " · ⚠ andere Fassung" : "");
+          (o.gleich === true ? " · ✓ gleiche Fassung" : o.gleich === false ? " · ⚠ andere Fassung" : "") +
+          (o.box_gleich === false ? " · ⚠ andere Dave-Box-Version" : "");
+        if (o.box_gleich === false) $("small", z).title = "Die Dave Boxen haben verschiedene Stände. Updates kommen von selbst, " +
+          "wenn gerade niemand spielt – oder unter Einstellungen → Updates „Jetzt aktualisieren“.";
         const b = $("button", z);
         if (o.spiel_id && o.gleich === false) {
           // andere Fassung (Version/Patch) als beim Gastgeber: Netzspiel klappt dann meist nicht

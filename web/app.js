@@ -1221,6 +1221,12 @@ async function statusHolen() {
   if (typeof kiInstallStatus === "function" && (st.ki_install || kiInstallLetzt)) kiInstallStatus(st.ki_install);
   if (typeof kopplungAnzeigen === "function") kopplungAnzeigen(st.kopplung);     // Pi: „Diesen PC zulassen?“
   if (typeof empfangAnzeigen === "function") empfangAnzeigen(st.empfang);        // Pi: Spiel kommt vom PC
+  // Server hat sich aktualisiert (auch automatisch): Oberflaeche neu laden, damit sie zum neuen Code passt
+  if (st.version) {
+    if (zustand.version && zustand.version !== st.version && !st.laeuft) { location.reload(); return; }
+    zustand.version = zustand.version || st.version;
+  }
+  if (st.aktualisiert && typeof updateGemeldet === "function") updateGemeldet(st.aktualisiert);
   if (st.laeuft && (!zustand.laeuft || !!st.laeuft.pausiert !== !!zustand.laeuft.pausiert ||
       !!st.laeuft.tastatur !== !!zustand.laeuft.tastatur)) zeigeLaeuft(st.laeuft);
   else if (st.laeuft && zustand.laeuft && typeof laufwerkAktualisieren === "function") { zustand.laeuft = st.laeuft; laufwerkAktualisieren(st.laeuft); }
@@ -1371,6 +1377,7 @@ function gamepadSchleife() {
     gedrueckt.a ||= knopf(0); gedrueckt.b ||= knopf(1); gedrueckt.x ||= knopf(2); gedrueckt.y ||= knopf(3);
     gedrueckt.lb ||= knopf(4); gedrueckt.rb ||= knopf(5); gedrueckt.start ||= knopf(9); gedrueckt.select ||= knopf(8);
   });
+  if (Object.values(gedrueckt).some(Boolean)) letzteEingabe = Date.now() / 1000;   // zaehlt als Bedienung
   const vkb = typeof tastatur !== "undefined" && tastatur.offen();
   if (typeof tastatur !== "undefined" && Object.values(gedrueckt).some(Boolean)) tastatur.padBenutzt();
   // Bildschirmtastatur offen: alle Knoepfe gehen an die Tastatur

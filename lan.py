@@ -39,6 +39,7 @@ class LanParty:
         self._gestartet = False
         self.weitere_ziele = lambda: []                  # z.B. Broadcast-Adressen der Freunde-Netze
         self.ist_freunde = lambda ip: False
+        self.version = None                              # Stand der eigenen Box (Commit) – andere sehen, ob er passt
 
     # ------------------------------------------------------------ Hintergrund
     def starten(self):
@@ -106,7 +107,8 @@ class LanParty:
             if e:
                 self._senden({"dave": 1, "ich": self.ich, "box": self.box_name, "spiel": e["spiel"],
                               "archiv": e.get("archiv"), "port": IPX_PORT, "seit": e["seit"],
-                              "fassung": e.get("fassung"), "holen": e.get("holen")})
+                              "fassung": e.get("fassung"), "holen": e.get("holen"),
+                              "version": self.version})
             time.sleep(2)
 
     # ------------------------------------------------------------ Steuerung
@@ -153,7 +155,8 @@ class LanParty:
             aus.append({"box": d.get("box"), "spiel": d.get("spiel"), "ip": v["ip"], "port": d.get("port", IPX_PORT),
                         "seit": d.get("seit"), "spiel_id": passend["id"] if passend else None, "gleich": gleich,
                         "freunde": bool(self.ist_freunde(v["ip"])),
-                        "holen": d.get("holen") if isinstance(d.get("holen"), dict) else None})
+                        "holen": d.get("holen") if isinstance(d.get("holen"), dict) else None,
+                        "box_gleich": None if not (d.get("version") and self.version) else d["version"] == self.version})
         aus.sort(key=lambda x: x.get("seit") or 0)
         return {"offen": aus, "ich": self.box_name, "eroeffnet": self.eroeffnet}
 

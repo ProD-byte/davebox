@@ -216,32 +216,209 @@ class Updates:
                 h["nachruesten"] = "neustart"
         return h
 
+    # ------------------------------------------------------------ Automatisch
+    def auto(self):
+        """Updates automatisch einspielen? (Standard: ja – alle Boxen sollen gleich aktuell sein,
+        sonst klappt z. B. die LAN-Party zwischen ihnen nicht.) Abschalten: Datei update-auto = "aus"."""
+        try:
+            return (self.daten / "update-auto").read_text(encoding="utf-8").strip().lower() != "aus"
+        except OSError:
+            return True
+
+    def auto_setzen(self, an):
+        p = self.daten / "update-auto"
+        if an:
+            p.unlink(missing_ok=True)
+        else:
+            p.write_text("aus\n", encoding="utf-8")
+        return self.auto()
+
     # ------------------------------------------------------------ Hintergrund
-    def hintergrund_starten(self, beschaeftigt):
-        """beschaeftigt(): True, solange ein Spiel laeuft (dann nicht stoeren)."""
+    def hintergrund_starten(self, beschaeftigt, auto_versuch=None):
+        """beschaeftigt(): True, solange ein Spiel laeuft (dann nicht stoeren).
+        auto_versuch(): wird aufgerufen, solange ein Update bereitliegt – spielt es ein, wenn die Box frei ist."""
         if self.attrappe or not self.ist_klon():
             return
 
         def schleife():
-            time.sleep(45)                             # Netz und Sitzung erst hochkommen lassen
+            time.sleep(20)                             # Netz und Sitzung erst hochkommen lassen
             # Beim Start: Offenes (auch nach Fehler oder Stromausfall) einmal neu versuchen
             try:
                 self.nr_bei_bedarf(auch_nach_fehler=True)
             except Exception as e:
                 print("Nachrüsten:", e, flush=True)
-            letzte_pruefung = 0
+            letzte_pruefung = letztes_nr = 0
             while True:
                 try:
                     if time.time() - letzte_pruefung > PRUEF_ABSTAND and not beschaeftigt():
                         letzte_pruefung = time.time()
                         self.pruefen()
-                    if self.nr_status().get("zustand") in ("wartet", "unterbrochen", "offen"):
-                        self.nr_bei_bedarf()
+                    if auto_versuch and self.auto() and self.gemerkt().get("neu"):
+                        auto_versuch()
+                    if time.time() - letztes_nr > WARTE_ABSTAND:
+                        letztes_nr = time.time()
+                        if self.nr_status().get("zustand") in ("wartet", "unterbrochen", "offen"):
+                            self.nr_bei_bedarf()
                 except Exception as e:
                     print("Update-Hintergrund:", e, flush=True)
-                time.sleep(WARTE_ABSTAND)
+                time.sleep(60)
 
         threading.Thread(target=schleife, daemon=True, name="updates").start()
+
+
+# ---------------------------------------------------------------- Windows-App (kein Git)
+# Die Windows-App ist kein Git-Klon: Sie holt den Code (Server *.py, web/, davebox_start.py) des
+# Kanals als ZIP von GitHub (Repo ist oeffentlich) und tauscht ihn im Programmordner aus. Mitgelieferte
+# Programme (DOSBox, ScummVM, 7-Zip, Python) bleiben – die kommen nur mit einem neuen Installer.
+REPO = "ProD-byte/davebox"
+APP_SPERRE = ("dev", "__pycache__", "*.pyc", "*.key", "*.pem", "id_*", ".env", "*.log", "spiele.json",
+              "einstellungen.json")
+
+
+def _github(url, zeit=30):
+    import urllib.request
+    anf = urllib.request.Request(url, headers={"User-Agent": "DaveBox-Update", "Accept": "application/vnd.github+json"})
+    with urllib.request.urlopen(anf, timeout=zeit) as r:
+        return r.read()
+
+
+class AppUpdates(Updates):
+    def __init__(self, hier, daten):
+        super().__init__(hier, daten, attrappe=False)
+        self._ziel = None                              # sha des Kanals, wenn neuer als die App
+
+    def git(self, *args, timeout=60):
+        raise RuntimeError("Die Windows-App ist kein Git-Klon.")
+
+    def _stand(self):
+        """(datum, commit) aus VERSION.txt („2026.12.07+6c20771“, vom Installer bzw. letzten Update)."""
+        try:
+            d, c = (self.hier / "VERSION.txt").read_text(encoding="utf-8").strip().split("+", 1)
+            return d, c
+        except (OSError, ValueError):
+            return None, None
+
+    def ist_klon(self):
+        _, c = self._stand()
+        return bool(c and re.fullmatch(r"[0-9a-f]{7,40}", c))
+
+    def version(self):
+        d, c = self._stand()
+        try:
+            extra = json.loads((self.hier / "VERSION.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            extra = {}
+        if extra.get("commit") != c:
+            extra = {}
+        return {"commit": c, "datum": extra.get("datum") or (d or "").replace(".", "-"),
+                "titel": extra.get("titel") or "", "nummer": versionsnummer(self.hier)}
+
+    def eigene_aenderungen(self):
+        return False
+
+    def nr_status(self):
+        return {"da": False}
+
+    def nr_anstossen(self):
+        return False
+
+    def pruefen(self):
+        _, kopf = self._stand()
+        try:
+            v = json.loads(_github(f"https://api.github.com/repos/{REPO}/compare/{kopf}...{self.zweig()}"))
+            liste = v.get("commits") or []
+            neu = [{"commit": c["sha"][:7], "datum": c["commit"]["committer"]["date"],
+                    "titel": c["commit"]["message"].splitlines()[0]} for c in reversed(liste)] \
+                if v.get("status") in ("ahead", "diverged") else []
+            self._ziel = liste[-1]["sha"] if neu else None
+            nummer = None
+            if neu:
+                try:
+                    nummer = _nummer_pruefen(_github(f"https://raw.githubusercontent.com/{REPO}/{self._ziel}/VERSION",
+                                                     10).decode("utf-8", "replace"))
+                except Exception:
+                    pass
+            self._gemerkt.update(neu=neu, fehler=None, fuer=(self.kanal(), kopf), zeit=time.time(),
+                                 weiter=v.get("status") == "behind", nummer=nummer)
+        except Exception as e:
+            self._gemerkt.update(fehler=_fehlertext(e), zeit=time.time())
+        return self._gemerkt
+
+    def gemerkt(self):
+        g = self._gemerkt
+        if g["fuer"] != (self.kanal(), self._stand()[1]):
+            return {"neu": [], "fehler": g["fehler"], "weiter": False}
+        return g
+
+    def einspielen(self):
+        import io
+        import zipfile
+        import fnmatch
+        if not self.lock.acquire(blocking=False):
+            raise RuntimeError("Das Update läuft schon.")
+        try:
+            if not self._ziel:
+                self.pruefen()
+                if self._gemerkt.get("fehler"):
+                    raise RuntimeError(self._gemerkt["fehler"] + " Es wurde nichts verändert.")
+            if not self._ziel:
+                return None
+            ziel, neu = self._ziel, self._gemerkt.get("neu") or []
+            try:
+                roh = _github(f"https://codeload.github.com/{REPO}/zip/{ziel}", 180)
+            except Exception as e:
+                raise RuntimeError(_fehlertext(e) + " Es wurde nichts verändert.")
+            gesperrt = lambda n: any(fnmatch.fnmatch(n, m) for m in APP_SPERRE)
+            dateien = {}                               # Ziel (relativ zu app/) -> Bytes
+            with zipfile.ZipFile(io.BytesIO(roh)) as z:
+                for name in z.namelist():
+                    teile = name.split("/")[1:]       # erster Teil: davebox-<sha>/
+                    if not teile or not teile[-1] or any(gesperrt(x) for x in teile):
+                        continue
+                    if len(teile) == 1 and teile[0].endswith(".py"):
+                        dateien[teile[0]] = z.read(name)
+                    elif teile[0] == "web":
+                        dateien["/".join(teile)] = z.read(name)
+                    elif teile == ["paket", "davebox_start.py"]:
+                        dateien["davebox_start.py"] = z.read(name)
+                    elif teile == ["VERSION"]:
+                        dateien["VERSION"] = z.read(name)
+            if "server.py" not in dateien or "web/index.html" not in dateien:
+                raise RuntimeError("Das Update von GitHub ist unvollständig. Es wurde nichts verändert.")
+            # erst alles daneben ablegen, dann tauschen (web/ als Ganzes, damit nichts Altes uebrig bleibt)
+            neu_web = self.hier / "web.neu"
+            alt_web = self.hier / "web.alt"
+            shutil.rmtree(neu_web, ignore_errors=True)
+            shutil.rmtree(alt_web, ignore_errors=True)
+            for rel, b in dateien.items():
+                if rel.startswith("web/"):
+                    q = neu_web / rel[4:]
+                    q.parent.mkdir(parents=True, exist_ok=True)
+                    q.write_bytes(b)
+            (self.hier / "web").rename(alt_web)
+            try:
+                neu_web.rename(self.hier / "web")
+            except OSError:
+                alt_web.rename(self.hier / "web")
+                raise RuntimeError("Der Programmordner ließ sich nicht ändern. Es wurde nichts verändert.")
+            for rel, b in dateien.items():
+                if not rel.startswith("web/"):
+                    tmp = self.hier / (rel + ".neu")
+                    tmp.write_bytes(b)
+                    os.replace(tmp, self.hier / rel)
+            if "VERSION" not in dateien:
+                (self.hier / "VERSION").unlink(missing_ok=True)
+            shutil.rmtree(alt_web, ignore_errors=True)
+            datum = neu[0]["datum"] if neu else time.strftime("%Y-%m-%dT%H:%M:%S")
+            (self.hier / "VERSION.txt").write_text(f"{datum[:10].replace('-', '.')}+{ziel[:7]}\n", encoding="utf-8")
+            (self.hier / "VERSION.json").write_text(json.dumps(
+                {"commit": ziel[:7], "datum": datum, "titel": neu[0]["titel"] if neu else ""}, ensure_ascii=False),
+                encoding="utf-8")
+        finally:
+            self.lock.release()
+        self._ziel = None
+        self._gemerkt.update(neu=[], fuer=None)
+        return self.version()
 
 
 # Versionsschema (Nutzer, 07.12.2026): erste Veroeffentlichung "1.0.00 Beta"; kleine Updates

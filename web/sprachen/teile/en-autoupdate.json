@@ -1,0 +1,19 @@
+{
+  "texte": {
+    "Die Dave Box lädt das Update und startet danach kurz neu. Spiele und Spielstände bleiben.": "The Dave Box downloads the update and then restarts briefly. Games and savegames stay.",
+    "Automatisch aktualisieren": "Update automatically",
+    "Neue Updates kommen von selbst, wenn gerade niemand spielt – so passen alle Dave Boxen bei der LAN-Party zusammen.": "New updates arrive by themselves while nobody is playing – so all Dave Boxes match at a LAN party.",
+    "Die Dave Box hat sich gerade von selbst aktualisiert – so bleiben alle Dave Boxen auf demselben Stand.": "The Dave Box just updated itself – so all Dave Boxes stay on the same version.",
+    "Die Dave Box ist jetzt auf dem neuesten Stand.": "The Dave Box is now up to date.",
+    "⚠ andere Dave-Box-Version": "⚠ different Dave Box version",
+    "Die Dave Boxen haben verschiedene Stände. Updates kommen von selbst, wenn gerade niemand spielt – oder unter Einstellungen → Updates „Jetzt aktualisieren“.": "The Dave Boxes are on different versions. Updates arrive by themselves while nobody is playing – or via Settings → Updates “Update now”.",
+    "Die Windows-App ist kein Git-Klon.": "The Windows app is not a Git clone.",
+    "Das Update von GitHub ist unvollständig. Es wurde nichts verändert.": "The update from GitHub is incomplete. Nothing was changed.",
+    "Der Programmordner ließ sich nicht ändern. Es wurde nichts verändert.": "The program folder couldn't be changed. Nothing was changed."
+  },
+  "muster": [
+    ["Die Dave Box hat sich gerade von selbst aktualisiert – so bleiben alle Dave Boxen auf demselben Stand\\. Neu: (.+)",
+     "The Dave Box just updated itself – so all Dave Boxes stay on the same version. New: $1"],
+    ["Die Dave Box ist jetzt auf dem neuesten Stand\\. Neu: (.+)", "The Dave Box is now up to date. New: $1"]
+  ]
+}
