@@ -700,6 +700,25 @@
   "Es läuft kein Spiel.": "No game is running.",
   "Unbekannte Taste.": "Unknown key.",
   "Die Tasten ließen sich nicht ans Spiel schicken.": "The keys could not be sent to the game.",
+  "Diesen PC zulassen?": "Allow this PC?",
+  "Zeigt der PC denselben Code? Dann „Zulassen“.": "Does the PC show the same code? Then choose “Allow”.",
+  "Danach kann er Bild und Bedienung dieser Box über das Heimnetz nutzen – sonst nichts.": "It can then use this box's screen and controls over your home network – nothing else.",
+  "Zulassen": "Allow",
+  "Ablehnen": "Decline",
+  "Dave Box fernsteuern": "Remote-control a Dave Box",
+  "Einen Pi im Heimnetz bedienen": "Control a Pi on your home network",
+  "Neu suchen": "Search again",
+  "Ich suche im Heimnetz … (ein paar Sekunden)": "Searching your home network … (a few seconds)",
+  "Keine Dave Box gefunden. Ist der Pi an und im selben WLAN bzw. Netz?": "No Dave Box found. Is the Pi on and in the same Wi-Fi or network?",
+  "▶ Verbinden": "▶ Connect",
+  "Koppeln": "Pair",
+  "Bitte dort „Zulassen“ wählen …": "Please choose “Allow” there …",
+  "Am Pi wurde „Ablehnen“ gewählt.": "“Decline” was chosen on the Pi.",
+  "Die Anfrage ist abgelaufen – bitte noch einmal koppeln.": "The request expired – please pair again.",
+  "📺 Live-Bild": "📺 Live view",
+  "🕹 Bedienoberfläche": "🕹 Controls",
+  "Die Verbindung zum Pi ist weg.": "The connection to the Pi was lost.",
+  "Fernsteuern": "Remote control",
   "♫ Soundtrack": "♫ Soundtrack",
   "Soundtrack anhören": "Listen to soundtrack",
   "Soundtrack": "Soundtrack",
@@ -1178,6 +1197,10 @@
    "Replace CD – $1"
   ],
   [
+   "Noch (\\d+) Sekunden\\.",
+   "$1 seconds left."
+  ],
+  [
    "Lade (.+) … (\\d+) MB",
    "Downloading $1 … $2 MB"
   ],
@@ -1200,6 +1223,14 @@
   [
    "Packe „(.+?)“ aus …",
    "Unpacking “$1” …"
+  ],
+  [
+   "Verbinde mit (.+) …",
+   "Connecting to $1 …"
+  ],
+  [
+   "Ferngesteuert: (.+)",
+   "Remote: $1"
   ],
   [
    "Eigene \\(([^)]+)\\)",
@@ -1316,6 +1347,10 @@
   [
    "Lade „(.+?)“ …",
    "Downloading “$1” …"
+  ],
+  [
+   "Koppeln – (.+)",
+   "Pairing – $1"
   ],
   [
    "Text: ([^·]+)",

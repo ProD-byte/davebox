@@ -37,6 +37,8 @@ import ki_installieren
 import handbuch
 import scummvm_frei
 import soundtrack
+import koppeln
+import fernsteuern
 from notausgang import Notausgang
 from padmaus import PadMaus
 import pause
@@ -1272,6 +1274,9 @@ STARTER = Spielstarter()
 ki_installieren.einrichten(sys.modules[__name__])
 LAN = lan.LanParty(nur_lokal=ENTWICKLUNG)
 FREUNDE = freunde.FreundeNetz(ENTWICKLUNG)
+# Fernsteuern: der Pi laesst PCs nach Bestaetigung am Bildschirm zu, die Windows-App steuert Pis fern
+KOPPLUNG = None if ATTRAPPE else koppeln.Kopplung()
+FERN = fernsteuern.Fernsteuerung(DATEN) if sys.platform == "win32" else None
 LAN.weitere_ziele = FREUNDE.rundruf_ziele
 LAN.ist_freunde = FREUNDE.ist_freunde_ip
 
@@ -4437,6 +4442,7 @@ class Handler(BaseHTTPRequestHandler):
                                      "wlan": {"da": False} if DESKTOP else WLAN.status(),
                                      "bt": {"da": False} if DESKTOP else BT.status(), "downloads": Aufgabe.downloads(),
                                      "ki_install": ki_installieren.KI.zustand(),
+                                     "kopplung": KOPPLUNG.status() if KOPPLUNG else None,
                                      "musik_hier": musik_hier(q.get("seite"), q.get("eingabe"))})
             if url.path == "/api/ki-installieren/bild":
                 bild = ki_installieren.KI.bild
@@ -4492,6 +4498,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.antwort(einstellungen())
             if url.path == "/api/lan":
                 return self.antwort(LAN.liste(lade_spiele()))
+            if url.path == "/api/fern":
+                if not FERN:
+                    return self.antwort({"fehler": "Fernsteuern gibt es nur in der Windows-App."}, 400)
+                if q.get("stand"):
+                    return self.antwort(FERN.koppel_stand(q["stand"]))
+                return self.antwort(FERN.suchen() if q.get("suchen") == "1" else {"verbunden": FERN.zustand()})
             if url.path == "/api/freunde":
                 return self.antwort(FREUNDE.status())
             if url.path == "/api/anzeige":
@@ -4605,6 +4617,19 @@ class Handler(BaseHTTPRequestHandler):
                 if daten.get("aktion") == "verlassen":
                     return self.antwort(FREUNDE.verlassen(daten.get("id")))
                 raise RuntimeError("Unbekannte Aktion.")
+            if url.path == "/api/fern":
+                if not FERN:
+                    return self.antwort({"fehler": "Fernsteuern gibt es nur in der Windows-App."}, 400)
+                aktion = daten.get("aktion")
+                if aktion == "koppeln":
+                    return self.antwort(FERN.koppeln(daten.get("adresse", "")))
+                if aktion == "verbinden":
+                    return self.antwort(FERN.verbinden(daten.get("adresse", ""), daten.get("name", "")))
+                return self.antwort(FERN.trennen())
+            if url.path == "/api/kopplung":
+                if not KOPPLUNG:
+                    return self.antwort({"fehler": "Nur auf der Dave Box."}, 400)
+                return self.antwort(KOPPLUNG.antworten(daten.get("id"), bool(daten.get("zulassen"))))
             if url.path == "/api/lan/eroeffnen":
                 return self.antwort(lan_eroeffnen(daten.get("id")))
             if url.path == "/api/lan/mitspielen":
@@ -4738,6 +4763,11 @@ def main():
     shutil.rmtree(ARBEIT, ignore_errors=True)
     downloads_fortsetzen()
     LAN.starten()
+    if KOPPLUNG:
+        koppeln.dienst_starten(KOPPLUNG)     # Port 8650: PCs bitten hier ums Fernsteuern
+    if FERN:
+        import atexit
+        atexit.register(FERN.trennen)
     cover_pruefung_starten()        # falsche Cover (Screenshot, Logo, Schachtelfoto) im Hintergrund ersetzen
     print(f"Dave Box {'(Attrappe) ' if ATTRAPPE else ''}auf http://{a.host}:{a.port}/  Daten: {DATEN}", flush=True)
     ThreadingHTTPServer((a.host, a.port), Handler).serve_forever()

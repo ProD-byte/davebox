@@ -1207,6 +1207,7 @@ async function statusHolen() {
 
   downloadsAktualisieren(st.downloads);
   if (typeof kiInstallStatus === "function" && (st.ki_install || kiInstallLetzt)) kiInstallStatus(st.ki_install);
+  if (typeof kopplungAnzeigen === "function") kopplungAnzeigen(st.kopplung);     // Pi: „Diesen PC zulassen?“
   if (st.laeuft && (!zustand.laeuft || !!st.laeuft.pausiert !== !!zustand.laeuft.pausiert ||
       !!st.laeuft.tastatur !== !!zustand.laeuft.tastatur)) zeigeLaeuft(st.laeuft);
   else if (st.laeuft && zustand.laeuft && typeof laufwerkAktualisieren === "function") { zustand.laeuft = st.laeuft; laufwerkAktualisieren(st.laeuft); }
