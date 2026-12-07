@@ -3480,6 +3480,7 @@ def _spiel_info(sid, neu=False):
             "video": None, "stand": INFO_STAND}
     video_link = None
     k = None
+    suche = such_name(s["name"])   # ohne "Deutsch" usw.
     for n in namen_varianten(s["name"]):
         k = _lb_spiel(n)
         if k:
@@ -3537,7 +3538,7 @@ def _spiel_info(sid, neu=False):
             v = None          # stundenlanger Durchlauf: lieber ein kurzes Gameplay-Video suchen
         if not v:
             try:
-                v = youtube_suchen(s["name"])
+                v = youtube_suchen(suche)
             except Exception:
                 v = None
             if not v:
@@ -3561,8 +3562,8 @@ def _spiel_info(sid, neu=False):
             return None, None
 
     # 1. Text in der Sprache der Dave Box: Wikipedia (ueber LaunchBox-Link, direkt, Abschnitt der Reihe)
-    for weg in (lambda: _wikipedia_ueber_link(wiki_en, lang), lambda: _wikipedia_direkt(s["name"], lang),
-                lambda: _wikipedia_reihe(s["name"], lang)):
+    for weg in (lambda: _wikipedia_ueber_link(wiki_en, lang), lambda: _wikipedia_direkt(suche, lang),
+                lambda: _wikipedia_reihe(suche, lang)):
         text, url = versuch(weg)
         if text:
             info.update(text=_kurz(text), text_quelle="Wikipedia (CC BY-SA 4.0)", text_url=url)
@@ -3578,8 +3579,8 @@ def _spiel_info(sid, neu=False):
         for andere in [x for x in ("en", *SPRACHEN) if x != lang]:
             if any(f[1] == andere for f in fremd):
                 continue
-            for weg in (lambda: _wikipedia_ueber_link(wiki_en, andere), lambda: _wikipedia_direkt(s["name"], andere),
-                        lambda: _wikipedia_reihe(s["name"], andere)):
+            for weg in (lambda: _wikipedia_ueber_link(wiki_en, andere), lambda: _wikipedia_direkt(suche, andere),
+                        lambda: _wikipedia_reihe(suche, andere)):
                 text, url = versuch(weg)
                 if text:
                     fremd.append((text, andere, "Wikipedia (CC BY-SA 4.0)", url))
@@ -3590,8 +3591,8 @@ def _spiel_info(sid, neu=False):
             fremd.append((ueberblick_en, "en", "LaunchBox", f"{LAUNCHBOX}/games/details/{k[0]}" if k else None))
         for text, von, quelle, url in fremd:
             try:
-                stamm = re.sub(r"\s*\b(\d+|[IVX]+)\b.*$", "", s["name"]).strip()
-                namen = [s["name"], s.get("name_vorher"), stamm, *info["entwickler"], *info["verlag"]]
+                stamm = re.sub(r"\s*\b(\d+|[IVX]+)\b.*$", "", suche).strip()
+                namen = [s["name"], suche, s.get("name_vorher"), stamm, *info["entwickler"], *info["verlag"]]
                 uebersetzt = uebersetzen(_kurz(text, 1400), von, lang, namen=namen)
             except Exception:
                 uebersetzt = None
@@ -3604,10 +3605,24 @@ def _spiel_info(sid, neu=False):
                 info["uebersetzung_offen"] = fremd[0][1]   # sobald ein Uebersetzer da ist: neu holen
     # 3. Letzter Ausweg: ein Satz aus den Fakten (nie ein Text in fremder Sprache)
     if not info["text"]:
-        info.update(text=_fakten_satz(s["name"], info, lang), text_quelle="Dave Box", text_url=None)
+        info.update(text=_fakten_satz(suche, info, lang), text_quelle="Dave Box", text_url=None)
     ordner.mkdir(parents=True, exist_ok=True)
     datei.write_text(json.dumps(info, ensure_ascii=False, indent=1), encoding="utf-8")
     return info
+
+
+# Sprachzusaetze aus Archive.org-Titeln ("Warcraft II Deutsch", "Doom (German)", "[DE]") – mit ihnen
+# findet weder LaunchBox noch Wikipedia oder YouTube das Spiel
+SPRACH_ZUSATZ = re.compile(r"[\s\-–_,]*[(\[]?\b(deutsche version|deutsch|german version|german|ger|dt\.?|de|"
+                           r"englisch|english|eng|en|multi\d*|multilanguage|multilingual)\b\.?[)\]]?\s*$", re.I)
+
+
+def such_name(n):
+    """Spielname ohne angehaengte Sprachangabe, zum Suchen nach Infos, Bildern und Videos."""
+    alt = None
+    while n and n != alt:
+        alt, n = n, SPRACH_ZUSATZ.sub("", n).strip(" -–_,")
+    return n or alt
 
 
 ROEMISCH = {"2": "II", "3": "III", "4": "IV", "5": "V", "6": "VI", "7": "VII", "8": "VIII"}
@@ -3615,8 +3630,10 @@ ROEMISCH = {"2": "II", "3": "III", "4": "IV", "5": "V", "6": "VI", "7": "VII", "
 
 def namen_varianten(n):
     """Suchvarianten eines Spielnamens: wie er ist, ohne "Gold Edition" usw., mit roemischer Zahl."""
-    ohne = re.sub(r"\s+", " ", EDITIONEN.sub(" ", n.lower())).strip()
-    liste = [n] + ([ohne] if ohne and ohne != n.lower() else [])
+    ohne_sprache = such_name(n)
+    liste = [n] + ([ohne_sprache] if ohne_sprache != n else [])
+    ohne = re.sub(r"\s+", " ", EDITIONEN.sub(" ", ohne_sprache.lower())).strip()
+    liste += [ohne] if ohne and ohne not in (x.lower() for x in liste) else []
     # LaunchBox kennt viele Spiele nur mit roemischer Zahl ("Die Siedler II", nicht "Die Siedler 2")
     for v in list(liste):
         r = re.sub(r"\b([2-8])\b", lambda m: ROEMISCH[m.group(1)], v)
