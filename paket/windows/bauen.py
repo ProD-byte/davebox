@@ -108,6 +108,8 @@ def main():
     subprocess.run([sys.executable, str(HIER.parent / "symbol.py"), str(stamm)], check=True)
     for weg in ("davebox.png",):
         (stamm / weg).unlink(missing_ok=True)
+    # Dave-Box-Flasher (SD-Karte fuer den Pi schreiben) – eigenes kleines Programm, fragt beim Start per UAC
+    subprocess.run([sys.executable, str(HIER.parent / "flasher" / "bauen.py"), "--ausgabe", str(stamm)], check=True)
 
     print("4/4 Inno Setup")
     iscc = iscc_finden()

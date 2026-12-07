@@ -1,0 +1,100 @@
+// Dave-Box-Flasher – Einstieg. Ohne Argumente: Oberflaeche.
+//   --log DATEI                  Ausgaben (Kommandozeile) in eine Datei
+//   --quelle URL                 andere Release-Liste (GitHub-API-Format), fuer Tests
+//   --laden                      neuestes Image herunterladen (Test)
+//   --liste                      gefundene SD-Karten ausgeben
+//   --schreiben BILD --datei Z   Image in eine Datei schreiben und pruefen (Test ohne Admin)
+//   --schreiben BILD --disk N --ja [--wlan NAME --wlan-land DE]   ohne Oberflaeche auf Karte N
+//                                (nur Karten aus --liste; Passwort wird nicht als Argument genommen,
+//                                 sondern aus der Umgebungsvariable DAVEBOX_WLAN_PASSWORT)
+using System;
+using System.Linq;
+using System.Threading;
+using System.Windows.Forms;
+
+namespace DaveBoxFlasher
+{
+    static class Programm
+    {
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+        static extern bool AttachConsole(int pid);
+
+        [STAThread]
+        static int Main(string[] args)
+        {
+            if (args.Length > 0) AttachConsole(-1);   // Ausgabe in die aufrufende Konsole
+            string log = Wert(args, "--log");
+            if (log != null)
+            {
+                var w = new System.IO.StreamWriter(log, true, new System.Text.UTF8Encoding(false)) { AutoFlush = true };
+                Console.SetOut(w);
+            }
+            string quelle = Wert(args, "--quelle");
+            if (quelle != null) Laden.Quelle = quelle;
+            if (Wert(args, "--sprache") == "en") Texte.Sprache = 1;
+            if (Wert(args, "--sprache") == "de") Texte.Sprache = 0;
+            if (args.Contains("--liste"))
+            {
+                foreach (var d in Datentraeger.Suchen(new string[0]))
+                    Console.WriteLine(d.Nummer + "\t" + d.Bus + "\t" + d.Groesse + "\t" + d.Beschreibung);
+                return 0;
+            }
+            if (Wert(args, "--vorschau") != null) { Oberflaeche.Vorschau(Wert(args, "--vorschau")); return 0; }
+            if (args.Contains("--laden"))
+            {
+                var info = Laden.Neuestes();
+                if (info == null) { Console.WriteLine("kein Image veroeffentlicht"); return 1; }
+                Console.WriteLine("lade " + info.Name + " (" + info.Groesse + ") nach " + Laden.Ordner);
+                var l = new Laden();
+                l.Starten(info);
+                while (l.Laeuft) { Thread.Sleep(500); Console.WriteLine((l.Pruefen ? "pruefe " : "geladen ") + l.Geladen + " / " + l.Gesamt); }
+                Console.WriteLine(l.Fertig ? "FERTIG " + l.Datei + " sha=" + l.ShaSoll : "FEHLER: " + l.Fehler);
+                return l.Fertig ? 0 : 1;
+            }
+            string bild = Wert(args, "--schreiben");
+            if (bild != null) return Kommandozeile(args, bild);
+
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+            Application.Run(new Oberflaeche());
+            return 0;
+        }
+
+        static string Wert(string[] a, string name)
+        {
+            int i = Array.IndexOf(a, name);
+            return i >= 0 && i + 1 < a.Length ? a[i + 1] : null;
+        }
+
+        static int Kommandozeile(string[] args, string bild)
+        {
+            var sc = new Schreiber { Bild = bild, Sha256Soll = Laden.ShaNeben(bild), Log = m => Console.WriteLine("  " + m) };
+            string datei = Wert(args, "--datei"), disk = Wert(args, "--disk");
+            if (datei != null) sc.ZielDatei = datei;
+            else if (disk != null)
+            {
+                int n = int.Parse(disk);
+                var karte = Datentraeger.Suchen(new[] { bild, Application.ExecutablePath }).FirstOrDefault(d => d.Nummer == n);
+                if (karte == null) { Console.WriteLine("Datentraeger " + n + " ist keine erlaubte SD-Karte (siehe --liste)."); return 2; }
+                if (!args.Contains("--ja")) { Console.WriteLine("Ziel: " + karte.Beschreibung + " – zum Schreiben --ja angeben."); return 2; }
+                sc.Disk = n;
+                Console.WriteLine("Ziel: " + karte.Beschreibung);
+            }
+            else { Console.WriteLine("--datei oder --disk fehlt"); return 2; }
+            sc.WlanName = Wert(args, "--wlan");
+            sc.WlanPasswort = Environment.GetEnvironmentVariable("DAVEBOX_WLAN_PASSWORT") ?? "";
+            sc.WlanLand = Wert(args, "--wlan-land") ?? "DE";
+            var t = new Thread(sc.Ausfuehren);
+            t.Start();
+            string letzte = null;
+            while (!t.Join(1000))
+            {
+                long f = sc.Phase == "pruefen" ? sc.Geprueft : sc.Geschrieben;
+                string z = sc.Phase + " " + (sc.Gesamt > 0 ? (100 * f / sc.Gesamt) : 0) + "%";
+                if (z != letzte) { Console.WriteLine(z + "  " + (int)sc.Uhr.Elapsed.TotalSeconds + "s"); letzte = z; }
+            }
+            Console.WriteLine(sc.Phase == "fertig" ? "FERTIG in " + sc.Uhr.Elapsed + (sc.WlanErgebnis != null ? " (WLAN: " + sc.WlanErgebnis + ")" : "") : "FEHLER: " + sc.Fehler);
+            return sc.Phase == "fertig" ? 0 : 1;
+        }
+    }
+}

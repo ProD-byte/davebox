@@ -816,6 +816,15 @@ function desktopModus() {
   const aus = $('#dave-menue button[data-aktion="aus"] b');
   if (aus) aus.textContent = "Dave Box beenden";
   MENUE_AKTIONEN.aus = () => frage("Beenden", "Soll die Dave Box beendet werden?", "Beenden", () => systemAktion("aus"));
+  // Dave-Box-Flasher: SD-Karte fuer den Pi schreiben (eigenes kleines Programm, fragt per UAC)
+  const sd = $('#dave-menue button[data-aktion="sdkarte"]');
+  if (sd) sd.classList.remove("versteckt");
+  MENUE_AKTIONEN.sdkarte = async () => {
+    try {
+      await api("/api/flasher", { sprache: I18N.lang });
+      meldung("Dave Box auf SD-Karte schreiben", "Der SD-Karten-Schreiber startet. Windows fragt gleich, ob er Änderungen vornehmen darf – mit „Ja“ bestätigen.");
+    } catch (e) { meldung("Dave Box auf SD-Karte schreiben", e.message, true); }
+  };
 }
 
 async function systemAktion(a) {

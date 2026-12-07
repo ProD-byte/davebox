@@ -63,6 +63,8 @@ de.Starten=Dave Box jetzt starten
 en.Starten=Start Dave Box now
 de.Daten=Datenordner (Spiele, Spielstände)
 en.Daten=Data folder (games, saves)
+de.Flasher=Dave Box auf SD-Karte schreiben (Raspberry Pi)
+en.Flasher=Write Dave Box to an SD card (Raspberry Pi)
 
 [Tasks]
 Name: "desktop"; Description: "{cm:Desktop}"
@@ -74,6 +76,7 @@ Source: "{#Quelle}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs cre
 Name: "{group}\Dave Box"; Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\app\davebox_start.py"""; WorkingDir: "{app}\app"; IconFilename: "{app}\davebox.ico"; Comment: "DOS-Spiele wie auf der Dave Box"
 Name: "{group}\{cm:ImFenster}"; Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\app\davebox_start.py"" --fenster"; WorkingDir: "{app}\app"; IconFilename: "{app}\davebox.ico"
 Name: "{group}\{cm:Daten}"; Filename: "{localappdata}\DaveBox"
+Name: "{group}\{cm:Flasher}"; Filename: "{app}\DaveBox-Flasher.exe"; WorkingDir: "{app}"; Comment: "SD-Karte für den Raspberry Pi schreiben"
 Name: "{autodesktop}\Dave Box"; Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\app\davebox_start.py"""; WorkingDir: "{app}\app"; IconFilename: "{app}\davebox.ico"; Tasks: desktop
 
 [Dirs]

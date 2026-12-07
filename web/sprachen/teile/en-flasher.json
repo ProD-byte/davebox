@@ -1,0 +1,10 @@
+{
+ "texte": {
+  "Dave Box auf SD-Karte schreiben": "Write Dave Box to an SD card",
+  "Für den Raspberry Pi": "For the Raspberry Pi",
+  "Der SD-Karten-Schreiber startet. Windows fragt gleich, ob er Änderungen vornehmen darf – mit „Ja“ bestätigen.": "The SD card writer is starting. Windows will ask whether it may make changes – confirm with “Yes”.",
+  "Nur im Windows-Programm.": "Only in the Windows program.",
+  "Der Dave-Box-Flasher fehlt – bitte die Dave Box neu installieren.": "The Dave Box flasher is missing – please reinstall Dave Box."
+ },
+ "muster": []
+}
