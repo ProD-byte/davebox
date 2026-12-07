@@ -8,6 +8,9 @@ Ablauf:
  3. Server, web/, DOSBox Staging (dosbox/windows), ScummVM (scummvm/windows), 7-Zip dazu
  4. Symbol zeichnen, Inno Setup (ISCC.exe) aufrufen -> DaveBox-Setup-<version>.exe
 
+Version: steht im Repo eine Datei VERSION („1.0.00 Beta“), gilt diese Nummer (Dateiname
+DaveBox-Setup-1.0.00-Beta.exe, Dateiversion 1.0.0.0). Ohne VERSION: Datum + Commit wie bisher.
+
 Installiert wird pro Benutzer (keine Admin-Rechte) nach %LOCALAPPDATA%\\Programs\\DaveBox,
 die Daten kommen beim ersten Start nach %LOCALAPPDATA%\\DaveBox (davebox_start.py).
 """
@@ -23,6 +26,20 @@ from pathlib import Path
 HIER = Path(__file__).resolve().parent
 sys.path.insert(0, str(HIER.parent))
 import gemeinsam  # noqa: E402
+
+def versionsnummer():
+    """(anzeige, numerisch, fuer_dateiname) aus VERSION – oder None, solange es keine Nummer gibt."""
+    sys.path.insert(0, str(gemeinsam.QUELLE))
+    try:
+        import updates
+        n = updates.versionsnummer(gemeinsam.QUELLE)
+    except Exception:
+        return None
+    if not n:
+        return None
+    zahlen = [str(int(x)) for x in n.split()[0].split(".") if x.isdigit()][:4]
+    return n, ".".join(zahlen + ["0"] * (4 - len(zahlen))), n.replace(" ", "-")
+
 
 PY_VERSION = "3.12.10"
 PY_URL = f"https://www.python.org/ftp/python/{PY_VERSION}/python-{PY_VERSION}-embed-amd64.zip"
@@ -73,6 +90,10 @@ def main():
         shutil.rmtree(stamm)
     stamm.mkdir(parents=True)
     version, commit = gemeinsam.version()
+    numerisch, dateiname = version, version
+    nummer = versionsnummer()
+    if nummer:
+        version, numerisch, dateiname = nummer
     print(f"Dave Box {version}+{commit} für Windows")
 
     print("1/4 Python")
@@ -94,8 +115,9 @@ def main():
         raise SystemExit("Inno Setup 6 (ISCC.exe) nicht gefunden – https://jrsoftware.org/isdl.php")
     ausgabe.mkdir(parents=True, exist_ok=True)
     subprocess.run([str(iscc), "/Q", f"/DQuelle={stamm}", f"/DVersion={version}", f"/DCommit={commit}",
+                    f"/DVersionNum={numerisch}", f"/DDateiVersion={dateiname}",
                     f"/O{ausgabe}", str(HIER / "davebox.iss")], check=True)
-    setup = ausgabe / f"DaveBox-Setup-{version}.exe"
+    setup = ausgabe / f"DaveBox-Setup-{dateiname}.exe"
     print("fertig:", setup, f"({setup.stat().st_size / 1e6:.0f} MB)")
 
 

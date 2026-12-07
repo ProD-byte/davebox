@@ -10,6 +10,12 @@
 #ifndef Version
   #define Version "0.0.0"
 #endif
+#ifndef VersionNum
+  #define VersionNum Version
+#endif
+#ifndef DateiVersion
+  #define DateiVersion Version
+#endif
 #ifndef Commit
   #define Commit "lokal"
 #endif
@@ -19,7 +25,7 @@ AppId={{CD26B17A-E49A-4C0A-AC55-B7D07BAFFC54}
 AppName=Dave Box
 AppVersion={#Version}
 AppVerName=Dave Box {#Version}
-VersionInfoVersion={#Version}
+VersionInfoVersion={#VersionNum}
 VersionInfoProductTextVersion={#Version}+{#Commit}
 AppPublisher=Dave Box (Open Source)
 AppPublisherURL=https://github.com/ProD-byte/davebox
@@ -33,7 +39,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 LicenseFile={#Quelle}\app\LICENSE
-OutputBaseFilename=DaveBox-Setup-{#Version}
+OutputBaseFilename=DaveBox-Setup-{#DateiVersion}
 SetupIconFile={#Quelle}\davebox.ico
 UninstallDisplayIcon={app}\davebox.ico
 UninstallDisplayName=Dave Box
