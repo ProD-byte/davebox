@@ -4507,10 +4507,13 @@ def cover_suchen(name, engine="dos"):
 
 def ist_archiv_platzhalter(pfad):
     """Das Saeulen-Logo, das archive.org liefert, wenn ein Eintrag kein eigenes Bild hat:
-    fast nur Schwarz und Weiss, ueberwiegend schwarz."""
+    fast nur Schwarz und Weiss, ueberwiegend schwarz – und klein (etwa 160×110).
+    Grosse Bilder sind nie das Logo: manche echten Cover sind selbst schwarz-weiss (Beneath a Steel Sky)."""
     try:
         from PIL import Image
         with Image.open(pfad) as b:
+            if b.size[0] > 400 or b.size[1] > 400:
+                return False
             px = list(b.convert("RGB").resize((64, 64)).getdata())
     except Exception:
         return False
@@ -4771,8 +4774,34 @@ def cover_pruefung_starten():
                     cover_pruefen(s)
             except Exception:
                 pass
+        cover_fehlende_nachholen()
         loesungen_nachholen()
     threading.Thread(target=laufen, daemon=True).start()
+
+
+COVER_SUCHE_STAND = 2      # hochzaehlen, wenn die Cover-Suche besser wird: Spiele ohne Cover werden dann neu versucht
+COVER_FEHLT = COVER / "fehlt.json"
+
+
+def cover_fehlende_nachholen():
+    """Spiele ohne Cover: einmal je Stand der Cover-Suche noch einmal suchen (z.B. nach einer Verbesserung)."""
+    try:
+        daten = json.loads(COVER_FEHLT.read_text(encoding="utf-8"))
+    except Exception:
+        daten = {}
+    for s in lade_spiele():
+        if s.get("genre") == "Demoszene" or s.get("gruppe") or s.get("status") == "laedt" or _cover_bild(s["id"]):
+            continue
+        if daten.get(s["id"], 0) >= COVER_SUCHE_STAND:
+            continue
+        try:
+            c = cover_holen(s["id"])
+        except Exception:
+            continue                          # kein Netz: beim naechsten Start noch einmal
+        print(f"Fehlendes Cover für {s['name']}: {'gefunden (' + c['quelle'] + ')' if c else 'keins gefunden'}", flush=True)
+        daten[s["id"]] = COVER_SUCHE_STAND
+        COVER.mkdir(parents=True, exist_ok=True)
+        COVER_FEHLT.write_text(json.dumps(daten, indent=1), encoding="utf-8")
 
 
 def auto_cover(a, sid, notbild=None):

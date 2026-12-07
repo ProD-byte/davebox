@@ -57,6 +57,7 @@ beides bekommt der Assistent automatisch dazu.
 - Name und Cover: Die Box berichtigt einen falsch geschriebenen Namen beim Hinzufügen selbst zum Originaltitel
   (deutscher Titel, wenn es einen gibt) und sucht das echte Front-Cover. Passt etwas nicht: Bearbeiten → Name
   ändern bzw. „Cover suchen“. Einen selbst geänderten Namen lässt die Box danach in Ruhe.
+  Spiele ohne Cover sucht die Box nach einem Update, das die Cover-Suche verbessert, beim Start von selbst noch einmal.
 
 - Komplettlösungen: Zu jedem Adventure (Art „Abenteuer“ oder ScummVM-Spiel) holt die Box nach dem Hinzufügen von
   selbst eine Komplettlösung – zuerst deutsch von adventures-kompakt.de, sonst Lösungshefte/Hint Books von
