@@ -1765,6 +1765,31 @@ class Aufgabe:
                 a.abgeholt = True
 
 
+def download_loeschen(token=None, aid=None):
+    """Fertigen Download wegwerfen (z. B. Spiel laesst sich nicht installieren): Kachel weg, Dateien geloescht."""
+    r = ANALYSEN.get(token) if token else None
+    for a in list(Aufgabe.alle.values()):
+        if not a.download:
+            continue
+        erg = a.ergebnis if isinstance(a.ergebnis, dict) else {}
+        if (aid and a.id == str(aid)) or (token and erg.get("token") == token):
+            r = r or erg
+            a.abgeholt = True
+            if getattr(a, "ordner", None):
+                (a.ordner / "_auftrag.json").unlink(missing_ok=True)
+    if not r:
+        raise RuntimeError("Diesen Download gibt es nicht mehr.")
+    frei = 0
+    ordner = Path(r["download"]) if r.get("download") else None
+    if ordner and ordner.resolve().is_relative_to(DOWNLOADS.resolve()) and ordner.is_dir():
+        frei = sum(p.stat().st_size for p in ordner.rglob("*") if p.is_file())
+        shutil.rmtree(ordner, ignore_errors=True)
+    if r.get("token"):
+        shutil.rmtree(ARBEIT / r["token"], ignore_errors=True)
+        ANALYSEN.pop(r["token"], None)
+    return {"ok": True, "frei_mb": frei // 1_000_000}
+
+
 BILD_ENDUNGEN = {".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp", ".tif", ".tiff"}
 
 
@@ -4956,6 +4981,8 @@ class Handler(BaseHTTPRequestHandler):
                 hb = daten.get("handbuecher")
                 return self.antwort(archiv_laden(daten.get("id"), daten.get("dateien") or daten.get("datei"),
                                                  daten.get("titel"), hb if isinstance(hb, list) else None).als_dict())
+            if url.path == "/api/download/loeschen":
+                return self.antwort(download_loeschen(daten.get("token"), daten.get("id")))
             if url.path == "/api/download/weg":
                 Aufgabe.download_abholen(aid=daten.get("id"))
                 a = Aufgabe.alle.get(str(daten.get("id")))

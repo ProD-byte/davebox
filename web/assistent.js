@@ -436,6 +436,17 @@ function vorschlagFenster(r) {
           addon_von: addon && addonBox.checked ? addon : null, jahr, ki: true,
         });
       } },
+    ...(r.download ? [{ text: "🗑 Download löschen", id: "dl-weg", aktion: () => {
+        frage("Download löschen", `„${r.name}“ wirklich löschen? Die geladenen Dateien kommen weg und die Kachel verschwindet. `
+          + "Über Archive.org kannst du es jederzeit neu laden.", "Löschen", async () => {
+            try {
+              const e = await api("/api/download/loeschen", { token: r.token });
+              f._schliessen();
+              statusHolen();
+              meldung("Download löschen", `Gelöscht – ${e.frei_mb} MB wieder frei.`);
+            } catch (x) { meldung("Download löschen", x.message, true); }
+          });
+        return false; } }] : []),
     { text: "Abbrechen" }] });
   // „KI installiert für mich“ nur, wenn es etwas zu installieren gibt und eine KI da ist
   const kiInst = $('[data-k="ki-inst"]', f);
