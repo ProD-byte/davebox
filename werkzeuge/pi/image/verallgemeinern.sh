@@ -30,8 +30,12 @@ systemctl disable davebox-erststart.service 2>/dev/null
 say "Code auf den Stand von GitHub (main), oeffentliche Adresse"
 sudo -u "$BENUTZER" git -C "$CODE" remote set-url origin https://github.com/ProD-byte/davebox.git
 sudo -u "$BENUTZER" git -C "$CODE" config core.fileMode false      # chmod +x aus einrichten.sh ist keine Aenderung
-sudo -u "$BENUTZER" git -C "$CODE" fetch --quiet origin main && sudo -u "$BENUTZER" git -C "$CODE" merge --ff-only --quiet origin/main \
-  || echo "!!! Code nicht aktualisiert (lokale Aenderungen?) – bitte pruefen: git -C $CODE status"
+# Immer Zweig main (auch wenn die Bau-Karte mit DAVEBOX_ZWEIG=test eingerichtet wurde): fertige Boxen holen Updates von main
+sudo -u "$BENUTZER" git -C "$CODE" fetch --quiet origin main \
+  && sudo -u "$BENUTZER" git -C "$CODE" checkout --quiet -B main origin/main \
+  && sudo -u "$BENUTZER" git -C "$CODE" branch --quiet --set-upstream-to=origin/main main \
+  || echo "!!! Code nicht auf origin/main gestellt (lokale Aenderungen?) – bitte pruefen: git -C $CODE status"
+echo "  Code: Zweig $(sudo -u "$BENUTZER" git -C "$CODE" rev-parse --abbrev-ref HEAD), $(sudo -u "$BENUTZER" git -C "$CODE" log -1 --format='%h %s')"
 [ -z "$(sudo -u "$BENUTZER" git -C "$CODE" status --porcelain --untracked-files=no)" ] || echo "!!! $CODE hat lokale Aenderungen"
 
 say "Daten leeren (nur pylibs bleibt), Ersteinrichtung scharf schalten"
