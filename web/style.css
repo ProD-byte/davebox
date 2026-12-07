@@ -1374,3 +1374,6 @@ body.erst-modus #schreibtisch, body.erst-modus #leiste { visibility: hidden; }
 .upd-kanal.test summary { color: #b06a00; font-weight: 700; }
 .upd-kanal p { margin: 8px 0; }
 .upd-kanal-wahl { display: flex; gap: 8px; }
+.netz-zuletzt { display: flex; align-items: center; gap: 10px; font-size: 17px; color: #8b8475; }
+.netz-zuletzt .chip { font-size: 19px; font-weight: 700; padding: 8px 16px; background: var(--gelb); color: var(--nacht); border-color: #c99a1a; }
+.netz-zuletzt .chip:hover, .netz-zuletzt .chip:focus { background: #ffe27a; }

@@ -852,12 +852,21 @@ function archivFenster(start) {
     if (sammlung === "scummvm" || ein.value.trim()) return suchen();
     auswahl = null; kLaden.disabled = true; anzahlFeld.textContent = "";
     leer("Tippe oben einen Namen ein und drücke Enter.", "welt");
+    // zuletzt gesuchtes Wort als Vorschlag (bleibt gespeichert, auch nach Neustart)
+    const zuletzt = localStorage.getItem("davebox-letzte-suche");
+    if (zuletzt) {
+      const v = el(`<div class="netz-zuletzt"><span>Zuletzt gesucht:</span><button class="chip"></button></div>`);
+      $("button", v).textContent = "🔍 " + zuletzt;
+      $("button", v).onclick = () => { klang.klick(); ein.value = zuletzt; suchen(); };
+      $(".netz-leer", liste).appendChild(v);
+    }
   }
 
   async function suchen(anhaengen) {
     const text = ein.value.trim();
     if (!anhaengen) { seite = 1; auswahl = null; kLaden.disabled = true; anzahlFeld.textContent = ""; leer("Suche …", "welt"); }
     letzteSuche = text;
+    if (text) localStorage.setItem("davebox-letzte-suche", text);
     let erg;
     try { erg = await api(`/api/archiv/suche?text=${encodeURIComponent(text)}&sammlung=${sammlung}&seite=${seite}`); }
     catch (e) { leer("Keine Verbindung: " + e.message, "info"); return; }
