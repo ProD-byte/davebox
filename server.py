@@ -4505,7 +4505,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not FERN:
                     return self.antwort({"fehler": "Fernsteuern gibt es nur in der Windows-App."}, 400)
                 if q.get("stand"):
-                    return self.antwort(FERN.koppel_stand(q["stand"]))
+                    return self.antwort(FERN.koppel_stand(q["stand"], q.get("art") or "fern"))
                 return self.antwort(FERN.suchen() if q.get("suchen") == "1" else {"verbunden": FERN.zustand()})
             if url.path == "/api/freunde":
                 return self.antwort(FREUNDE.status())
@@ -4627,7 +4627,9 @@ class Handler(BaseHTTPRequestHandler):
                     return self.antwort({"fehler": "Fernsteuern gibt es nur in der Windows-App."}, 400)
                 aktion = daten.get("aktion")
                 if aktion == "koppeln":
-                    return self.antwort(FERN.koppeln(daten.get("adresse", "")))
+                    return self.antwort(FERN.koppeln(daten.get("adresse", ""), daten.get("art") or "fern"))
+                if aktion == "konsole":
+                    return self.antwort(FERN.konsole_oeffnen(daten.get("adresse", ""), daten.get("name", "")))
                 if aktion == "verbinden":
                     return self.antwort(FERN.verbinden(daten.get("adresse", ""), daten.get("name", "")))
                 return self.antwort(FERN.trennen())

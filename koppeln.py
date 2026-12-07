@@ -11,6 +11,9 @@ Sicherheit:
   Zeit, sie verfaellt nach 2 Minuten; Absagen bremsen weitere Anfragen.
 - Der eingetragene Schluessel darf nur Tunnel zu 127.0.0.1:8642 (Oberflaeche) und 127.0.0.1:6080
   (Live-Bild) aufbauen: keine Shell, keine Befehle, keine anderen Ziele.
+- Kommandozeile (art "konsole"): ein ZWEITER, eigener Schluessel der App, den man am Bildschirm
+  gesondert zulassen muss (mit Warnung). Er darf sich als dave anmelden, mehr nicht (kein Root-Login,
+  keine Passwoerter). Getrennte Schluessel, weil sshd fuer einen Schluessel nur die erste Zeile nimmt.
 - Server, Live-Bild und VNC bleiben weiter nur auf 127.0.0.1 erreichbar.
 """
 import json
@@ -26,6 +29,8 @@ PORT = 8650
 GUELTIG = 120                       # Sekunden, die eine Anfrage am Bildschirm steht
 ZIELE = ("127.0.0.1:8642", "127.0.0.1:6080")
 MARKE = "davebox-fern"              # Kommentar am Schluessel: so erkennt die Box ihre Eintraege wieder
+MARKE_KONSOLE = "davebox-konsole"
+ARTEN = ("fern", "konsole")
 _SCHLUESSEL = re.compile(r"^ssh-ed25519 [A-Za-z0-9+/=]{60,100}$")
 
 
@@ -46,7 +51,7 @@ class Kopplung:
         """Was am Pi-Bildschirm stehen soll (oder None)."""
         with self.sperre:
             a = self._aktuell()
-            return {"id": a["id"], "name": a["name"], "code": a["code"],
+            return {"id": a["id"], "name": a["name"], "code": a["code"], "art": a["art"],
                     "rest": max(0, int(a["seit"] + GUELTIG - time.time()))} if a else None
 
     def antworten(self, aid, zulassen):
@@ -67,31 +72,34 @@ class Kopplung:
         """Zugelassene PCs (Name aus dem Kommentar)."""
         aus = []
         for z in self._zeilen():
-            m = re.search(MARKE + r":(.+)$", z)
+            m = re.search(r"(" + MARKE + "|" + MARKE_KONSOLE + r"):(.+)$", z)
             if m:
-                aus.append(m.group(1).strip())
+                aus.append({"name": m.group(2).strip(), "konsole": m.group(1) == MARKE_KONSOLE})
         return aus
 
     def entfernen(self, name):
-        zeilen = [z for z in self._zeilen() if not re.search(MARKE + ":" + re.escape(name) + r"\s*$", z)]
+        zeilen = [z for z in self._zeilen()
+                  if not re.search(r"(" + MARKE + "|" + MARKE_KONSOLE + "):" + re.escape(name) + r"\s*$", z)]
         self._schreiben(zeilen)
 
     # ------------------------------------------------------------ fuer die App im Netz
-    def anfragen(self, name, schluessel):
+    def anfragen(self, name, schluessel, art="fern"):
         schluessel = " ".join(str(schluessel or "").split()[:2])
         if not _SCHLUESSEL.match(schluessel):
             raise ValueError("Ungueltiger Schluessel.")
+        art = art if art in ARTEN else "fern"
         with self.sperre:
             if time.time() < self.gesperrt_bis:
                 raise PermissionError("Gerade abgelehnt – bitte gleich noch einmal versuchen.")
-            if any(schluessel in z for z in self._zeilen()):
+            marke = MARKE_KONSOLE if art == "konsole" else MARKE
+            if any(schluessel in z and marke + ":" in z for z in self._zeilen()):
                 aid = secrets.token_hex(8)
                 self.ergebnisse[aid] = "zugelassen"          # schon gekoppelt
                 return {"id": aid, "code": None, "schon": True}
             if self._aktuell():
                 raise PermissionError("Am Bildschirm wartet schon eine Anfrage.")
             a = {"id": secrets.token_hex(8), "name": _name_sauber(name), "code": f"{secrets.randbelow(10000):04d}",
-                 "schluessel": schluessel, "seit": time.time()}
+                 "schluessel": schluessel, "art": art, "seit": time.time()}
             self.anfrage = a
             return {"id": a["id"], "code": a["code"]}
 
@@ -128,9 +136,12 @@ class Kopplung:
         neu.replace(p)
 
     def _eintragen(self, a):
-        rechte = "restrict,port-forwarding," + ",".join(f'permitopen="{z}"' for z in ZIELE) + ',command="/bin/false"'
-        self._schreiben([z for z in self._zeilen() if a["schluessel"] not in z] +
-                        [f"{rechte} {a['schluessel']} {MARKE}:{a['name']}"])
+        if a["art"] == "konsole":
+            zeile = f"{a['schluessel']} {MARKE_KONSOLE}:{a['name']}"          # Anmeldung als dave
+        else:
+            rechte = "restrict,port-forwarding," + ",".join(f'permitopen="{z}"' for z in ZIELE) + ',command="/bin/false"'
+            zeile = f"{rechte} {a['schluessel']} {MARKE}:{a['name']}"
+        self._schreiben([z for z in self._zeilen() if a["schluessel"] not in z] + [zeile])
 
 
 def _boxname():
@@ -166,7 +177,7 @@ def dienst_starten(kopplung, info=None):
             try:
                 laenge = min(int(self.headers.get("Content-Length") or 0), 4096)
                 d = json.loads(self.rfile.read(laenge) or b"{}")
-                return self._antwort(kopplung.anfragen(d.get("name"), d.get("schluessel")))
+                return self._antwort(kopplung.anfragen(d.get("name"), d.get("schluessel"), d.get("art") or "fern"))
             except PermissionError as e:
                 return self._antwort({"fehler": str(e)}, 429)
             except Exception as e:

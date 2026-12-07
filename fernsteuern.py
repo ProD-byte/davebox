@@ -7,6 +7,8 @@ Ablauf:
 3. Verbinden: ssh.exe (in Windows eingebaut) baut einen Tunnel zu 127.0.0.1:8642 (Oberflaeche) und
    127.0.0.1:6080 (Live-Bild, noVNC) des Pi auf; die App zeigt beides an. Trennen beendet den Tunnel.
 Der Pi oeffnet dafuer nichts weiter ins Netz; der Schluessel darf dort nur diese zwei Tunnel.
+4. Kommandozeile (wahlweise): ein zweiter Schluessel (fern/id_konsole), am Pi gesondert zugelassen, meldet
+   sich als dave an. Die App oeffnet dafuer Windows Terminal (sonst ein Konsolenfenster) mit ssh.exe.
 """
 import concurrent.futures
 import ipaddress
@@ -24,6 +26,7 @@ from pathlib import Path
 KOPPEL_PORT = 8650
 BENUTZER = "dave"
 OHNE_FENSTER = 0x08000000 if sys.platform == "win32" else 0     # CREATE_NO_WINDOW
+NEUE_KONSOLE = 0x00000010 if sys.platform == "win32" else 0     # CREATE_NEW_CONSOLE
 
 
 def _ssh(programm):
@@ -79,9 +82,10 @@ class Fernsteuerung:
     def __init__(self, daten):
         self.ordner = Path(daten) / "fern"
         self.schluessel = self.ordner / "id_ed25519"
+        self.konsole = self.ordner / "id_konsole"
         self.sperre = threading.Lock()
         self.tunnel = None                  # {prozess, adresse, name, ui, bild}
-        self.kopplungen = {}                # adresse -> {id, code}
+        self.kopplungen = {}                # "art:adresse" -> {id, code}
 
     # ------------------------------------------------------------ suchen
     def suchen(self):
@@ -98,55 +102,101 @@ class Fernsteuerung:
             for r in pool.map(_probe, dict.fromkeys(kandidaten)):
                 if r and r["adresse"] not in gefunden:
                     gefunden[r["adresse"]] = r
-        bekannt = self._bekannt()
+        bekannt, konsole = self._bekannt(), self._bekannt("konsole")
         boxen = []
         for r in gefunden.values():
             r["gekoppelt"] = r["adresse"] in bekannt or (r.get("host") in bekannt)
+            r["konsole"] = r["adresse"] in konsole
             boxen.append(r)
         return {"boxen": sorted(boxen, key=lambda b: b["name"].lower()), "verbunden": self.zustand()}
 
     # ------------------------------------------------------------ koppeln
-    def _schluessel_da(self):
-        if self.schluessel.exists():
-            return
+    def _datei(self, art):
+        return self.konsole if art == "konsole" else self.schluessel
+
+    def _schluessel_da(self, art="fern"):
+        datei = self._datei(art)
+        if datei.exists():
+            return datei
         keygen = _ssh("ssh-keygen")
         if not keygen:
             raise RuntimeError("ssh-keygen fehlt (Windows-Funktion „OpenSSH-Client“).")
         self.ordner.mkdir(parents=True, exist_ok=True)
-        subprocess.run([keygen, "-q", "-t", "ed25519", "-N", "", "-C", "davebox-app", "-f", str(self.schluessel)],
+        subprocess.run([keygen, "-q", "-t", "ed25519", "-N", "", "-C", f"davebox-app-{art}", "-f", str(datei)],
                        check=True, capture_output=True, creationflags=OHNE_FENSTER)
+        return datei
 
-    def koppeln(self, adresse):
-        self._schluessel_da()
-        oeffentlich = (self.schluessel.with_suffix(".pub")).read_text(encoding="ascii").strip()
+    def koppeln(self, adresse, art="fern"):
+        art = "konsole" if art == "konsole" else "fern"
+        oeffentlich = self._schluessel_da(art).with_suffix(".pub").read_text(encoding="ascii").strip()
         r = _json(f"http://{adresse}:{KOPPEL_PORT}/koppeln",
-                  {"name": socket.gethostname(), "schluessel": oeffentlich}, zeit=5)
-        self.kopplungen[adresse] = r
+                  {"name": socket.gethostname(), "schluessel": oeffentlich, "art": art}, zeit=5)
+        self.kopplungen[f"{art}:{adresse}"] = r
         if r.get("schon"):
-            self._merken(adresse)
+            self._merken(adresse, art)
         return r
 
-    def koppel_stand(self, adresse):
-        k = self.kopplungen.get(adresse)
+    def koppel_stand(self, adresse, art="fern"):
+        art = "konsole" if art == "konsole" else "fern"
+        k = self.kopplungen.get(f"{art}:{adresse}")
         if not k:
             return {"stand": "abgelaufen"}
         stand = _json(f"http://{adresse}:{KOPPEL_PORT}/koppeln/{k['id']}").get("stand")
         if stand == "zugelassen":
-            self._merken(adresse)
+            self._merken(adresse, art)
         return {"stand": stand, "code": k.get("code")}
 
-    def _bekannt(self):
+    def _liste(self, art):
+        return self.ordner / ("konsole.json" if art == "konsole" else "boxen.json")
+
+    def _bekannt(self, art="fern"):
         try:
-            return json.loads((self.ordner / "boxen.json").read_text(encoding="utf-8"))
+            return json.loads(self._liste(art).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return []
 
-    def _merken(self, adresse):
-        b = self._bekannt()
-        if adresse not in b:
-            b.append(adresse)
+    def _merken(self, adresse, art="fern", weg=False):
+        b = self._bekannt(art)
+        if (adresse in b) == weg:
+            b = [x for x in b if x != adresse] if weg else b + [adresse]
             self.ordner.mkdir(parents=True, exist_ok=True)
-            (self.ordner / "boxen.json").write_text(json.dumps(b), encoding="utf-8")
+            self._liste(art).write_text(json.dumps(b), encoding="utf-8")
+
+    # ------------------------------------------------------------ Kommandozeile
+    def _ssh_konsole(self, ssh, adresse):
+        return [ssh, "-i", str(self.konsole), "-o", "IdentitiesOnly=yes", "-o", "StrictHostKeyChecking=accept-new",
+                "-o", f"UserKnownHostsFile={self.ordner / 'known_hosts'}", "-o", "ServerAliveInterval=30",
+                f"{BENUTZER}@{adresse}"]
+
+    def konsole_oeffnen(self, adresse, name=""):
+        """Oeffnet eine Kommandozeile auf dem Pi (Windows Terminal oder Konsolenfenster)."""
+        ssh = _ssh("ssh")
+        if not ssh:
+            raise RuntimeError("ssh.exe fehlt (Windows-Funktion „OpenSSH-Client“).")
+        if not self.konsole.exists() or adresse not in self._bekannt("konsole"):
+            raise RuntimeError("Für die Kommandozeile ist diese Dave Box noch nicht zugelassen.")
+        # erst still pruefen, ob der Pi den Schluessel (noch) annimmt – sonst schliesst sich das Fenster sofort
+        befehl = self._ssh_konsole(ssh, adresse)
+        try:
+            p = subprocess.run(befehl[:-1] + ["-o", "BatchMode=yes", "-o", "ConnectTimeout=6", befehl[-1], "true"],
+                               stdin=subprocess.DEVNULL, capture_output=True, timeout=15, creationflags=OHNE_FENSTER)
+        except subprocess.TimeoutExpired:
+            raise RuntimeError("Der Pi antwortet nicht.")
+        if p.returncode != 0:
+            fehler = (p.stderr or b"").decode(errors="replace")
+            if "Permission denied" in fehler:
+                self._merken(adresse, "konsole", weg=True)
+                raise RuntimeError("Der Pi lässt die Kommandozeile nicht mehr zu – bitte neu zulassen.")
+            if "refused" in fehler or "timed out" in fehler:
+                raise RuntimeError("Am Pi ist die Kommandozeile (SSH) nicht erreichbar.")
+            raise RuntimeError("Verbindung zum Pi ging nicht. " + (fehler.strip().splitlines() or [""])[-1])
+        wt = shutil.which("wt") if sys.platform == "win32" else None
+        titel = f"Dave Box – {name or adresse}"
+        if wt:
+            subprocess.Popen([wt, "-w", "new", "new-tab", "--title", titel] + befehl, creationflags=OHNE_FENSTER)
+        else:
+            subprocess.Popen(befehl, creationflags=NEUE_KONSOLE)
+        return {"ok": True, "terminal": "wt" if wt else "konsole"}
 
     # ------------------------------------------------------------ verbinden
     @staticmethod

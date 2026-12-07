@@ -1,7 +1,9 @@
 /* ================================================================ Fernsteuern
    Windows-App: eine Dave Box (Pi) im selben Netz finden, einmal koppeln (Bestaetigung am Pi-Bildschirm)
    und dann fernsteuern – Live-Bild (noVNC) und Bedienoberflaeche des Pi ueber einen SSH-Tunnel
-   (Server: fernsteuern.py). Auf dem Pi: der Dialog „Diesen PC zulassen?“ (Server: koppeln.py). */
+   (Server: fernsteuern.py). Auf dem Pi: der Dialog „Diesen PC zulassen?“ (Server: koppeln.py).
+   Kommandozeile: eigener Schluessel, am Pi gesondert (mit Warnung) zuzulassen; die App oeffnet dann
+   Windows Terminal bzw. ein Konsolenfenster mit ssh als dave. */
 "use strict";
 
 /* ---------- Pi: Kopplungsanfrage am Bildschirm ---------- */
@@ -12,10 +14,14 @@ function kopplungAnzeigen(k) {
   if (!k) { if (f && kopplungOffen) { kopplungOffen = null; f._schliessen(); } return; }
   if (kopplungOffen === k.id && f) { const r = $(".kp-rest", f); if (r) r.textContent = `Noch ${k.rest} Sekunden.`; return; }
   kopplungOffen = k.id;
+  const konsole = k.art === "konsole";
   const d = el(`<div style="text-align:center">
-      <p style="margin-top:0">Der PC „<b class="kein-tr"></b>“ möchte diese Dave Box fernsteuern.</p>
+      <p style="margin-top:0">${konsole ? "Der PC „<b class=\"kein-tr\"></b>“ möchte die Kommandozeile dieser Dave Box öffnen."
+        : "Der PC „<b class=\"kein-tr\"></b>“ möchte diese Dave Box fernsteuern."}</p>
       <div style="font-size:56px;font-weight:bold;letter-spacing:12px;margin:8px 0" class="kein-tr"></div>
-      <p>Zeigt der PC denselben Code? Dann „Zulassen“.<br><small>Danach kann er Bild und Bedienung dieser Box über das Heimnetz nutzen – sonst nichts.</small></p>
+      <p>Zeigt der PC denselben Code? Dann „Zulassen“.<br>${konsole
+        ? "<small><b>Achtung:</b> Auf der Kommandozeile kann man das System dieser Box verändern oder beschädigen. Nur zulassen, wenn du weißt, was du tust.</small>"
+        : "<small>Danach kann er Bild und Bedienung dieser Box über das Heimnetz nutzen – sonst nichts.</small>"}</p>
       <small class="kp-rest"></small></div>`);
   $("b", d).textContent = k.name;
   $("div", d).textContent = k.code;
@@ -24,7 +30,7 @@ function kopplungAnzeigen(k) {
     try { await api("/api/kopplung", { id: k.id, zulassen }); kopplungOffen = null; }
     catch (e) { meldung("Fernsteuern", e.message, true); }
   };
-  fenster({ titel: "Diesen PC zulassen?", inhalt: d, breite: 720, modal: true, id: "kopplung", knoepfe: [
+  fenster({ titel: konsole ? "Kommandozeile zulassen?" : "Diesen PC zulassen?", inhalt: d, breite: 720, modal: true, id: "kopplung", knoepfe: [
     { text: "Zulassen", haupt: true, aktion: () => antwort(true) },
     { text: "Ablehnen", aktion: () => antwort(false) }] });
   klang.auf();
@@ -66,22 +72,44 @@ async function fernFenster() {
       return;
     }
     r.boxen.forEach(b => {
-      const z = el(`<button><img class="art"><span class="dname kein-tr"></span><span class="dgroesse"></span></button>`);
+      const zeile = el(`<div style="display:flex;gap:6px;align-items:stretch">
+          <button style="flex:1"><img class="art"><span class="dname kein-tr"></span><span class="dgroesse"></span></button>
+          <button class="knopf fern-konsole" title="Kommandozeile öffnen">⌨ Kommandozeile</button></div>`);
+      const z = zeile.firstElementChild;
       $("img", z).src = SYMBOLE.netz || SYMBOLE.datei;
       $(".dname", z).textContent = `${b.name} (${b.adresse})`;
       $(".dgroesse", z).textContent = b.gekoppelt ? "▶ Verbinden" : "Koppeln";
-      z.onclick = () => { klang.klick(); b.gekoppelt ? verbinden(b) : koppeln(b); };
-      l.appendChild(z);
+      z.onclick = () => { klang.klick(); b.gekoppelt ? verbinden(b) : koppeln(b, "fern", () => verbinden(b)); };
+      $(".fern-konsole", zeile).onclick = () => { klang.klick(); kommandozeile(b); };
+      l.appendChild(zeile);
     });
   }
 
-  async function koppeln(b) {
+  async function kommandozeile(b) {
+    if (b.konsole) return konsoleOeffnen(b);
+    const w = el(`<div><p style="margin-top:0">Öffnet die Kommandozeile (Linux-Shell) von „<b class="kein-tr"></b>“ in einem Terminalfenster –
+        angemeldet als Benutzer <b>dave</b>, ohne Passwort.</p>
+      <p><b>Achtung:</b> Dort kann man das System der Box verändern oder kaputt machen. Das ist für Leute gedacht, die wissen, was sie tun.</p>
+      <p>Beim ersten Mal muss das am Pi-Bildschirm extra zugelassen werden.</p></div>`);
+    $("b", w).textContent = b.name;
+    fenster({ titel: "Kommandozeile – " + b.name, inhalt: w, breite: 720, modal: true, knoepfe: [
+      { text: "Weiter", haupt: true, aktion: () => { koppeln(b, "konsole", () => { b.konsole = true; konsoleOeffnen(b); }); } },
+      { text: "Abbrechen" }] });
+  }
+
+  async function konsoleOeffnen(b) {
+    hinweis.textContent = `Öffne die Kommandozeile von ${b.name} …`;
+    try { await api("/api/fern", { aktion: "konsole", adresse: b.adresse, name: b.name }); hinweis.textContent = ""; }
+    catch (e) { hinweis.textContent = ""; if (/neu zulassen/.test(e.message)) b.konsole = false; meldung("Kommandozeile", e.message, true); }
+  }
+
+  async function koppeln(b, art, danach) {
     let r;
-    try { r = await api("/api/fern", { aktion: "koppeln", adresse: b.adresse }); }
+    try { r = await api("/api/fern", { aktion: "koppeln", adresse: b.adresse, art }); }
     catch (e) { meldung("Koppeln", e.message, true); return; }
-    if (r.schon) { verbinden(b); return; }
+    if (r.schon) { danach(); return; }
     const w = el(`<div style="text-align:center"><p style="margin-top:0">Am Bildschirm von „<b class="kein-tr"></b>“ erscheint jetzt
-        <b>„Diesen PC zulassen?“</b> mit diesem Code:</p>
+        <b>${art === "konsole" ? "„Kommandozeile zulassen?“" : "„Diesen PC zulassen?“"}</b> mit diesem Code:</p>
       <div style="font-size:56px;font-weight:bold;letter-spacing:12px;margin:8px 0" class="kein-tr"></div>
       <p class="kp-stand">Bitte dort „Zulassen“ wählen …</p></div>`);
     $("b", w).textContent = b.name;
@@ -91,10 +119,10 @@ async function fernFenster() {
     for (let i = 0; i < 90 && fw.isConnected; i++) {
       await new Promise(x => setTimeout(x, 1500));
       let st;
-      try { st = await api("/api/fern?stand=" + encodeURIComponent(b.adresse)); } catch (e) { continue; }
+      try { st = await api("/api/fern?stand=" + encodeURIComponent(b.adresse) + "&art=" + art); } catch (e) { continue; }
       if (st.stand === "wartet") continue;
       fw._schliessen();
-      if (st.stand === "zugelassen") { klang.erfolg(); verbinden(b); }
+      if (st.stand === "zugelassen") { klang.erfolg(); danach(); }
       else meldung("Koppeln", st.stand === "abgelehnt" ? "Am Pi wurde „Ablehnen“ gewählt." : "Die Anfrage ist abgelaufen – bitte noch einmal koppeln.", true);
       return;
     }

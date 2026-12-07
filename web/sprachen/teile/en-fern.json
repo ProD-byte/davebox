@@ -20,12 +20,54 @@
     "Trennen": "Disconnect",
     "Die Verbindung zum Pi ist weg.": "The connection to the Pi was lost.",
     "Fernsteuern": "Remote control",
-    "Verbinden": "Connect"
+    "Verbinden": "Connect",
+    "Kommandozeile zulassen?": "Allow command line?",
+    "„Kommandozeile zulassen?“": "“Allow command line?”",
+    "„Diesen PC zulassen?“": "“Allow this PC?”",
+    "Achtung:": "Warning:",
+    "Auf der Kommandozeile kann man das System dieser Box verändern oder beschädigen. Nur zulassen, wenn du weißt, was du tust.": "On the command line the system of this box can be changed or damaged. Only allow this if you know what you are doing.",
+    "⌨ Kommandozeile": "⌨ Command line",
+    "Kommandozeile öffnen": "Open command line",
+    "Kommandozeile": "Command line",
+    "Dort kann man das System der Box verändern oder kaputt machen. Das ist für Leute gedacht, die wissen, was sie tun.": "There you can change or break the box's system. It is meant for people who know what they are doing.",
+    "Beim ersten Mal muss das am Pi-Bildschirm extra zugelassen werden.": "The first time, this has to be allowed separately on the Pi's screen.",
+    "Für die Kommandozeile ist diese Dave Box noch nicht zugelassen.": "This Dave Box has not been allowed for the command line yet.",
+    "Der Pi lässt die Kommandozeile nicht mehr zu – bitte neu zulassen.": "The Pi no longer allows the command line – please allow it again.",
+    "Der Pi antwortet nicht.": "The Pi does not respond.",
+    "Am Pi ist die Kommandozeile (SSH) nicht erreichbar.": "The command line (SSH) on the Pi cannot be reached."
   },
   "muster": [
-    ["Noch (\\d+) Sekunden\\.", "$1 seconds left."],
-    ["Verbinde mit (.+) …", "Connecting to $1 …"],
-    ["Koppeln – (.+)", "Pairing – $1"],
-    ["Ferngesteuert: (.+)", "Remote: $1"]
+    [
+      "Noch (\\d+) Sekunden\\.",
+      "$1 seconds left."
+    ],
+    [
+      "Verbinde mit (.+) …",
+      "Connecting to $1 …"
+    ],
+    [
+      "Koppeln – (.+)",
+      "Pairing – $1"
+    ],
+    [
+      "Ferngesteuert: (.+)",
+      "Remote: $1"
+    ],
+    [
+      "Der PC „(.+)“ möchte die Kommandozeile dieser Dave Box öffnen\\.",
+      "The PC “$1” wants to open the command line of this Dave Box."
+    ],
+    [
+      "Kommandozeile – (.+)",
+      "Command line – $1"
+    ],
+    [
+      "Öffne die Kommandozeile von (.+) …",
+      "Opening the command line of $1 …"
+    ],
+    [
+      "Öffnet die Kommandozeile \\(Linux-Shell\\) von „(.+)“ in einem Terminalfenster – angemeldet als Benutzer dave, ohne Passwort\\.",
+      "Opens the command line (Linux shell) of “$1” in a terminal window – logged in as user dave, without a password."
+    ]
   ]
 }
