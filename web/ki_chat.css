@@ -1,0 +1,22 @@
+/* KI-Assistent (web/ki_chat.js) */
+#ki-knopf { padding: 0 18px 0 8px; gap: 6px; }
+#ki-knopf .ki-knopf-sym { width: 40px; height: 40px; image-rendering: pixelated; }
+.kic { display: flex; flex-direction: column; gap: 10px; }
+.kic-verlauf { height: 330px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 10px;
+  background: var(--grau-hell); border: 3px solid; border-color: var(--grau-dunkel) var(--grau-hell) var(--grau-hell) var(--grau-dunkel); }
+.kic-blase { max-width: 78%; padding: 8px 12px; font-size: 21px; line-height: 1.3; white-space: pre-wrap;
+  border: 2px solid var(--schwarz); box-shadow: 2px 2px 0 rgba(0,0,0,.35); }
+.kic-nutzer { align-self: flex-end; background: var(--petrol); color: #fff; }
+.kic-ki { align-self: flex-start; background: #fff; }
+.kic-denkt { align-self: flex-start; background: #fff; color: var(--grau-dunkel); font-style: italic; animation: kic-puls 1.2s ease-in-out infinite; }
+.kic-aktion { align-self: flex-start; background: #e7f0f7; border-style: dashed; font-size: 19px; }
+.kic-aktion::before { content: "⚙ "; }
+.kic-frage { align-self: flex-start; background: var(--gelb); font-weight: 700; }
+.kic-hinweis { align-self: center; max-width: 90%; background: none; border: none; box-shadow: none; color: var(--grau-dunkel); font-size: 18px; }
+.kic-fehler { align-self: flex-start; background: #fbe1dc; border-color: var(--rot); }
+.kic-vorschlaege { display: flex; flex-wrap: wrap; gap: 8px; }
+.kic-vorschlag { font: inherit; font-size: 18px; padding: 5px 12px; background: #fff; border: 2px solid var(--petrol); color: var(--petrol); border-radius: 16px; }
+.kic-vorschlag:hover { background: #e7f0f7; }
+.kic-zeile .eingabe { font-size: 22px; }
+.kic-tipp { font-size: 15px; color: var(--grau-dunkel); }
+@keyframes kic-puls { 50% { opacity: .45; } }

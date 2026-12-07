@@ -20,6 +20,8 @@ Nicht im Repo (kommen beim Image-Bau dazu): `dosbox/` (DOSBox Staging), `scummvm
 
 ## Mitmachen
 
+Neue oder geänderte Funktionen in `ki_wissen.md` kurz beschreiben – daraus weiß der KI-Assistent (Knopf „KI“ in der Leiste), wie die Box funktioniert; die Commit-Titel der letzten Updates bekommt er automatisch dazu. Neue Aktionen, die die KI ausführen darf, stehen fest in `ki_chat.py` (`AKTIONEN`) und `web/ki_chat.js` (`kiAktion`).
+
 Neue deutsche Oberflächentexte auch ins Wörterbuch `web/sprachen/teile/` eintragen und `python werkzeuge/sprachen_zusammenfuegen.py` ausführen. Weitere Sprachen: eine neue Datei `web/sprachen/teile/<code>-*.json` anlegen.
 
 ## Updates

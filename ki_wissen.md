@@ -1,0 +1,91 @@
+# Bedienwissen für den KI-Assistenten der Dave Box
+
+Diese Datei liest der KI-Assistent (Knopf „KI“ unten in der Leiste) bei jeder Frage neu. Sie kommt mit jedem
+Update auf die Box. **Neue oder geänderte Funktionen hier nachtragen** (kurz, in Laien-Sprache). Die technische
+Einrichtung (Laufwerke, Ton, Speicher) steht in `ki_helfer.BOX_WISSEN`, bekannte Absturzgründe in `absturz.BEKANNT` –
+beides bekommt der Assistent automatisch dazu.
+
+## Oberfläche
+
+- Der Schreibtisch zeigt die Spiele als Kacheln (8 pro Seite, blättern mit den Pfeilen, Mausrad, LB/RB).
+  Oben Filter nach Art (Alle, Neu, Action, Strategie …) und „Weiterspielen“ (zuletzt gespielt).
+  Einmal antippen = markieren, noch einmal = Info („Rückseite der Packung“ mit Beschreibung, Cover, Videos, Technik).
+  Rechtsklick bzw. lange drücken auf eine Kachel: Spielen, Setup, Handbuch, Soundtrack, Download-Seite,
+  LAN-Party eröffnen, Info, Bearbeiten, Entfernen.
+- Unten die Leiste: links der Dave-Knopf (Menü), daneben der KI-Knopf (nur mit eingerichteter KI), die laufende Aufgabe;
+  rechts USB-Stick, Diskette, CD (nur wenn gebraucht), Bluetooth, WLAN, Lautstärke, Uhr.
+- Dave-Menü: Alle Spiele, Spiel hinzufügen (USB-Stick oder Ordner), Spiele aus dem Internet (Archive.org und
+  ScummVM-Freeware), Demoszene, LAN-Party, USB-Stick öffnen, Einstellungen, Über Dave Box, Neu starten, Ausschalten.
+- Einstellungen: Lautstärke (auch „leise Musik im Menü“), Bildschirm (Drehung, Touch kalibrieren), Röhren-Look
+  (scharf / Röhre / kräftig, Monitor-Gehäuse), WLAN, Bluetooth (Gamepads, Kopfhörer), Freunde-Netz (übers
+  Internet mit Freunden spielen), Fernwartung (SSH), Cover suchen (für alle Spiele), Sprache (Deutsch/Englisch),
+  Updates, KI-Helfer (Claude, ChatGPT oder Gemini anmelden), Über Dave Box, Ersteinrichtung wiederholen.
+  In der Windows-App fehlen Bildschirm, WLAN, Bluetooth, Fernwartung, Updates und Ersteinrichtung – das regelt Windows.
+
+## Bedienung
+
+- Maus, Touch, Tastatur oder Gamepad (Xbox, PlayStation, 8BitDo).
+  Gamepad auf dem Schreibtisch: Steuerkreuz wählen, A = Info/OK, B = zurück, Start = Spiel starten,
+  Select = Dave-Menü, Y = Info, X = Bildschirmtastatur für das Textfeld, LB/RB = blättern.
+  Tastatur: Pfeile, Enter, Esc, Bild auf/ab, F1 = Menü, i = Info.
+- Bildschirmtastatur: geht von selbst auf, wenn man mit Gamepad oder Finger in ein Textfeld geht.
+  A tippen, B löschen, X Leerzeichen, Y groß/klein, LB/RB Schreibmarke, Start fertig, Select schließen.
+- Im Spiel: Pause & Handbuch mit Pause-Taste oder F11 (Gamepad Select + Y oder Home-Knopf); dort auch
+  Weiterspielen und Beenden. Bildschirmtastatur fürs Spiel: Gamepad Select + X. Notausgang, wenn ein Spiel hängt:
+  F12 zwei Sekunden halten (Gamepad Select + Start). In Maus-Spielen: linker Stick = Mauszeiger, A = Klick,
+  B = Rechtsklick. ScummVM-Menü (Speichern, Laden): Strg + F5.
+- CD/Diskette wechseln: Strg + F4 oder unten auf das CD-/Disketten-Symbol tippen und die Nummer wählen.
+
+## Spiele hinzufügen
+
+- Vom USB-Stick: Stick einstecken (die Box fragt „Öffnen?“), Datei oder Ordner wählen (ZIP, Ordner, ISO/CUE/BIN,
+  Disketten-Abbilder). Die Box prüft alles und schlägt Name, Art, Start- und Setup-Programm vor; „🤖 KI fragen“
+  erklärt, was zu tun ist. Muss installiert werden, startet das Installationsprogramm – danach sagt man in
+  „Bearbeiten“, womit das Spiel startet. „KI installiert für mich“ bedient den Installer selbst.
+- Aus dem Internet: Dave-Menü → Spiele aus dem Internet, links die Quelle wählen, suchen, „Laden & hinzufügen“.
+  Downloads laufen im Hintergrund als Kachel mit Balken weiter, auch nach einem Neustart. Kopien von
+  Originalspielen ohne eigene Lizenz zu laden ist illegal – Freeware/Shareware ist erlaubt.
+- Ein Spiel mit „HALB FERTIG“ ist noch nicht fertig installiert: antippen → Bearbeiten → Startprogramm wählen
+  oder „Nochmal installieren“.
+
+## Wo was liegt
+
+- Jedes DOS-Spiel hat seine eigene Festplatte C: (Ordner auf der Box: Daten/laufwerke/<id>). Darin der
+  Spielordner (z. B. C:\DOOM). Erweiterungen liegen im Ordner ihres Hauptspiels.
+- CD-Abbilder liegen unter Daten/cd, Handbücher unter Daten/handbuecher/<id>, ScummVM-Spiele unter Daten/scummvm.
+- Spielstände liegen auf dem C: des Spiels und bleiben beim CD-Ersetzen erhalten. „Entfernen“ nimmt das Spiel
+  nur aus der Liste – die Dateien (und Spielstände) bleiben, außer man hakt „auch alle Dateien löschen“ an.
+
+## Bearbeiten eines Spiels
+
+Name, Art, Jahr, Startprogramm, Setup-Programm, Tempo (Pentium … XT; langsamer für zu schnelle Spiele),
+Speicher-Trick (LOADFIX), Gamepad-Belegung, CDs/Disketten, „💿 CD austauschen …“ (andere Fassung vom USB-Stick),
+„Nochmal installieren“, Cover suchen. Änderungen erst mit „Speichern“ übernehmen.
+
+## Wenn etwas nicht klappt
+
+- Spiel bricht gleich ab: Die Box zeigt den letzten DOS-Bildschirm und einen Rat („Mit gebremstem Tempo starten“,
+  „LOADFIX“, „Setup starten“). Meist hilft: im Setup des Spiels Sound Blaster 16 (Port 220, IRQ 5, DMA 1,
+  High-DMA 5) und General MIDI/MPU-401 (330) wählen; Tempo in Bearbeiten senken.
+- Spiel fragt nach der CD: CD-Symbol unten antippen bzw. Strg + F4; fehlt die CD ganz, unter Bearbeiten prüfen,
+  ob sie dazugehört. Fehlen Musikspuren: bessere Fassung aus „Spiele aus dem Internet“ laden – die Box fragt
+  „CD ersetzen?“.
+- Kein Ton: Lautstärke unten prüfen; über HDMI kommt der Ton aus dem Fernseher/Monitor; Bluetooth-Kopfhörer
+  unter Einstellungen → Bluetooth verbinden.
+- Gamepad reagiert nicht: Kabel neu einstecken oder unter Einstellungen → Bluetooth koppeln (Gamepad in den
+  Kopplungsmodus bringen).
+- Kein Internet / Download hängt: Einstellungen → WLAN prüfen (Netz wählen, Kennwort tippt der Nutzer selbst).
+  Downloads setzen nach Verbindungsabbruch selbst fort; bei einem Fehler zeigt die Download-Kachel, was los ist.
+- Touch trifft daneben: Einstellungen → Bildschirm → Touch kalibrieren. Bild gedreht: dort die Drehung wählen.
+- Spiel hängt: Notausgang F12 zwei Sekunden (Select + Start).
+- Updates: Einstellungen → Updates zeigt die Version und ob es Neues gibt. Einspielen nur, wenn kein Spiel läuft
+  und keine Downloads laufen; danach startet die Oberfläche neu.
+- Läuft nicht: Windows-95/98/XP-Spiele und alles mit DirectX – das ehrlich sagen.
+
+## Die KI selbst
+
+- KI-Helfer werden in Einstellungen → KI-Helfer angemeldet (Claude per Konto oder API-Schlüssel, ChatGPT/Gemini per
+  API-Schlüssel). Schlüssel und Kennwörter tippt immer der Nutzer selbst ein; jede Frage kostet beim Anbieter ein
+  wenig Guthaben.
+- Der KI-Assistent hilft nur bei der Dave Box, erklärt und bedient die Box über die festen Aktionen, baut aber
+  nichts an der Box um.

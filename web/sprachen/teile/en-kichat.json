@@ -1,0 +1,157 @@
+{
+  "texte": {
+    "KI": "AI",
+    "KI-Assistent": "AI assistant",
+    "Fragen & Hilfe zur Dave Box": "Questions & help for the Dave Box",
+    "Frag mich etwas zur Dave Box …": "Ask me something about the Dave Box …",
+    "Gamepad: X = Tastatur · A = Senden · B = Schließen": "Gamepad: X = keyboard · A = send · B = close",
+    "Senden": "Send",
+    "Nein": "No",
+    "Ja, mach das": "Yes, do it",
+    "Gut, ich lasse es.": "Okay, I'll leave it.",
+    "Hallo! Ich bin der KI-Assistent der Dave Box. Frag mich, wie etwas geht – ich kann auch Spiele starten, Fenster öffnen oder nach Updates schauen.": "Hi! I'm the Dave Box AI assistant. Ask me how something works – I can also start games, open windows or check for updates.",
+    "Was kann ich dich fragen?": "What can I ask you?",
+    "Gibt es ein Update?": "Is there an update?",
+    "Mein Spiel hat keinen Ton": "My game has no sound",
+    "WLAN einrichten": "Set up Wi-Fi",
+    "Die KI denkt nach …": "The AI is thinking …",
+    "Einen Vorschlag der KI habe ich übersprungen – das darf sie hier nicht.": "I skipped one of the AI's suggestions – it isn't allowed to do that here.",
+    "Bitte erst eine Frage eintippen.": "Please type a question first.",
+    "Es läuft schon ein Spiel.": "A game is already running.",
+    "Dieses Spiel gibt es nicht (mehr).": "This game doesn't exist (any more).",
+    "Für dieses Spiel gibt es kein Handbuch.": "There is no manual for this game.",
+    "Das regelt in der Windows-App Windows selbst.": "In the Windows app, Windows takes care of that.",
+    "Dieses Fenster gibt es nicht.": "This window doesn't exist.",
+    "Gerade läuft kein Spiel.": "No game is running right now.",
+    "Dieses Spiel hat keine CD.": "This game has no CD.",
+    "Erst das laufende Spiel beenden.": "Quit the running game first.",
+    "Diese Aktion kenne ich nicht.": "I don't know this action.",
+    "Die Dave Box ist auf dem neuesten Stand.": "Dave Box is up to date.",
+    "Fertig! Die Dave Box startet neu …": "Done! Dave Box is restarting …",
+    "Es gibt ein Update. Soll ich es einspielen? Sonst: Einstellungen → Updates.": "There is an update. Shall I install it? Otherwise: Settings → Updates.",
+    "Ich schaue nach, ob es ein Update gibt …": "Checking for updates …",
+    "Ich öffne „CD austauschen“ …": "Opening “Replace CD” …",
+    "WLAN einschalten?": "Turn Wi-Fi on?",
+    "WLAN ausschalten?": "Turn Wi-Fi off?",
+    "Die WLAN-Verbindung trennen?": "Disconnect from Wi-Fi?",
+    "Ich werde WLAN einschalten …": "Turning Wi-Fi on …",
+    "Ich werde WLAN ausschalten …": "Turning Wi-Fi off …",
+    "Ich werde die WLAN-Verbindung trennen …": "Disconnecting from Wi-Fi …",
+    "Das Update jetzt einspielen? Die Dave Box startet danach die Oberfläche neu.": "Install the update now? Dave Box will restart its interface afterwards.",
+    "Ich spiele das Update ein …": "Installing the update …",
+    "Die Dave Box jetzt neu starten?": "Restart Dave Box now?",
+    "Ich starte die Dave Box neu …": "Restarting Dave Box …",
+    "Ich öffne die Einstellungen …": "Opening Settings …",
+    "Ich öffne die WLAN-Einstellungen …": "Opening the Wi-Fi settings …",
+    "Ich öffne die Bluetooth-Einstellungen …": "Opening the Bluetooth settings …",
+    "Ich öffne „Spiele aus dem Internet“ …": "Opening “Games from the internet” …",
+    "Ich öffne „Spiel hinzufügen“ …": "Opening “Add game” …",
+    "Ich öffne die Lautstärke …": "Opening the volume …",
+    "Ich öffne die Updates …": "Opening Updates …",
+    "Ich öffne die Bildschirm-Einstellungen …": "Opening the screen settings …",
+    "Ich öffne die Sprach-Einstellung …": "Opening the language setting …",
+    "Ich öffne die KI-Helfer-Einstellungen …": "Opening the AI helper settings …",
+    "Ich öffne die LAN-Party …": "Opening the LAN party …",
+    "Ich öffne das Freunde-Netz …": "Opening the friends network …",
+    "Ich öffne die Demoszene …": "Opening the demoscene …",
+    "Ich öffne „Über Dave Box“ …": "Opening “About Dave Box” …"
+  },
+  "muster": [
+    [
+      "Die KI ist gerade nicht erreichbar: (.+)",
+      "The AI can't be reached right now: $1"
+    ],
+    [
+      "Das hat nicht geklappt: (.+)",
+      "That didn't work: $1"
+    ],
+    [
+      "Ich konnte nicht nachsehen: (.+)",
+      "I couldn't check: $1"
+    ],
+    [
+      "Ich starte „(.+)“ …",
+      "Starting “$1” …"
+    ],
+    [
+      "Ich zeige die Info zu „(.+)“ …",
+      "Showing the info for “$1” …"
+    ],
+    [
+      "Ich öffne das Handbuch von „(.+)“ …",
+      "Opening the manual for “$1” …"
+    ],
+    [
+      "Ich öffne „Bearbeiten“ für „(.+)“ …",
+      "Opening “Edit” for “$1” …"
+    ],
+    [
+      "Ich suche „(.+)“ in den Spielen aus dem Internet …",
+      "Searching “$1” in the games from the internet …"
+    ],
+    [
+      "Ich lege CD (\\d+) ein …",
+      "Inserting CD $1 …"
+    ],
+    [
+      "Ich stelle die Lautstärke auf (\\d+) % …",
+      "Setting the volume to $1 % …"
+    ],
+    [
+      "Ich beende „(.+)“ …",
+      "Quitting “$1” …"
+    ],
+    [
+      "„(.+)“ beenden\\? Was nicht gespeichert ist, geht verloren\\.",
+      "Quit “$1”? Anything not saved will be lost."
+    ],
+    [
+      "„(.+)“ aus der Dave Box entfernen\\? Die Dateien und Spielstände bleiben erhalten\\.",
+      "Remove “$1” from the Dave Box? The files and save games are kept."
+    ],
+    [
+      "Ich entferne „(.+)“ aus der Liste …",
+      "Removing “$1” from the list …"
+    ],
+    [
+      "„(.+)“ ist aus der Liste genommen\\. Die Dateien sind noch da – über „Spiel hinzufügen“ kommt es zurück\\.",
+      "“$1” has been removed from the list. The files are still there – “Add game” brings it back."
+    ],
+    [
+      "Eine CD von „(.+)“ durch eine andere Fassung vom USB-Stick ersetzen\\?",
+      "Replace a CD of “$1” with another version from the USB stick?"
+    ],
+    [
+      "Für „(.+)“ mit gebremstem Tempo starten\\?",
+      "Start “$1” at reduced speed?"
+    ],
+    [
+      "Für „(.+)“ den Speicher-Trick \\(LOADFIX\\) einschalten\\?",
+      "Turn on the memory trick (LOADFIX) for “$1”?"
+    ],
+    [
+      "Für „(.+)“ das Setup des Spiels starten\\?",
+      "Start the setup of “$1”?"
+    ],
+    [
+      "Ich wende die Lösung auf „(.+)“ an …",
+      "Applying the fix to “$1” …"
+    ],
+    [
+      "Es läuft schon „(.+)“\\. Erst beenden, dann geht ein anderes Spiel\\.",
+      "“$1” is already running. Quit it first, then another game can start."
+    ],
+    [
+      "Bitte erst den Hinweis bestätigen und dann „(.+)“ ins Suchfeld tippen\\.",
+      "Please confirm the notice first, then type “$1” into the search box."
+    ],
+    [
+      "Die Dave Box ist auf dem neuesten Stand \\(Version (.+)\\)\\.",
+      "Dave Box is up to date (version $1)."
+    ],
+    [
+      "Es gibt ein Update auf Version (.+)\\. Soll ich es einspielen\\? Sonst: Einstellungen → Updates\\.",
+      "There is an update to version $1. Shall I install it? Otherwise: Settings → Updates."
+    ]
+  ]
+}

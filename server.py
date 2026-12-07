@@ -34,6 +34,7 @@ import anzeige
 import ki_helfer
 import ki_andere
 import ki_installieren
+import ki_chat
 import handbuch
 import scummvm_frei
 import soundtrack
@@ -1963,6 +1964,68 @@ def ki_starten(daten):
                          "Fragt das Programm nach der nächsten CD/Diskette: Strg + F4."]}, r, spiele) | {"demo": True}
 
     return Aufgabe("KI fragen", arbeit)
+
+
+def ki_chat_starten(daten):
+    """KI-Assistent (Knopf „KI“ in der Leiste): Frage + Verlauf -> Antwort und gepruefte Aktionen.
+    Die Aktionen fuehrt die Oberflaeche aus (web/ki_chat.js), nach Rueckfrage, wo noetig."""
+    frage = re.sub(r"\s+", " ", str(daten.get("chat") or "")).strip()[:500]
+    if not frage:
+        raise RuntimeError("Bitte erst eine Frage eintippen.")
+    verlauf = ki_chat.verlauf_saeubern(daten.get("verlauf"))
+
+    def arbeit(a):
+        a.text = "Die KI denkt nach …"
+        spiele = lade_spiele()
+        laeuft = STARTER.status()
+        kurz, genau = ki_chat.spiele_kurz(spiele, frage, verlauf, (laeuft or {}).get("id"))
+        zeiten = spielzeit_laden()
+        details = []
+        for s in spiele:
+            if s.get("id") not in genau:
+                continue
+            extra = {"cds": s.get("cds"), "disketten": s.get("disketten"), "handbuecher": s.get("handbuecher"),
+                     "spielzeit_minuten": round((zeiten.get(s["id"]) or {}).get("sekunden", 0) / 60)}
+            if s.get("c_ordner") and s.get("engine") != "scummvm":
+                c = c_wurzel(s)
+                extra["festplatte_c"] = str(c)
+                try:
+                    extra["ordner_auf_c"] = sorted(d.name for d in c.iterdir() if d.is_dir())[:12]
+                except OSError:
+                    pass
+            details.append(ki_chat.spiel_genau(s, extra))
+        try:
+            upd = update_status(pruefen=False)
+            upd = {"version": upd.get("version"), "neu_verfuegbar": len(upd.get("neu") or []), "kanal": upd.get("kanal")}                 if upd.get("da") else {"geht_nicht": upd.get("grund")}
+        except Exception:
+            upd = {}
+        wlan = {"da": False} if DESKTOP else WLAN.status()
+        frei = freier_platz()
+        lage = {
+            "geraet": "Windows-App" if DESKTOP else ("Entwicklungs-PC (Probe)" if ATTRAPPE else "Dave Box (Raspberry Pi)"),
+            "version": upd, "datenordner": str(DATEN),
+            "laufendes_spiel": {k: laeuft.get(k) for k in ("id", "name", "pausiert", "cds", "cd_pos", "disketten")
+                                if laeuft.get(k) is not None} if laeuft else None,
+            "spiele_anzahl": len(kurz), "spiele": kurz, "spiele_genau": details,
+            "downloads": [{"name": d["name"], "prozent": d["prozent"], "fertig": d["fertig"], "fehler": d["fehler"]}
+                          for d in Aufgabe.downloads()],
+            "wlan": {"an": wlan.get("an"), "verbunden_mit": wlan.get("ssid")} if wlan.get("da") else "nicht vorhanden",
+            "lautstaerke": Lautstaerke.lesen(), "frei_gb": round(frei / 1e9, 1) if frei else None,
+            "usb_sticks": [x.get("name") for x in usb_sticks()],
+            "ki": ki_status().get("aktiv_name"),
+            "offenes_fenster": str(daten.get("fenster") or "")[:60] or None,
+            "letzter_absturz": {k: str(v)[:300] for k, v in daten["absturz"].items()
+                                if k in ("name", "grund", "rat", "meldung", "loesung") and v}
+                               if isinstance(daten.get("absturz"), dict) else None,
+        }
+        text = ki_chat.lage_text(lage, frage, verlauf)
+        v = ki_anfrage(ki_chat.system(einstellungen().get("sprache") or "de"), text, ki_chat.SCHEMA)
+        if v is None:          # Entwicklungs-PC ohne KI: Regeln statt KI
+            time.sleep(0.8)
+            v = ki_chat.probe(frage, spiele, laeuft)
+        return ki_chat.pruefen(v, spiele, laeuft)
+
+    return Aufgabe("KI-Assistent", arbeit)
 
 
 def hinzufuegen_starten(daten):
@@ -4695,6 +4758,8 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/api/anzeige":
                 return self.antwort(ANZEIGE.aktion(daten))
             if url.path == "/api/ki":
+                if "chat" in daten:
+                    return self.antwort(ki_chat_starten(daten).als_dict())
                 if daten.get("aktion"):
                     return self.antwort(ki_konto(daten))
                 if daten.get("aufgabe"):

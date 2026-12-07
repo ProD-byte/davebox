@@ -761,7 +761,60 @@
   "Den Kanal gibt es auf GitHub (noch) nicht.": "This channel does not exist on GitHub (yet).",
   "Es wurde nichts verändert.": "Nothing was changed.",
   "GitHub ist gerade nicht erreichbar. Es wurde nichts verändert.": "GitHub can't be reached right now. Nothing was changed.",
-  "Neu:": "New:"
+  "Neu:": "New:",
+  "KI": "AI",
+  "KI-Assistent": "AI assistant",
+  "Fragen & Hilfe zur Dave Box": "Questions & help for the Dave Box",
+  "Frag mich etwas zur Dave Box …": "Ask me something about the Dave Box …",
+  "Gamepad: X = Tastatur · A = Senden · B = Schließen": "Gamepad: X = keyboard · A = send · B = close",
+  "Senden": "Send",
+  "Nein": "No",
+  "Ja, mach das": "Yes, do it",
+  "Gut, ich lasse es.": "Okay, I'll leave it.",
+  "Hallo! Ich bin der KI-Assistent der Dave Box. Frag mich, wie etwas geht – ich kann auch Spiele starten, Fenster öffnen oder nach Updates schauen.": "Hi! I'm the Dave Box AI assistant. Ask me how something works – I can also start games, open windows or check for updates.",
+  "Was kann ich dich fragen?": "What can I ask you?",
+  "Gibt es ein Update?": "Is there an update?",
+  "Mein Spiel hat keinen Ton": "My game has no sound",
+  "WLAN einrichten": "Set up Wi-Fi",
+  "Die KI denkt nach …": "The AI is thinking …",
+  "Einen Vorschlag der KI habe ich übersprungen – das darf sie hier nicht.": "I skipped one of the AI's suggestions – it isn't allowed to do that here.",
+  "Bitte erst eine Frage eintippen.": "Please type a question first.",
+  "Dieses Spiel gibt es nicht (mehr).": "This game doesn't exist (any more).",
+  "Für dieses Spiel gibt es kein Handbuch.": "There is no manual for this game.",
+  "Das regelt in der Windows-App Windows selbst.": "In the Windows app, Windows takes care of that.",
+  "Dieses Fenster gibt es nicht.": "This window doesn't exist.",
+  "Gerade läuft kein Spiel.": "No game is running right now.",
+  "Dieses Spiel hat keine CD.": "This game has no CD.",
+  "Erst das laufende Spiel beenden.": "Quit the running game first.",
+  "Diese Aktion kenne ich nicht.": "I don't know this action.",
+  "Fertig! Die Dave Box startet neu …": "Done! Dave Box is restarting …",
+  "Es gibt ein Update. Soll ich es einspielen? Sonst: Einstellungen → Updates.": "There is an update. Shall I install it? Otherwise: Settings → Updates.",
+  "Ich schaue nach, ob es ein Update gibt …": "Checking for updates …",
+  "Ich öffne „CD austauschen“ …": "Opening “Replace CD” …",
+  "WLAN einschalten?": "Turn Wi-Fi on?",
+  "WLAN ausschalten?": "Turn Wi-Fi off?",
+  "Die WLAN-Verbindung trennen?": "Disconnect from Wi-Fi?",
+  "Ich werde WLAN einschalten …": "Turning Wi-Fi on …",
+  "Ich werde WLAN ausschalten …": "Turning Wi-Fi off …",
+  "Ich werde die WLAN-Verbindung trennen …": "Disconnecting from Wi-Fi …",
+  "Das Update jetzt einspielen? Die Dave Box startet danach die Oberfläche neu.": "Install the update now? Dave Box will restart its interface afterwards.",
+  "Ich spiele das Update ein …": "Installing the update …",
+  "Die Dave Box jetzt neu starten?": "Restart Dave Box now?",
+  "Ich starte die Dave Box neu …": "Restarting Dave Box …",
+  "Ich öffne die Einstellungen …": "Opening Settings …",
+  "Ich öffne die WLAN-Einstellungen …": "Opening the Wi-Fi settings …",
+  "Ich öffne die Bluetooth-Einstellungen …": "Opening the Bluetooth settings …",
+  "Ich öffne „Spiele aus dem Internet“ …": "Opening “Games from the internet” …",
+  "Ich öffne „Spiel hinzufügen“ …": "Opening “Add game” …",
+  "Ich öffne die Lautstärke …": "Opening the volume …",
+  "Ich öffne die Updates …": "Opening Updates …",
+  "Ich öffne die Bildschirm-Einstellungen …": "Opening the screen settings …",
+  "Ich öffne die Sprach-Einstellung …": "Opening the language setting …",
+  "Ich öffne die KI-Helfer-Einstellungen …": "Opening the AI helper settings …",
+  "Ich öffne die LAN-Party …": "Opening the LAN party …",
+  "Ich öffne das Freunde-Netz …": "Opening the friends network …",
+  "Ich öffne die Demoszene …": "Opening the demoscene …",
+  "Ich öffne „Über Dave Box“ …": "Opening “About Dave Box” …"
  },
  "muster": [
   [
@@ -905,6 +958,10 @@
    "Opens the command line (Linux shell) of “$1” in a terminal window – logged in as user dave, without a password."
   ],
   [
+   "„(.+)“ ist aus der Liste genommen\\. Die Dateien sind noch da – über „Spiel hinzufügen“ kommt es zurück\\.",
+   "“$1” has been removed from the list. The files are still there – “Add game” brings it back."
+  ],
+  [
    "(\\d+) Disketten gefunden\\. Wenn das Installationsprogramm nach der nächsten fragt: Strg \\+ F4 drücken\\.",
    "$1 floppy disks found. When the install program asks for the next one: press Ctrl + F4."
   ],
@@ -919,6 +976,10 @@
   [
    "Löschen ging nicht\\. „(.+?)“: nicht erlaubt \\(Stick schreibgeschützt oder Datei in Benutzung\\?\\)",
    "Couldn't delete. “$1”: not allowed (stick write-protected or file in use?)"
+  ],
+  [
+   "Es gibt ein Update auf Version (.+)\\. Soll ich es einspielen\\? Sonst: Einstellungen → Updates\\.",
+   "There is an update to version $1. Shall I install it? Otherwise: Settings → Updates."
   ],
   [
    "Soll „(.+?)“ vergessen werden\\? Beim nächsten Mal muss das Kennwort neu eingegeben werden\\.",
@@ -937,6 +998,10 @@
    "🖧 Connected to $1. In the game, choose “Multiplayer → IPX/Network” and join."
   ],
   [
+   "„(.+)“ aus der Dave Box entfernen\\? Die Dateien und Spielstände bleiben erhalten\\.",
+   "Remove “$1” from the Dave Box? The files and save games are kept."
+  ],
+  [
    "„(.+?)“: nicht erlaubt \\(Stick schreibgeschützt oder Datei in Benutzung\\?\\)",
    "“$1”: not allowed (stick write-protected or file in use?)"
   ],
@@ -949,8 +1014,16 @@
    "Detected: $1. Runs with ScummVM – no Windows and no installation needed."
   ],
   [
+   "Bitte erst den Hinweis bestätigen und dann „(.+)“ ins Suchfeld tippen\\.",
+   "Please confirm the notice first, then type “$1” into the search box."
+  ],
+  [
    "Tippe genau in die Mitte des Kreuzes \\((\\d+) von 4\\)\\. Esc bricht ab\\.",
    "Tap exactly in the center of the cross ($1 of 4). Esc cancels."
+  ],
+  [
+   "Eine CD von „(.+)“ durch eine andere Fassung vom USB-Stick ersetzen\\?",
+   "Replace a CD of “$1” with another version from the USB stick?"
   ],
   [
    "(\\d+) CDs gefunden\\. Im Spiel wechselt Strg \\+ F4 zur nächsten CD\\.",
@@ -959,6 +1032,10 @@
   [
    "USB-Touch (.+?) \\((.+?)\\) steckt, hat aber keinen Treiber geladen\\.",
    "USB touch $1 ($2) is plugged in but has no driver loaded."
+  ],
+  [
+   "Es läuft schon „(.+)“\\. Erst beenden, dann geht ein anderes Spiel\\.",
+   "“$1” is already running. Quit it first, then another game can start."
   ],
   [
    "„(.+?)“ ist nur pausiert\\. Bitte erst weiterspielen oder beenden\\.",
@@ -989,6 +1066,14 @@
    "The new CD is inserted. It has $1 music tracks."
   ],
   [
+   "„(.+)“ beenden\\? Was nicht gespeichert ist, geht verloren\\.",
+   "Quit “$1”? Anything not saved will be lost."
+  ],
+  [
+   "Die Dave Box ist auf dem neuesten Stand \\(Version (.+)\\)\\.",
+   "Dave Box is up to date (version $1)."
+  ],
+  [
    "Zum Auspacken von (.+)-Dateien fehlt das Programm 7-Zip\\.",
    "The 7-Zip program needed to unpack $1 files is missing."
   ],
@@ -1001,8 +1086,16 @@
    "starts $1 with the settings from the install"
   ],
   [
+   "Für „(.+)“ den Speicher-Trick \\(LOADFIX\\) einschalten\\?",
+   "Turn on the memory trick (LOADFIX) for “$1”?"
+  ],
+  [
    "Lade (.+) \\((\\d+) von (\\d+)\\) … (\\d+) MB von (\\d+) MB",
    "Downloading $1 ($2 of $3) … $4 MB of $5 MB"
+  ],
+  [
+   "Ich suche „(.+)“ in den Spielen aus dem Internet …",
+   "Searching “$1” in the games from the internet …"
   ],
   [
    "Die Spieleliste konnte nicht geladen werden: (.+)",
@@ -1065,6 +1158,14 @@
    "Time limit reached ($1 minutes)."
   ],
   [
+   "Für „(.+)“ mit gebremstem Tempo starten\\?",
+   "Start “$1” at reduced speed?"
+  ],
+  [
+   "Für „(.+)“ das Setup des Spiels starten\\?",
+   "Start the setup of “$1”?"
+  ],
+  [
    "📖 (\\d+) Handbücher laden automatisch mit",
    "📖 $1 manuals download automatically too"
   ],
@@ -1083,6 +1184,10 @@
   [
    "„(.+?)“ gibt es bei scummvm\\.org nicht\\.",
    "“$1” isn't available on scummvm.org."
+  ],
+  [
+   "Die KI ist gerade nicht erreichbar: (.+)",
+   "The AI can't be reached right now: $1"
   ],
   [
    "Kopple „(.+?)“ … \\(bis zu 30 Sekunden\\)",
@@ -1105,12 +1210,32 @@
    "“$1”: no downloadable file found."
   ],
   [
+   "Ich stelle die Lautstärke auf (\\d+) % …",
+   "Setting the volume to $1 % …"
+  ],
+  [
    "„(.+?)“: kein Startprogramm gefunden\\.",
    "“$1”: no start program found."
   ],
   [
+   "Ich wende die Lösung auf „(.+)“ an …",
+   "Applying the fix to “$1” …"
+  ],
+  [
    "WLAN ließ sich nicht schalten: (.+)",
    "Couldn't switch Wi-Fi: $1"
+  ],
+  [
+   "Ich öffne das Handbuch von „(.+)“ …",
+   "Opening the manual for “$1” …"
+  ],
+  [
+   "Ich öffne „Bearbeiten“ für „(.+)“ …",
+   "Opening “Edit” for “$1” …"
+  ],
+  [
+   "Ich entferne „(.+)“ aus der Liste …",
+   "Removing “$1” from the list …"
   ],
   [
    "(\\d[\\d.]*) von (\\d[\\d.]*) Treffern",
@@ -1133,6 +1258,10 @@
    "Found $1 of $2 covers."
   ],
   [
+   "Ich konnte nicht nachsehen: (.+)",
+   "I couldn't check: $1"
+  ],
+  [
    "(\\d+) Spiele in deiner Sammlung",
    "$1 games in your collection"
   ],
@@ -1153,6 +1282,10 @@
    "Unfortunately not done: $1"
   ],
   [
+   "Ich zeige die Info zu „(.+)“ …",
+   "Showing the info for “$1” …"
+  ],
+  [
    "Lade (.+) herunter … (\\d+) MB",
    "Downloading $1 … $2 MB"
   ],
@@ -1171,6 +1304,10 @@
   [
    "Adresse im Heimnetz: ([^·]+)",
    "Home network address: $1"
+  ],
+  [
+   "Das hat nicht geklappt: (.+)",
+   "That didn't work: $1"
   ],
   [
    "Gefunden: „(.+)“ \\((.+)\\)\\.",
@@ -1203,6 +1340,10 @@
   [
    "^⌨ Tastatur für „(.*)“$",
    "⌨ Keyboard for “$1”"
+  ],
+  [
+   "Ich lege CD (\\d+) ein …",
+   "Inserting CD $1 …"
   ],
   [
    "Keine Verbindung: (.*)",
@@ -1283,6 +1424,14 @@
   [
    "Ferngesteuert: (.+)",
    "Remote: $1"
+  ],
+  [
+   "Ich starte „(.+)“ …",
+   "Starting “$1” …"
+  ],
+  [
+   "Ich beende „(.+)“ …",
+   "Quitting “$1” …"
   ],
   [
    "Eigene \\(([^)]+)\\)",
