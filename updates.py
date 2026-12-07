@@ -51,7 +51,14 @@ class Updates:
 
     def version(self):
         h, datum, titel = self.git("log", "-1", "--format=%h|%cI|%s").split("|", 2)
-        return {"commit": h, "datum": datum, "titel": titel}
+        return {"commit": h, "datum": datum, "titel": titel, "nummer": versionsnummer(self.hier)}
+
+    def _nummer_von(self, ref):
+        """Versionsnummer (Datei VERSION) eines anderen Stands, z. B. des Kanals auf GitHub."""
+        try:
+            return _nummer_pruefen(self.git("show", f"{ref}:VERSION"))
+        except Exception:
+            return None
 
     def eigene_aenderungen(self):
         return bool(self.git("status", "--porcelain", "--untracked-files=no"))
@@ -94,7 +101,7 @@ class Updates:
             # Box ist weiter als der Kanal (Test-Stand, noch nicht freigegeben): nichts zu tun
             weiter = not neu and not self._ist_vorfahr(kopf, ref)
             self._gemerkt.update(neu=neu, fehler=None, fuer=(self.kanal(), kopf), zeit=time.time(),
-                                 weiter=weiter)
+                                 weiter=weiter, nummer=self._nummer_von(ref) if neu else None)
         except Exception as e:
             self._gemerkt.update(fehler=_fehlertext(e), zeit=time.time())
         return self._gemerkt
@@ -235,6 +242,29 @@ class Updates:
                 time.sleep(WARTE_ABSTAND)
 
         threading.Thread(target=schleife, daemon=True, name="updates").start()
+
+
+# Versionsschema (Nutzer, 07.12.2026): erste Veroeffentlichung "1.0.00 Beta"; kleine Updates
+# zaehlen hinten (1.0.01), groessere in der Mitte (1.1.00), sehr grosse vorne (2.0.00).
+# Die Nummer steht in der Datei VERSION im Repo (eine Zeile). Fehlt sie: noch keine Version.
+VERSION_MUSTER = re.compile(r"\d+\.\d+\.\d{2}( [A-Za-z]+)?")
+
+
+def _nummer_pruefen(text):
+    t = (text or "").strip().splitlines()[0].strip() if (text or "").strip() else ""
+    return t if VERSION_MUSTER.fullmatch(t) else None
+
+
+def versionsnummer(hier):
+    try:
+        return _nummer_pruefen((Path(hier) / "VERSION").read_text(encoding="utf-8"))
+    except OSError:
+        return None
+
+
+def version_tag(nummer):
+    """'1.0.00 Beta' -> 'v1.0.00-beta' (Release-Tag auf GitHub)."""
+    return "v" + nummer.strip().replace(" ", "-").lower()
 
 
 def _fehlertext(e):

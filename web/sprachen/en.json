@@ -760,7 +760,8 @@
   "Diese Box hat schon einen neueren Test-Stand. Sie bleibt dabei, bis er für alle freigegeben ist.": "This box already has a newer test version. It keeps it until it is released for everyone.",
   "Den Kanal gibt es auf GitHub (noch) nicht.": "This channel does not exist on GitHub (yet).",
   "Es wurde nichts verändert.": "Nothing was changed.",
-  "GitHub ist gerade nicht erreichbar. Es wurde nichts verändert.": "GitHub can't be reached right now. Nothing was changed."
+  "GitHub ist gerade nicht erreichbar. Es wurde nichts verändert.": "GitHub can't be reached right now. Nothing was changed.",
+  "Neu:": "New:"
  },
  "muster": [
   [

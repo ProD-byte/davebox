@@ -50,6 +50,14 @@ Niemals direkt nach `main` pushen: alles geht erst nach `test`, läuft auf dem e
 `python werkzeuge/update_kanal.py status` zeigt, was auf `test` wartet und wie es auf der Box aussieht.
 Eine Box auf „Stabil“, die schon einen neueren Test-Stand hat, bleibt dabei, bis er freigegeben ist.
 
+### Versionen
+
+Die erste Veröffentlichung ist **Dave Box 1.0.00 Beta**, vorher gibt es keine Nummer. Danach wird weitergezählt:
+kleine Updates hinten (`1.0.01`), größere in der Mitte (`1.1.00`), sehr große vorne (`2.0.00`).
+Die Nummer steht in der Datei `VERSION` im Repo (eine Zeile, z. B. `1.0.00 Beta`) und wird zusammen mit der
+Änderung auf `test` erhöht. `update_kanal.py freigeben` setzt dann den Release-Tag (`v1.0.00-beta`). Image-Name,
+Windows-Installer und Einstellungen → Updates lesen die Nummer aus `VERSION`.
+
 ### Systemänderungen nachrüsten
 
 Was nicht Python/Web-Code ist (neue Pakete, systemd-Dienste, sudo/polkit-Regeln, labwc-Konfiguration,

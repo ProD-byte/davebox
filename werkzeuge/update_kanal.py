@@ -6,6 +6,9 @@
 
 Die Test-Box steht auf Kanal "Test" (Einstellungen -> Updates -> Update-Kanal, oder auf der Box:
 echo test > ~/davebox/update-kanal). --box ist ein SSH-Ziel aus ~/.ssh/config.
+
+Version: Datei VERSION im Repo (z. B. "1.0.00 Beta"; klein hinten, groesser Mitte, sehr gross vorne).
+Hat test eine hoehere Nummer als main, setzt "freigeben" zusaetzlich den Release-Tag (v1.0.00-beta).
 """
 import argparse
 import json
@@ -15,6 +18,13 @@ import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO))
+import updates  # noqa: E402  (Versionsschema: VERSION-Datei, Tag-Name)
+
+
+def nummer(ref):
+    r = subprocess.run(["git", "-C", str(REPO), "show", f"{ref}:VERSION"], capture_output=True, text=True, encoding="utf-8")
+    return updates._nummer_pruefen(r.stdout) if r.returncode == 0 else None
 
 
 def git(*a, pruefen=True):
@@ -115,10 +125,20 @@ def main():
         sys.exit("Nichts freizugeben.")
     if not ok:
         sys.exit("Nicht freigegeben.")
+    alt, neu_nr = nummer("origin/main"), nummer(test)
+    tag = updates.version_tag(neu_nr) if neu_nr and neu_nr != alt else None
+    if tag and git("ls-remote", "--tags", "origin", f"refs/tags/{tag}"):
+        sys.exit(f"Die Version {neu_nr} ist schon vergeben – in VERSION weiterzählen.")
+    print(f"Version: {neu_nr or '– (noch keine)'}" + (f"  → Release-Tag {tag}" if tag else
+          ("  (nicht erhöht, kein neuer Tag)" if neu_nr else "")))
     if input("Für alle Boxen freigeben? [j/N] ").strip().lower() not in ("j", "ja", "y"):
         sys.exit("Abgebrochen.")
     git("push", "--quiet", "origin", f"{test}:refs/heads/main")   # nur vorwaerts (kein --force)
     print(f"Freigegeben: main = {test[:7]}. Alle Boxen sehen das Update beim nächsten Nachsehen.")
+    if tag:
+        git("tag", "-a", tag, test, "-m", f"Dave Box {neu_nr}")
+        git("push", "--quiet", "origin", f"refs/tags/{tag}")
+        print(f"Release-Tag {tag} gesetzt (Image und Windows-App tragen diese Nummer).")
 
 
 if __name__ == "__main__":

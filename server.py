@@ -4331,7 +4331,7 @@ def update_status(pruefen=True):
     st = {"da": True, "version": _version(), "neu": g["neu"], "geprueft": pruefen and not g.get("fehler"),
           "am_pc": ATTRAPPE, "eigene_aenderungen": UPDATES.eigene_aenderungen(),
           "kanal": UPDATES.kanal(), "zweig": UPDATES.zweig(), "weiter": bool(g.get("weiter")),
-          "nachruesten": UPDATES.nr_status(), "hinweis": UPDATES.hinweis()}
+          "nachruesten": UPDATES.nr_status(), "hinweis": UPDATES.hinweis(), "neue_nummer": g.get("nummer")}
     if pruefen and g.get("fehler"):
         st["fehler"] = g["fehler"]
     return st

@@ -142,6 +142,8 @@ async function updateFenster() {
   const v = el(`<div class="upd-version"><b>Installiert:</b> <span class="upd-datum"></span> <small class="kein-tr"></small></div>`);
   $(".upd-datum", v).textContent = updateDatum(st.version.datum);
   $("small", v).textContent = "(" + st.version.commit + ")";
+  // Versionsnummer (Datei VERSION, z. B. "1.0.00 Beta") – vor der ersten Veroeffentlichung gibt es keine
+  if (st.version.nummer) v.insertBefore(el(`<span class="upd-nummer kein-tr"></span> `), $(".upd-datum", v)).textContent = "Version " + st.version.nummer + " · ";
   d.appendChild(v);
 
   const zeile = el(`<p class="upd-zeile"></p>`);
@@ -152,6 +154,11 @@ async function updateFenster() {
     : "Die Dave Box ist auf dem neuesten Stand.";
   else {
     zeile.textContent = st.neu.length === 1 ? "Es gibt 1 Update:" : `Es gibt ${st.neu.length} Updates:`;
+    if (st.neue_nummer && st.neue_nummer !== st.version.nummer) {
+      const n = el(`<p class="upd-version"><b>Neu:</b> <span class="kein-tr"></span></p>`);
+      $("span", n).textContent = "Version " + st.neue_nummer;
+      d.appendChild(n);
+    }
     const liste = el(`<ul class="upd-liste kein-tr"></ul>`);     // Commit-Texte bleiben wie geschrieben
     st.neu.slice(0, 8).forEach(c => { const li = el(`<li></li>`); li.textContent = c.titel; liste.appendChild(li); });
     if (st.neu.length > 8) liste.appendChild(el(`<li>…</li>`));
