@@ -524,6 +524,8 @@ async function bearbeiten(id, nachInstall) {
       <label>CD beim Start<select class="eingabe" data-f="start_cd"></select></label>
       <div class="cd-erklaerung"></div>
     </div>
+    <div class="cd-tausch versteckt" style="margin-top:6px"><button class="knopf" type="button">💿 CD austauschen …</button>
+      <span class="cd-erklaerung">Andere Fassung der CD einlegen – z. B. wenn auf einer Kopie Musikspuren fehlen und das Spiel deshalb die CD verlangt.</span></div>
   </div>`);
   const name = $('[data-f=name]', d); name.value = s.name;
   const cdWahl = $('[data-f=start_cd]', d);
@@ -535,6 +537,8 @@ async function bearbeiten(id, nachInstall) {
     cdWahl.disabled = daten.cds.length < 2;
     $(".cd-erklaerung", d).textContent = daten.cds.length < 2 ? "Das Spiel hat eine CD – die liegt immer drin."
       : "Diese CD liegt beim Spielstart im Laufwerk. Zum Installieren nimmt die Dave Box automatisch die CD mit dem Installationsprogramm.";
+    $(".cd-tausch", d).classList.remove("versteckt");
+    $(".cd-tausch button", d).onclick = () => cdAustauschen(s, daten.cds, daten.cds.length > 1 ? +cdWahl.value : 0);
   }
   const roehre = $('[data-f=roehre]', d);
   const ueberall = ROEHRE_STUFEN.find(x => x[0] === (zustand.einstellungen || {}).roehre);
@@ -607,6 +611,75 @@ async function bearbeiten(id, nachInstall) {
     ...(kiDa && s.engine !== "scummvm" && !s.windows && (s.installer || s.start)
       ? [{ text: "🤖 KI installiert für mich", aktion: () => { kiInstallieren(s.id); } }] : []),
   ] });
+}
+
+/** Ein CD-Abbild des Spiels durch eine andere Fassung ersetzen (Downloads, USB-Stick).
+ *  nr: welche CD (bei mehreren die im Feld „CD beim Start“ gewaehlte). */
+async function cdAustauschen(s, cds, nr) {
+  let quellenListe = [];
+  try { quellenListe = await api("/api/quellen"); } catch (e) { meldung("CD austauschen", e.message, true); return; }
+  if (!quellenListe.length) { meldung("CD austauschen", "Kein Speicherort da – steck einen USB-Stick mit dem CD-Abbild ein.", true); return; }
+  const CD = /\.(cue|iso|bin|img|mdf)$/i;
+  let quelle = quellenListe[0], pfad = "", wahl = null;
+  const d = el(`<div><p style="margin-top:0">Welche Datei soll <b class="kein-tr"></b> von „<span class="kein-tr"></span>“ ersetzen?
+<br>Am besten die CUE-Datei wählen – die BIN-Dateien kommen automatisch mit.</p>
+    <div class="reiter"></div><div class="pfad kein-tr" style="margin:6px 0;opacity:.7"></div><div class="liste"></div></div>`);
+  $("b", d).textContent = cds.length > 1 ? `CD ${nr + 1}` : "die CD";
+  $("span", d).textContent = s.name;
+  const f = fenster({ titel: "CD austauschen – " + s.name, inhalt: d, breite: 880, modal: true, id: "cdtausch", knoepfe: [
+    { text: "Austauschen", haupt: true, id: "ok", aktion: async () => {
+        if (!wahl) return false;
+        const warte = meldung("CD austauschen", "Ich kopiere die neue CD … das kann bei großen Abbildern eine Weile dauern.");
+        try {
+          const r = await api("/api/cd/ersetzen", { id: s.id, nr, quelle: quelle.id, pfad: wahl });
+          if (warte && warte._schliessen) warte._schliessen();
+          await ladeSpiele();
+          meldung("CD austauschen", `Die neue CD ist eingelegt.${r.soundtrack ? ` Darauf sind ${r.soundtrack} Musikspuren.` : ""}`);
+        } catch (e) { if (warte && warte._schliessen) warte._schliessen(); meldung("CD austauschen", e.message, true); return false; }
+      } },
+    { text: "Abbrechen" }] });
+  const okKnopf = $('[data-k="ok"]', f);
+  okKnopf.disabled = true;
+
+  function reiter() {
+    const r = $(".reiter", d); r.innerHTML = "";
+    quellenListe.forEach(q => {
+      const b = el(`<button class="reiter-knopf"><img class="art" src="${SYMBOLE[q.art === "usb" ? "usb" : "netz"]}"></button>`);
+      b.append(q.name);
+      if (q.id === quelle.id) b.classList.add("aktiv");
+      b.onclick = () => { klang.klick(); quelle = q; reiter(); oeffne(""); };
+      r.appendChild(b);
+    });
+  }
+  async function oeffne(p) {
+    pfad = p; wahl = null; okKnopf.disabled = true;
+    let daten;
+    try { daten = await api(`/api/dateien?quelle=${encodeURIComponent(quelle.id)}&pfad=${encodeURIComponent(p)}`); }
+    catch (e) { meldung("CD austauschen", e.message, true); return; }
+    $(".pfad", d).textContent = quelle.name + ":\\" + p.replace(/\//g, "\\");
+    const l = $(".liste", d); l.innerHTML = "";
+    const eintraege = [...(p ? [{ name: "..", art: "hoch" }] : []),
+      ...daten.eintraege.filter(e => e.art === "ordner" || CD.test(e.name))];
+    if (!eintraege.length) l.innerHTML = '<div class="leer">Hier liegt kein CD-Abbild.</div>';
+    eintraege.forEach(e => {
+      const b = el(`<button><img class="art"><span class="dname"></span><span class="dgroesse"></span></button>`);
+      $("img", b).src = SYMBOLE[e.art === "ordner" || e.art === "hoch" ? "ordner" : "cd"] || SYMBOLE.datei;
+      $(".dname", b).textContent = e.art === "hoch" ? "Eine Ebene höher" : e.name;
+      if (e.art !== "hoch") $(".dname", b).classList.add("kein-tr");
+      if (e.groesse != null) $(".dgroesse", b).textContent = mb(e.groesse);
+      const voll = e.art === "hoch" ? p.split("/").slice(0, -1).join("/") : (p ? p + "/" : "") + e.name;
+      b.onclick = () => {
+        klang.wahl();
+        if (e.art === "hoch" || e.art === "ordner") { oeffne(voll); return; }
+        wahl = voll; okKnopf.disabled = false;
+        [...l.children].forEach(x => x.classList.toggle("gewaehlt", x === b));
+      };
+      b.ondblclick = () => { if (e.art !== "hoch" && e.art !== "ordner") okKnopf.click(); };
+      l.appendChild(b);
+    });
+  }
+  reiter();
+  oeffne("");
 }
 
 async function nochmalInstallieren(s) {

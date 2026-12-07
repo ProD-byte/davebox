@@ -536,6 +536,15 @@
   "Kein Touch – Bedienung mit Maus/Gamepad. Ton kommt über HDMI.": "No touch – use a mouse/gamepad. Sound comes through HDMI.",
   "Fast alle USB-Touchscreens melden sich als HID-Multitouch und laufen ohne Zusatztreiber. Erkannt wird jedes Eingabegerät mit INPUT_PROP_DIRECT und ABS_MT_POSITION_X/Y. Bei zwei Bildschirmen muss der Touch dem richtigen Ausgang zugeordnet werden (Skript schreibt das in die Sitzungsdatei).": "Almost all USB touchscreens report as HID multitouch and work without extra drivers. Any input device with INPUT_PROP_DIRECT and ABS_MT_POSITION_X/Y is detected. With two displays, the touch has to be assigned to the right output (the script writes this to the session file).",
   "Nur der Vollständigkeit halber: Über SPI schafft das Display nur wenige Bilder pro Sekunde – für Spiele ungeeignet. Die Hersteller-Overlays (waveshare35a, LCD-show) sind für den alten fbtft-Weg gebaut; am Pi 5 mit KMS das piscreen-Overlay (ILI9486) oder mipi-dbi-spi nehmen. Wird nicht automatisch eingerichtet.": "Just for completeness: over SPI the display manages only a few frames per second – not suitable for games. The manufacturer overlays (waveshare35a, LCD-show) are built for the old fbtft way; on the Pi 5 with KMS use the piscreen overlay (ILI9486) or mipi-dbi-spi. Not set up automatically.",
+  "💿 CD austauschen …": "💿 Replace CD …",
+  "Andere Fassung der CD einlegen – z. B. wenn auf einer Kopie Musikspuren fehlen und das Spiel deshalb die CD verlangt.": "Insert a different version of the CD – e.g. if a copy is missing music tracks and the game keeps asking for the CD.",
+  "Am besten die CUE-Datei wählen – die BIN-Dateien kommen automatisch mit.": "Best pick the CUE file – the BIN files come along automatically.",
+  "Austauschen": "Replace",
+  "Hier liegt kein CD-Abbild.": "There is no CD image here.",
+  "Kein Speicherort da – steck einen USB-Stick mit dem CD-Abbild ein.": "No storage found – plug in a USB stick with the CD image.",
+  "Ich kopiere die neue CD … das kann bei großen Abbildern eine Weile dauern.": "Copying the new CD … this can take a while for large images.",
+  "Die neue CD ist eingelegt.": "The new CD is inserted.",
+  "CD austauschen": "Replace CD",
   "Gerade ist keine Diskette eingelegt.": "There's no floppy disk inserted right now.",
   "Diese Diskette gibt es nicht.": "That floppy disk doesn't exist.",
   "Gerade ist keine CD eingelegt.": "There's no CD inserted right now.",
@@ -913,6 +922,10 @@
    "Downloading $1 ($2 of $3) … $4 MB of $5 MB"
   ],
   [
+   "Die neue CD ist eingelegt\\. Darauf sind (\\d+) Musikspuren\\.",
+   "The new CD is inserted. It has $1 music tracks."
+  ],
+  [
    "Zum Auspacken von (.+)-Dateien fehlt das Programm 7-Zip\\.",
    "The 7-Zip program needed to unpack $1 files is missing."
   ],
@@ -1159,6 +1172,10 @@
   [
    "Verbunden mit „(.+?)“",
    "Connected to “$1”"
+  ],
+  [
+   "CD austauschen – (.+)",
+   "Replace CD – $1"
   ],
   [
    "Lade (.+) … (\\d+) MB",
