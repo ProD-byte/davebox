@@ -4,6 +4,7 @@
 //   --laden                      neuestes Image herunterladen (Test)
 //   --bau                        Bau-Karte: Raspberry Pi OS Lite + Voreinstellungen (Oberflaeche und --schreiben;
 //                                dazu --ssh-schluessel DATEI.pub, --sha-entpackt HASH)
+//   --ordner ORDNER              Downloads dorthin statt nach Downloads\Dave Box
 //   --liste                      gefundene SD-Karten ausgeben
 //   --schreiben BILD --datei Z   Image in eine Datei schreiben und pruefen (Test ohne Admin)
 //   --schreiben BILD --disk N --ja [--wlan NAME --wlan-land DE]   ohne Oberflaeche auf Karte N
@@ -41,11 +42,12 @@ namespace DaveBoxFlasher
                     Console.WriteLine(d.Nummer + "\t" + d.Bus + "\t" + d.Groesse + "\t" + d.Beschreibung);
                 return 0;
             }
-            if (args.Contains("--bau")) { Oberflaeche.StartBau = true; }
+            if (Wert(args, "--ordner") != null) Environment.SetEnvironmentVariable("DAVEBOX_FLASHER_ORDNER", Wert(args, "--ordner"));
             if (Wert(args, "--vorschau") != null) { Oberflaeche.Vorschau(Wert(args, "--vorschau")); return 0; }
+            if (args.Contains("--bau")) { Oberflaeche.StartBau = true; }
             if (args.Contains("--laden"))
             {
-                var info = Laden.Neuestes();
+                var info = Oberflaeche.StartBau ? BauQuelle.Neuestes() : Laden.Neuestes();
                 if (info == null) { Console.WriteLine("kein Image veroeffentlicht"); return 1; }
                 Console.WriteLine("lade " + info.Name + " (" + info.Groesse + ") nach " + Laden.Ordner);
                 var l = new Laden();
