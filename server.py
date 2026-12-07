@@ -31,6 +31,8 @@ import freunde
 import fernwartung
 import absturz
 import anzeige
+import ersteinrichtung
+import padbruecke
 import ki_helfer
 import ki_andere
 import ki_installieren
@@ -1401,6 +1403,8 @@ WLAN = netz.Wlan(ATTRAPPE)
 BT = netz.Bluetooth(ATTRAPPE)
 FERNWARTUNG = fernwartung.Fernwartung()
 ANZEIGE = anzeige.Anzeige(ATTRAPPE, DATEN)
+ERSTEINRICHTUNG = ersteinrichtung.Ersteinrichtung(ATTRAPPE, DATEN, WLAN)
+PAD = padbruecke.PadBruecke(aktiv=not ATTRAPPE and sys.platform.startswith("linux"))   # Gamepad -> Oberflaeche
 ki_helfer.einrichten(DATEN)
 ki_andere.einrichten(DATEN)
 KI_WAHL = DATEN / "ki-wahl.json"     # welche KI hilft: claude | openai | gemini
@@ -4545,6 +4549,103 @@ def update_aktion(daten):
     raise RuntimeError("Unbekannte Aktion.")
 
 
+# ---------------------------------------------------------------- Ersteinrichtung: nachladen
+# Schritt "Herunterladen" im Assistenten (fertiges SD-Image): nach dem Netz holt die Box den
+# neuesten Code und das KI-Paket – mit Fortschritt je Teil (Demoszene holt sich jeder selbst).
+ERST_NEUSTART = {"noetig": False}
+
+
+def _erst_attrappe(t, text):
+    for i in range(1, 6):
+        t.prozent, t.text = i * 20, f"{text} ({i} von 5, PC-Test)"
+        time.sleep(0.5)
+    t.text = "Fertig (PC-Test)"
+
+
+def _erst_update(t):
+    if ATTRAPPE:
+        return _erst_attrappe(t, "Schaue auf GitHub nach …")
+    t.prozent, t.text = 10, "Schaue auf GitHub nach …"
+    st = update_status(pruefen=True)
+    if not st.get("da"):
+        t.text = st.get("grund") or "Updates gehen hier nicht."
+        return
+    if st.get("fehler"):
+        raise RuntimeError(st["fehler"])
+    if not st["neu"]:
+        t.text = "Schon auf dem neuesten Stand."
+        return
+    if st.get("eigene_aenderungen"):
+        raise RuntimeError("Auf der Box wurde am Code etwas geändert – Update übersprungen.")
+    t.prozent, t.text = 40, f"Lade {len(st['neu'])} Neuerung(en) …"
+    with UPDATE_LOCK:
+        _git("pull", "--ff-only", "--quiet", "origin", UPDATE_ZWEIG, timeout=300)
+    ERST_NEUSTART["noetig"] = True
+    t.text = f"{len(st['neu'])} Neuerung(en) geladen."
+
+
+# Demoszene laedt die Einrichtung bewusst NICHT: die holt sich jeder selbst (Menue "Demoszene").
+
+
+def _erst_ki(t):
+    pylibs = DATEN / "pylibs"
+    if (pylibs / "anthropic").is_dir():
+        t.text = "Schon da."
+        return
+    if ATTRAPPE:
+        return _erst_attrappe(t, "Lade das Paket „anthropic“ …")
+    t.prozent, t.text = 20, "Lade das Paket „anthropic“ …"
+    r = subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--upgrade", "--target", str(pylibs),
+                        "--break-system-packages", "anthropic"], capture_output=True, text=True, timeout=900)
+    if r.returncode:
+        raise RuntimeError("Das KI-Paket ließ sich nicht laden: " + ((r.stderr or r.stdout).strip().splitlines() or ["?"])[-1])
+    t.text = "Installiert."
+
+
+def _erst_nach_allem():
+    ERSTEINRICHTUNG.merken(geladen=True)
+    if ERST_NEUSTART["noetig"] and not STARTER.status():
+        time.sleep(1)
+        os.execv(sys.executable, [sys.executable] + sys.argv)   # neuer Code: Server neu starten
+
+
+ERSTEINRICHTUNG.laden.teile_bauen = lambda: [
+    ("update", "Dave-Box-Update", _erst_update),
+    ("ki", "KI-Helfer (Python-Paket)", _erst_ki),
+]
+ERSTEINRICHTUNG.laden.nach_allem = _erst_nach_allem
+
+
+def _erst_pads_koppeln():
+    """Solange die Ersteinrichtung offen ist: Bluetooth-Gamepads im Kopplungsmodus von selbst koppeln.
+    Wer nur ein Bluetooth-Pad hat, kann sonst nichts bedienen (Kopplungen sind im Image geloescht).
+    Nur Geraete, die sich als Gamepad melden (Icon input-gaming) – die brauchen keine PIN."""
+    time.sleep(8)
+    while ERSTEINRICHTUNG.offen():
+        try:
+            st = BT._jetzt()
+            if not st.get("da"):
+                time.sleep(60)
+                continue
+            if not st.get("an"):
+                BT.schalten(True)
+            for g in BT.geraete(suchen=True).get("geraete", []):
+                if g.get("art") == "gamepad" and not g.get("gekoppelt"):
+                    try:
+                        BT.koppeln(g["mac"])
+                        ERSTEINRICHTUNG.pad_gekoppelt = g.get("name") or g["mac"]
+                        print("Ersteinrichtung: Gamepad gekoppelt:", g.get("name"), flush=True)
+                    except Exception as e:
+                        print("Ersteinrichtung: Gamepad koppeln:", e, flush=True)
+        except Exception as e:
+            print("Ersteinrichtung, Bluetooth:", e, flush=True)
+        time.sleep(4)
+
+
+if not ATTRAPPE and ERSTEINRICHTUNG.offen():
+    threading.Thread(target=_erst_pads_koppeln, daemon=True).start()
+
+
 # ---------------------------------------------------------------- HTTP
 
 TYPEN = {".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript",
@@ -4583,6 +4684,24 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         with open(pfad, "rb") as f:
             shutil.copyfileobj(f, self.wfile, 256 * 1024)
+
+    def pad_strom(self):
+        """Gamepad-Zustand als Server-Sent Events (padbruecke.py) – laeuft, bis die Seite geht."""
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        offen = [True]
+        ENDE_EREIGNIS = chr(10) * 2              # Leerzeile beendet ein Ereignis
+
+        def schreiben(z):
+            try:
+                self.wfile.write(((": da" if z is None else "data: " + json.dumps(z)) + ENDE_EREIGNIS).encode())
+                self.wfile.flush()
+            except OSError:
+                offen[0] = False
+        PAD.strom(schreiben, lambda: offen[0])
+        self.close_connection = True
 
     def do_GET(self):
         url = urlparse(self.path)
@@ -4685,6 +4804,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.antwort(FREUNDE.status())
             if url.path == "/api/anzeige":
                 return self.antwort(ANZEIGE.status(q.get("neu") == "1"))
+            if url.path == "/api/ersteinrichtung":
+                return self.antwort(ERSTEINRICHTUNG.status())
+            if url.path == "/api/pad/strom":
+                return self.pad_strom()
             if url.path == "/api/ki":
                 return self.antwort(ki_status())
             if url.path == "/api/fernwartung":
@@ -4786,6 +4909,11 @@ class Handler(BaseHTTPRequestHandler):
                 raise RuntimeError("Unbekannte Aktion.")
             if url.path == "/api/einstellungen":
                 return self.antwort(einstellungen_setzen(daten))
+            if url.path == "/api/ersteinrichtung":
+                return self.antwort(ERSTEINRICHTUNG.aktion(daten))
+            if url.path == "/api/pad/attrappe" and ATTRAPPE:     # nur am PC: Gamepad-Knoepfe spielen (Test)
+                PAD.setzen(daten.get("zustand"))
+                return self.antwort({"ok": True})
             if url.path == "/api/update":
                 return self.antwort(update_einspielen())
             if url.path == "/api/update/aktion":

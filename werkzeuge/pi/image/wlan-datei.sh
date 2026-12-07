@@ -5,6 +5,7 @@
 # eine Datei davebox-wlan.txt anlegen mit
 #     WLAN_NAME=MeinNetz
 #     WLAN_PASSWORT=geheim
+#     WLAN_LAND=DE          (optional: WLAN-Land, zwei Buchstaben - schreibt auch der Dave-Box-Flasher)
 # und die Karte zurueck in den Pi. Beim Start (vor NetworkManager) wird daraus das Profil
 # "davebox-wlan" geschrieben; andere Profile fuer dasselbe Netz werden entfernt, damit kein
 # altes, falsches Kennwort dazwischenfunkt. Die Datei wird danach sofort geloescht.
@@ -14,11 +15,20 @@ DATEI=$BOOT/davebox-wlan.txt
 NMDIR=/etc/NetworkManager/system-connections
 [ -f "$DATEI" ] || exit 0
 
-SSID="$(sed -n 's/^WLAN_NAME=//p' "$DATEI" | tr -d '\r' | head -1)"
-PSK="$(sed -n 's/^WLAN_PASSWORT=//p' "$DATEI" | tr -d '\r' | head -1)"
+# BOM am Anfang (Windows-Editor) und CR-Zeilenenden vertragen
+INHALT="$(sed '1s/^\xEF\xBB\xBF//' "$DATEI" | tr -d '\r')"
+SSID="$(printf '%s\n' "$INHALT" | sed -n 's/^WLAN_NAME=//p' | head -1)"
+PSK="$(printf '%s\n' "$INHALT" | sed -n 's/^WLAN_PASSWORT=//p' | head -1)"
+LAND="$(printf '%s\n' "$INHALT" | sed -n 's/^WLAN_LAND=//p' | head -1 | tr 'a-z' 'A-Z' | tr -d ' ')"
+INHALT=""
 # Datei mit Kennwort sofort loeschen (FAT-Partition, fuer jeden lesbar)
 shred -u "$DATEI" 2>/dev/null || rm -f "$DATEI"
 sync
+
+# WLAN-Land (gilt auch ohne WLAN_NAME) - derselbe Weg wie in der Ersteinrichtung
+if [[ "$LAND" =~ ^[A-Z]{2}$ ]] && [ -x /usr/local/sbin/davebox-wlan-land ]; then
+  /usr/local/sbin/davebox-wlan-land "$LAND" >/dev/null 2>&1 || true
+fi
 
 if [ -z "$SSID" ]; then
   echo "davebox-wlan.txt ohne WLAN_NAME - nichts geaendert" > $BOOT/davebox-wlan-ergebnis.txt

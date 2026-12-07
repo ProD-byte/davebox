@@ -1256,6 +1256,7 @@ function uhr() {
 /* ================================================================ Tastatur & Gamepad */
 
 function bewege(dx, dy) {
+  if (window.tastenFang && window.tastenFang("bewege", dx, dy)) return;   // Vollbild-Auswahl (z. B. Ersteinrichtung)
   // Menue offen? Dann darin navigieren.
   const menue = [$("#dave-menue"), $("#kontext")].find(m => !m.classList.contains("versteckt"));
   if (menue) {
@@ -1297,6 +1298,7 @@ function bewege(dx, dy) {
 }
 
 function bestaetigen() {
+  if (window.tastenFang && window.tastenFang("ok")) return;
   const menue = [$("#dave-menue"), $("#kontext")].find(m => !m.classList.contains("versteckt"));
   if (menue) { const b = $("button.fokus", menue) || $("button", menue); b.click(); return; }
   const f = vordersteFenster();
@@ -1316,6 +1318,7 @@ function startTaste() {
 }
 
 function zurueck() {
+  if (window.tastenFang && window.tastenFang("zurueck")) return;
   const menueOffen = [$("#dave-menue"), $("#kontext")].some(m => !m.classList.contains("versteckt"));
   if (menueOffen) { menueSchliessen(); klang.zu(); return; }
   const f = vordersteFenster(); if (f) f._schliessen();
@@ -1343,11 +1346,19 @@ addEventListener("keydown", e => {
 
 // Gamepad: Steuerkreuz/Stick bewegen, A = Info (wie 2. Klick), Start = Spiel starten, B zurueck,
 // Select = Dave-Menue, LB/RB blaettern, Y = Info
-const pad = { vorher: {}, wiederholung: {} };
+const pad = { vorher: {}, wiederholung: {}, server: {} };
+// Gamepad-Bruecke (padbruecke.py): Nicht jeder Kiosk-Browser meldet Gamepads an die Seite – dann
+// liest der Server sie per evdev und schickt den Knopf-Zustand. Genommen nur ohne Browser-Gamepad.
+function padStromStarten() {
+  if (!window.EventSource) return;
+  const q = new EventSource("/api/pad/strom");
+  q.onmessage = e => { try { pad.server = JSON.parse(e.data) || {}; } catch (x) { pad.server = {}; } };
+  q.onerror = () => { pad.server = {}; };          // Verbindung weg: nichts "haengt" gedrueckt (baut sich selbst neu auf)
+}
 function gamepadSchleife() {
   const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
   const jetzt = performance.now();
-  const gedrueckt = {};
+  const gedrueckt = pads.length ? {} : Object.assign({}, pad.server);
   pads.forEach(g => {
     const knopf = i => g.buttons[i] && g.buttons[i].pressed;
     const ax = g.axes[0] || 0, ay = g.axes[1] || 0;
@@ -1420,6 +1431,7 @@ async function hochfahren() {
   // Erkennungsmelodie (auf der Dave Box darf der Browser sofort Ton abspielen)
   klang.wecken(); if (klang.kontext() && klang.kontext().state === "running") klang.hallo();
   verdrahten();
+  padStromStarten();
   uhr(); setInterval(uhr, 5000);
   try { await ladeSpiele(); } catch (e) { meldung("Dave Box", "Die Spieleliste konnte nicht geladen werden: " + e.message, true); }
   await statusHolen();

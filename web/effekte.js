@@ -65,6 +65,7 @@ function einstellungenFenster() {
     ["update", "Updates", () => updateFenster()],
     ["ki", "KI-Helfer", () => kiFenster()],
     ["info", "Über Dave Box", () => MENUE_AKTIONEN.ueber()],
+    ["erst", "Ersteinrichtung", () => ersteinrichtung.wiederholen()],
   ];
   const d = el(`<div class="einstellungen"></div>`);
   punkte.forEach(([sym, text, aktion], i) => {

@@ -77,7 +77,7 @@ PAKETE=(
   # Notbremse bei vollem Speicher (statt Einfrieren)
   earlyoom
   # Werkzeuge der Box
-  git curl 7zip util-linux libinput-tools
+  git curl 7zip util-linux libinput-tools cloud-guest-utils
   python3 python3-pip python3-venv python3-evdev python3-pil
   # Spiele
   scummvm
@@ -148,6 +148,9 @@ $BENUTZER ALL=(root) NOPASSWD: $MKDIR -p /media/davebox/*
 $BENUTZER ALL=(root) NOPASSWD: $MOUNT -o uid=$UID_B\,gid=$GID_B /dev/sd* /media/davebox/*
 $BENUTZER ALL=(root) NOPASSWD: $UMOUNT /media/davebox/*
 $BENUTZER ALL=(root) NOPASSWD: $SYSCTL reboot, $SYSCTL poweroff
+# Ersteinrichtung: WLAN-Land setzen, Netz einschalten (Skripte gehoeren root, Argumente geprueft)
+$BENUTZER ALL=(root) NOPASSWD: /usr/local/sbin/davebox-wlan-land
+$BENUTZER ALL=(root) NOPASSWD: /usr/local/sbin/davebox-netz-an nach
 EOF
 chmod 440 /etc/sudoers.d/davebox
 visudo -cf /etc/sudoers.d/davebox >/dev/null || { rm -f /etc/sudoers.d/davebox; warn "sudo-Regel fehlerhaft – entfernt."; }
@@ -164,6 +167,40 @@ polkit.addRule(function(action, subject) {
   }
 });
 POLKIT
+
+# Netz unter allen Umstaenden an: vor NetworkManager Sperren aufheben, danach Funk an, Land, LAN.
+# Ersetzt den alten davebox-wlan-an.service aus firstrun.sh/wlanfix.sh (fest DE).
+install -m 755 "$CODE/werkzeuge/pi/image/netz-an.sh" /usr/local/sbin/davebox-netz-an
+install -m 755 "$CODE/werkzeuge/pi/image/wlan-land.sh" /usr/local/sbin/davebox-wlan-land
+install -d -m 755 /etc/davebox
+[ -s /etc/davebox/wlan-land ] || echo DE > /etc/davebox/wlan-land
+cat > /etc/systemd/system/davebox-netz-vor.service <<'UNIT'
+[Unit]
+Description=Dave Box: Netz-Sperren vor NetworkManager aufheben
+DefaultDependencies=no
+After=local-fs.target systemd-rfkill.service
+Before=NetworkManager.service network-pre.target
+Wants=network-pre.target
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/davebox-netz-an vor
+[Install]
+WantedBy=multi-user.target
+UNIT
+cat > /etc/systemd/system/davebox-wlan-an.service <<'UNIT'
+[Unit]
+Description=Dave Box: LAN und WLAN einschalten (Land aus /etc/davebox/wlan-land)
+After=NetworkManager.service
+Wants=NetworkManager.service
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/davebox-netz-an nach
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl daemon-reload
+systemctl enable NetworkManager davebox-netz-vor.service davebox-wlan-an.service >/dev/null 2>&1
+systemctl unmask NetworkManager >/dev/null 2>&1 || true
 
 # Rettungsweg: WLAN aus davebox-wlan.txt auf der Bootpartition (root-eigene Kopie, nicht aus /opt)
 install -m 755 "$CODE/werkzeuge/pi/image/wlan-datei.sh" /usr/local/sbin/davebox-wlan-datei
@@ -274,10 +311,15 @@ pruefe "WLAN (nmcli)"          "command -v nmcli"
 pruefe "Bluetooth"             "command -v bluetoothctl"
 pruefe "7-Zip"                 "command -v 7zz || command -v 7z"
 pruefe "uinput fuer Gamepads"  "[ -f /etc/udev/rules.d/60-davebox-uinput.rules ]"
+pruefe "Gamepads lesen (evdev)" "python3 -c 'import evdev' && id -nG $BENUTZER | grep -qw input"
+pruefe "xpadneo (Xbox per Bluetooth)" "dkms status 2>/dev/null | grep -i xpadneo | grep -q installed"
+pruefe "Bluetooth startet von selbst" "systemctl is-enabled bluetooth"
 pruefe "sudo-Regel"            "[ -f /etc/sudoers.d/davebox ]"
 pruefe "Server-Code lesbar"    "python3 -c 'import ast,sys; ast.parse(open(sys.argv[1]).read())' $CODE/server.py"
 pruefe "WLAN-Rechte (polkit)"    "[ -f /etc/polkit-1/rules.d/50-davebox-netz.rules ]"
 pruefe "WLAN-Rettungsdatei"     "systemctl is-enabled davebox-wlan-datei"
+pruefe "Netz immer an (LAN+WLAN)" "systemctl is-enabled davebox-netz-vor && systemctl is-enabled davebox-wlan-an && systemctl is-enabled NetworkManager"
+pruefe "WLAN-Land waehlbar"     "[ -x /usr/local/sbin/davebox-wlan-land ] && grep -q davebox-wlan-land /etc/sudoers.d/davebox"
 pruefe "Fernbedienung (noVNC)"   "[ -d /usr/share/novnc ] && command -v wayvnc && ! systemctl is-enabled wayvnc.service"
 pruefe "Speicher-Notbremse"     "systemctl is-enabled earlyoom"
 pruefe "Protokolle dauerhaft"   "[ -d /var/log/journal ]"

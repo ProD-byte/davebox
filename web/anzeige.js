@@ -231,7 +231,9 @@ function touchKalibrieren(fertig) {
   document.body.appendChild(o);
   const kreuz = $(".kalib-kreuz", o), text = $(".kalib-text span", o), knoepfe = $(".kalib-knoepfe", o);
   let gemessen = [], matrix = null, uhr = null;
-  const zu = () => { clearTimeout(uhr); removeEventListener("keydown", taste, true); o.remove(); };
+  const zu = () => { clearTimeout(uhr); removeEventListener("keydown", taste, true); window.tastenFang = null; o.remove(); };
+  // Gamepad: B bricht ab, sonst nichts an die Fenster dahinter durchreichen
+  window.tastenFang = art => { if (art === "zurueck") zu(); return true; };
   const taste = e => { if (e.key === "Escape") { e.stopPropagation(); zu(); } };
   addEventListener("keydown", taste, true);
   const wach = () => { clearTimeout(uhr); uhr = setTimeout(zu, 40000); };   // falls Touch gar nicht geht
