@@ -484,6 +484,11 @@ def scummvm_erkennen(ordner):
     return None
 
 
+def natuerlich(name):
+    """Sortierschluessel mit Zahlen als Zahlen: 'Disc 2' vor 'Disc 10'."""
+    return [int(t) if t.isdigit() else t for t in re.split(r"(\d+)", name.lower())]
+
+
 def scummvm_name(titel):
     """'Löwenzahn 1 (Windows/German)' -> 'Löwenzahn 1'"""
     return re.sub(r"\s*\([^)]*\)\s*$", "", titel).strip() or titel
@@ -3169,7 +3174,9 @@ def archiv_laden(aid, auswahl, titel=None, handbuecher_wahl=None):
         haupt = [p for p in geladen if not any(p.name.lower() in {n.lower() for n in assistent.cue_dateien(c)}
                                                for c in geladen if c.suffix.lower() == ".cue")]
         archive = [p for p in haupt if p.suffix.lower() in assistent.ARCHIV_ENDUNGEN]
-        abbilder = [p for p in haupt if p not in archive]
+        # Abbilder nach CD-Nummer, nicht nach Download-Reihenfolge: ScummVM erkennt viele Spiele nur
+        # an CD 1, und CD 2, 3 … werden spaeter in dieser Reihenfolge dazugelegt (Baphomets Fluch II)
+        abbilder = sorted((p for p in haupt if p not in archive), key=lambda p: natuerlich(p.name))
         if len(haupt) == 1:
             r = assistent.analysiere(haupt[0], ordner)
         elif archive:
@@ -3181,8 +3188,7 @@ def archiv_laden(aid, auswahl, titel=None, handbuecher_wahl=None):
             r = assistent.analysiere(sammel, ordner)
         else:
             r = assistent.analysiere(abbilder[0], ordner)
-        scummvm_pruefen(r, ordner, a)
-        archiv_start_uebernehmen(r, info.get("emulator_start"))
+        # weitere Abbilder VOR der ScummVM-Frage dazunehmen (die fragt CD 1)
         if len(haupt) > 1:
             for p in abbilder:
                 if str(p) in map(str, r["cds"] + r["disketten"]):
@@ -3192,7 +3198,10 @@ def archiv_laden(aid, auswahl, titel=None, handbuecher_wahl=None):
                     r["disketten"].append(str(p))
                 else:
                     r["cds"].append(str(p))
-            r["disketten"].sort(key=lambda p: Path(p).name.lower())
+            r["disketten"].sort(key=lambda p: natuerlich(Path(p).name))
+            r["cds"].sort(key=lambda p: natuerlich(Path(p).name))
+        scummvm_pruefen(r, ordner, a)
+        archiv_start_uebernehmen(r, info.get("emulator_start"))
         r.update({"token": token, "quelle": str(haupt[0]), "download": str(ziel_ordner),
                   "groesse": sum(p.stat().st_size for p in ziel_ordner.rglob("*") if p.is_file()), "frei": freier_platz()})
         r["name"] = assistent.name_vorschlag(info["titel"]) if info.get("titel") else r["name"]
