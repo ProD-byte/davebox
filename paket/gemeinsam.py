@@ -47,7 +47,7 @@ def app_kopieren(ziel, plattform):
         if not gesperrt(p.name):
             shutil.copy2(p, ziel / p.name)
     shutil.copy2(PAKET / "davebox_start.py", ziel / "davebox_start.py")
-    for f in ("LICENSE", "README.md"):
+    for f in ("LICENSE", "README.md", "ki_wissen.md"):     # ki_wissen.md: Bedienwissen der KI
         shutil.copy2(QUELLE / f, ziel / f)
     ignor = lambda _o, namen: [n for n in namen if gesperrt(n)]
     shutil.copytree(QUELLE / "web", ziel / "web", ignore=ignor)

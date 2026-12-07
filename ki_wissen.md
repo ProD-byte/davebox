@@ -11,7 +11,8 @@ beides bekommt der Assistent automatisch dazu.
   Oben Filter nach Art (Alle, Neu, Action, Strategie …) und „Weiterspielen“ (zuletzt gespielt).
   Einmal antippen = markieren, noch einmal = Info („Rückseite der Packung“ mit Beschreibung, Cover, Videos, Technik).
   Rechtsklick bzw. lange drücken auf eine Kachel: Spielen, Setup, Handbuch, Soundtrack, Download-Seite,
-  LAN-Party eröffnen, Info, Bearbeiten, Entfernen.
+  LAN-Party eröffnen, An andere Dave Box schicken, Auf Dave Box übertragen (nur Windows-App), Info, Bearbeiten,
+  Entfernen.
 - Unten die Leiste: links der Dave-Knopf (Menü), daneben der KI-Knopf (nur mit eingerichteter KI), die laufende Aufgabe;
   rechts USB-Stick, Diskette, CD (nur wenn gebraucht), Bluetooth, WLAN, Lautstärke, Uhr.
 - Dave-Menü: Alle Spiele, Spiel hinzufügen (USB-Stick oder Ordner), Spiele aus dem Internet (Archive.org und
@@ -21,6 +22,8 @@ beides bekommt der Assistent automatisch dazu.
   Internet mit Freunden spielen), Fernwartung (SSH), Cover suchen (für alle Spiele), Sprache (Deutsch/Englisch),
   Updates, KI-Helfer (Claude, ChatGPT oder Gemini anmelden), Über Dave Box, Ersteinrichtung wiederholen.
   In der Windows-App fehlen Bildschirm, WLAN, Bluetooth, Fernwartung, Updates und Ersteinrichtung – das regelt Windows.
+- Nur in der Windows-App: im Dave-Menü „Dave Box fernsteuern“ (Pi im Heimnetz einmal mit dem PC koppeln) und
+  „Dave Box auf SD-Karte schreiben“ (eigener SD-Karten-Schreiber für den Raspberry Pi, siehe unten).
 
 ## Bedienung
 
@@ -47,6 +50,31 @@ beides bekommt der Assistent automatisch dazu.
   Originalspielen ohne eigene Lizenz zu laden ist illegal – Freeware/Shareware ist erlaubt.
 - Ein Spiel mit „HALB FERTIG“ ist noch nicht fertig installiert: antippen → Bearbeiten → Startprogramm wählen
   oder „Nochmal installieren“.
+
+- Name und Cover: Die Box berichtigt einen falsch geschriebenen Namen beim Hinzufügen selbst zum Originaltitel
+  (deutscher Titel, wenn es einen gibt) und sucht das echte Front-Cover. Passt etwas nicht: Bearbeiten → Name
+  ändern bzw. „Cover suchen“. Einen selbst geänderten Namen lässt die Box danach in Ruhe.
+
+## Spiele weitergeben
+
+- An eine andere Dave Box schicken (Pi oder Windows-App, in jede Richtung, im selben Heimnetz oder im Freunde-Netz):
+  Rechtsklick auf das Spiel → „An andere Dave Box schicken“ → Box in der Liste wählen. Auf der anderen Box erscheint
+  „… möchte dir … schicken“ mit Annehmen/Ablehnen. Erst beim Annehmen wird übertragen – alles 1:1 (Laufwerk C:,
+  CDs, Disketten, Spielstände, Handbücher, Cover). Gibt es das Spiel dort schon, fragt die Box vorher, ob es ersetzt
+  werden soll (Spielstände, die nur dort liegen, gehen dann verloren). Der Absender sieht „wartet auf Antwort“,
+  „wird geholt … %“, „angekommen“ oder „abgelehnt“ und kann ein Angebot zurückziehen. Ein Angebot gilt eine Stunde.
+  Windows-3.11-Spiele lassen sich noch nicht schicken.
+- Findet sie keine Box: beide müssen an sein und im selben WLAN/Netz. In der Windows-App einmal die Firewall
+  freigeben (Knopf im Schicken- bzw. LAN-Party-Fenster, Windows fragt nach Admin-Rechten – das bestätigt der Nutzer).
+- Auf Dave Box übertragen (nur Windows-App): schickt ein Spiel direkt auf den gekoppelten Pi, ohne Rückfrage dort.
+- LAN-Party: Fehlt einem Mitspieler das Spiel (oder hat er eine andere Fassung), holt seine Box es sich beim Gastgeber.
+
+## Raspberry Pi einrichten (SD-Karte)
+
+- In der Windows-App: Dave-Menü → „Dave Box auf SD-Karte schreiben“ (auch im Startmenü). Der Schreiber lädt das
+  neueste Dave-Box-Image (oder nimmt eine Datei), zeigt nur SD-Karten und USB-Sticks (nie die Festplatte), schreibt,
+  prüft und kann WLAN gleich mit eintragen. Windows fragt beim Start nach Admin-Rechten – das bestätigt der Nutzer.
+  Danach die Karte in den Pi stecken; beim ersten Start führt der Einrichtungs-Assistent durch den Rest.
 
 ## Wo was liegt
 
