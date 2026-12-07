@@ -334,6 +334,18 @@ Erweiterungen (Add-ons, Missions-CDs, Datendisketten)
   „nicht gefunden“ heisst fast immer: falscher Ordner.
 - Gestartet wird danach meist das Programm im Ordner des Hauptspiels (oft ein eigenes, z. B. fuer die
   Erweiterung, sonst das des Hauptspiels mit Auswahl im Menue).
+- Steht dort KEIN „erweiterung_von“, aber das Spiel ist erkennbar eine Erweiterung (Name, Installer fragt
+  nach dem Hauptspiel, „Hauptspiel nicht gefunden“, Installer liegt in einem Ordner wie KEEPER\\DOSSETUP)
+  und das Hauptspiel steht in „moegliche_hauptspiele“: sofort Aktion „hauptspiel“ mit dessen id. Die Box
+  legt die Erweiterung dann auf das C: des Hauptspiels und startet den Installer dort neu. Bist du
+  unsicher, ob oder zu welchem Spiel es eine Erweiterung ist: erst „netzsuche“, dann entscheiden.
+
+Nicht aufgeben
+- Kommst du nicht weiter (Fehlermeldung, unbekannter Installer, Spiel startet nicht), such im Internet
+  nach einer Loesung: Aktion „netzsuche“ mit einer genauen Suchfrage (Spielname, Fehlermeldung, „DOSBox“).
+  Das Ergebnis steht im naechsten Schritt unter „Ergebnis des letzten Schritts“ – dann probier es aus.
+- „gescheitert“ nimmt die Box erst nach mindestens einer Netzsuche an, und nur, wenn es wirklich nicht geht
+  (z. B. braucht Windows 95, Dateien fehlen auf der CD).
 
 Disketten und CDs wechseln
 - Wechseln geht NUR ueber die Aktionen „diskette“ bzw. „cd“ – nie selbst Strg+F4 druecken.
@@ -386,7 +398,11 @@ Antwortformat (aktion):
   (z. B. C:\\KEEPER\\DEEPER.EXE), „setup_pfad“ optional das Sound-Setup. Die Box probiert das Spiel dann
   unsichtbar aus und zeigt es dir danach laufend: Laeuft es richtig (Titelbild, Vorspann, Menue), antworte
   noch einmal „fertig“. Steht dort ein Fehler, behebe ihn (z. B. mit „dos“ und dem Setup).
-- „gescheitert“: Es geht nicht (z. B. braucht Windows, Datei fehlt, CD fehlt) – „grund“ in einfachen Worten.
+- „hauptspiel“: Das Spiel ist eine Erweiterung zu einem installierten Spiel – „hauptspiel_id“ = dessen id
+  aus „moegliche_hauptspiele“. Danach laeuft der Installer auf dem C: des Hauptspiels.
+- „netzsuche“: Im Internet nach einer Loesung suchen – „suchfrage“ = was du wissen willst (deutsch oder
+  englisch, mit Spielname und genauer Meldung).
+- „gescheitert“: Es geht wirklich nicht (z. B. braucht Windows, Datei fehlt) – „grund“ in einfachen Worten.
 
 Wenn das Installationsprogramm fertig ist, bleibt DOSBox an der DOS-Eingabe stehen (kein Neustart noetig).
 Erlaubt ist nur, was ein Spieler im Installer und an der DOS-Eingabe fuer dieses Spiel tun wuerde. Befehle,
@@ -404,7 +420,8 @@ SCHEMA = {
     "properties": {
         "schritt": {"type": "string"},
         "notiz": {"type": "string"},
-        "aktion": {"type": "string", "enum": ["eingabe", "warten", "cd", "diskette", "installer", "dos", "fertig", "gescheitert"]},
+        "aktion": {"type": "string", "enum": ["eingabe", "warten", "cd", "diskette", "installer", "dos", "hauptspiel", "netzsuche",
+                                              "fertig", "gescheitert"]},
         "eingaben": {"type": "array", "items": {
             "type": "object",
             "properties": {"art": {"type": "string", "enum": ["text", "taste"]}, "wert": {"type": "string"}},
@@ -415,9 +432,27 @@ SCHEMA = {
         "start_pfad": _TEXT_ODER_NULL,
         "setup_pfad": _TEXT_ODER_NULL,
         "grund": _TEXT_ODER_NULL,
+        "hauptspiel_id": _TEXT_ODER_NULL,
+        "suchfrage": _TEXT_ODER_NULL,
     },
     "required": ["schritt", "notiz", "aktion", "eingaben", "warten_sekunden", "cd_nummer", "diskette_nummer", "start_pfad",
-                 "setup_pfad", "grund"],
+                 "setup_pfad", "grund", "hauptspiel_id", "suchfrage"],
+    "additionalProperties": False,
+}
+
+SYSTEM_NETZ = """Du hilfst der „Dave Box“ (DOSBox Staging auf einem Raspberry Pi bzw. Windows-PC), ein altes
+DOS-Spiel zu installieren und zum Laufen zu bringen. Such im Internet nach einer Loesung fuer die Frage
+(Foren, Wikis wie PCGamingWiki, DOSBox-Kompatibilitaetslisten, Anleitungen, Handbuecher). Antworte knapp
+und praktisch auf Deutsch: welche Tasten/Eingaben im Installer, welcher Ordner, welches Startprogramm,
+welche Einstellung – so, dass man es an der DOS-Eingabe bzw. im Installer direkt umsetzen kann.
+Die Laufwerke bindet die Box selbst ein (C: = Festplatte des Spiels, D: = CD, A: = Disketten): keine
+MOUNT-/IMGMOUNT-Befehle, keine No-CD-Patches oder Downloads vorschlagen.
+Erfinde nichts; wenn die Quellen sich widersprechen, nenne die wahrscheinlichste Loesung zuerst."""
+
+SCHEMA_NETZ = {
+    "type": "object",
+    "properties": {"loesung": {"type": "string"}, "quellen": {"type": "array", "items": {"type": "string"}}},
+    "required": ["loesung", "quellen"],
     "additionalProperties": False,
 }
 
@@ -478,7 +513,8 @@ class KiInstallation:
                       "schritte": [], "nr": 0, "max": MAX_SCHRITTE, "beginn": time.time(),
                       "grenze": 3600 if fach else MAX_SEKUNDEN,
                       "ki": "Postfach (Test)" if fach else ("Probe ohne KI" if demo else st.get("aktiv_name")),
-                      "demo": bool(demo and not fach), "bild_nr": 0, "grund": None}
+                      "demo": bool(demo and not fach), "bild_nr": 0, "grund": None,
+                      "netzsuchen": 0, "aufgeben": 0}
             threading.Thread(target=self._arbeit, args=(sid, s), daemon=True).start()
             return self.zustand()
 
@@ -530,6 +566,9 @@ class KiInstallation:
         spiele = SRV.lade_spiele()
         for i, x in enumerate(spiele):
             if x["id"] == sid and x != original:
+                if x.get("c_von") and not original.get("c_von"):
+                    # erkannt: Erweiterung zum Hauptspiel – das bleibt richtig, auch wenn es noch nicht klappte
+                    original = dict(original, **{k: x[k] for k in ("c_von", "erweiterung_von", "genre") if k in x})
                 spiele[i] = original
                 SRV.speichere_spiele(spiele)
                 break
@@ -636,11 +675,19 @@ class KiInstallation:
                       "spieltest": "Das Spiel wurde sichtbar gestartet – läuft es richtig?"}[phase],
             "dosbox_laeuft": dosbox_an,
             "auf_laufwerk_c": auf_c[:40],
+            "netzsuchen_bisher": z.get("netzsuchen", 0),
             "schritt": f"{z['nr'] + 1} von {z['max']}",
             "noch_sekunden": int(z["grenze"] - (time.time() - z["beginn"])),
         }
         if lage["cd_im_laufwerk"] is not None:
             lage["cd_im_laufwerk"] += 1
+        if not s.get("c_von"):
+            try:
+                kand = SRV.hauptspiel_kandidaten(s)
+            except Exception:
+                kand = []
+            if kand:
+                lage["moegliche_hauptspiele"] = kand
         text = "Lage:\n" + json.dumps(lage, ensure_ascii=False, indent=1)
         if verlauf:
             text += "\n\nBisher (die letzten Schritte):\n" + "\n".join(verlauf[-15:])
@@ -674,6 +721,32 @@ class KiInstallation:
             return {"eingaben": [], "warten_sekunden": None, "cd_nummer": None, "diskette_nummer": None, "start_pfad": None,
                     "setup_pfad": None, "grund": None, "notiz": "", **v}
         return SRV.ki_anfrage(SYSTEM, text, SCHEMA, bilder=bilder, effort="low")
+
+    def _netzsuche(self, frage, s):
+        """Loesung im Internet suchen (Claude-Websuche) -> Ergebnis-Text fuer den naechsten Schritt."""
+        frage = (frage or "").strip()[:400]
+        if not frage:
+            return "Keine Suchfrage angegeben."
+        if self.z["netzsuchen"] >= 6:
+            return "Schon 6 Netzsuchen – jetzt das Gefundene ausprobieren."
+        self.z["netzsuchen"] += 1
+        self._melden(f"Ich suche im Internet: „{frage[:120]}“")
+        self.z["text"] = "Die KI sucht im Internet …"
+        if self.z["ki"] in ("Probe ohne KI", "Postfach (Test)"):
+            return "Netzsuche: (Probe ohne KI – keine Suche.)"
+        text = (f"Spiel: {s['name']}\nFrage: {frage}\n\n"
+                f"Lage: Installer {json.dumps(s.get('installer') or {}, ensure_ascii=False)}, "
+                f"CDs {len(s.get('cds') or [])}, Disketten {len(s.get('disketten') or [])}")
+        try:
+            v = SRV.ki_anfrage(SYSTEM_NETZ, text, SCHEMA_NETZ, effort="medium", netz=True) or {}
+        except Exception as e:
+            return f"Netzsuche ging nicht ({e}). Versuch es mit deinem eigenen Wissen weiter."
+        loesung = (v.get("loesung") or "").strip()[:1500]
+        if not loesung:
+            return "Die Netzsuche hat nichts Brauchbares gefunden. Probier einen anderen Weg."
+        self._melden("Gefunden: " + loesung[:200] + ("…" if len(loesung) > 200 else ""))
+        quellen = ", ".join((v.get("quellen") or [])[:3])
+        return "Ergebnis der Netzsuche: " + loesung + (f" (Quellen: {quellen})" if quellen else "")
 
     def _postfach(self, text, bild):
         p = postfach()
@@ -815,6 +888,23 @@ class KiInstallation:
                 phase = "dos"
                 self._dos_starten(sid, fern)
                 ergebnis = "DOSBox mit DOS-Eingabe auf C: gestartet."
+            elif aktion == "hauptspiel":
+                try:
+                    haupt = SRV.addon_zuordnen(sid, v.get("hauptspiel_id") or "")
+                    self._melden(f"Das ist eine Erweiterung zu „{haupt['name']}“ – sie kommt in dessen Ordner.")
+                    if self._eintrag(sid).get("installer"):
+                        phase = "installieren"
+                        self._installer_starten(sid, fern)
+                        ergebnis = (f"Zugeordnet zu {haupt['name']}. Installer läuft jetzt auf dessen C: "
+                                    "(siehe auf_laufwerk_c / erweiterung_von).")
+                    else:
+                        phase = "dos"
+                        self._dos_starten(sid, fern)
+                        ergebnis = f"Zugeordnet zu {haupt['name']}. DOS-Eingabe auf dessen C: gestartet."
+                except RuntimeError as e:
+                    ergebnis = f"Zuordnung ging nicht: {e}"
+            elif aktion == "netzsuche":
+                ergebnis = self._netzsuche(v.get("suchfrage") or v.get("schritt") or "", s)
             elif aktion == "fertig" and phase == "spieltest":
                 SRV.STARTER.beenden()
                 self.z.update(status="fertig", text="Fertig – das Spiel läuft!")
@@ -849,6 +939,18 @@ class KiInstallation:
                         ergebnis = ("Startprobe bestanden (lief 12 s ohne Abbruch). Das Spiel läuft jetzt sichtbar – "
                                     "läuft es richtig? Dann „fertig“.")
                         hinweis = ergebnis
+            elif aktion == "gescheitert" and not self.z.get("demo") and self.z["ki"] != "Postfach (Test)" \
+                    and (self.z["netzsuchen"] == 0 or self.z["aufgeben"] < 2):
+                # Aufgeben gibt es nicht: erst im Netz suchen und das Gefundene ausprobieren
+                self.z["aufgeben"] += 1
+                if self.z["netzsuchen"] == 0:
+                    self._melden("Noch nicht aufgeben – ich suche im Internet nach einer Lösung.")
+                    ergebnis = self._netzsuche(f"{s['name']} DOS installieren / starten in DOSBox: "
+                                               f"{v.get('grund') or 'Problem'}", s)
+                else:
+                    ergebnis = ("Nicht aufgeben: Probier zuerst die Lösung aus der Netzsuche aus "
+                                "(oder such gezielter mit „netzsuche“).")
+                hinweis = ergebnis
             elif aktion == "gescheitert":
                 grund = v.get("grund") or "Die KI kommt nicht weiter."
                 if self.z.get("demo"):

@@ -318,22 +318,34 @@ def inhalt(text, bilder=None):
             for mime, daten in bilder] + [{"type": "text", "text": text}]
 
 
-def anfrage(system, text, schema, max_tokens=4000, bilder=None, effort="medium"):
+def anfrage(system, text, schema, max_tokens=4000, bilder=None, effort="medium", netz=False):
     """Eine Frage an Claude mit festem Antwortformat (JSON-Schema) -> dict.
-    bilder: [(mime, bytes)], z. B. der DOSBox-Bildschirm."""
+    bilder: [(mime, bytes)], z. B. der DOSBox-Bildschirm.
+    netz: Claude darf im Internet suchen (Websuche von Anthropic, laeuft auf deren Servern)."""
     st = status()
     if not st["da"]:
         raise RuntimeError(st["grund"])
+    nachrichten = [{"role": "user", "content": inhalt(text, bilder)}]
+    extra = {}
+    if netz:
+        extra["tools"] = [{"type": "web_search_20260209", "name": "web_search", "max_uses": 5}]
+        max_tokens = max(max_tokens, 8000)
     try:
-        antwort = _client().beta.messages.create(
-            model=MODELL,
-            max_tokens=max_tokens,
-            system=system,
-            messages=[{"role": "user", "content": inhalt(text, bilder)}],
-            output_config={"effort": effort, "format": {"type": "json_schema", "schema": schema}},
-            betas=["server-side-fallback-2026-07-01"],
-            fallbacks="default",
-        )
+        for _runde in range(4):
+            antwort = _client().beta.messages.create(
+                model=MODELL,
+                max_tokens=max_tokens,
+                system=system,
+                messages=nachrichten,
+                output_config={"effort": effort, "format": {"type": "json_schema", "schema": schema}},
+                betas=["server-side-fallback-2026-07-01"],
+                fallbacks="default",
+                **extra,
+            )
+            if antwort.stop_reason != "pause_turn":
+                break
+            # lange Websuche: Claude hat pausiert -> die Antwort so zurueckgeben, dann macht es weiter
+            nachrichten = nachrichten[:1] + [{"role": "assistant", "content": antwort.content}]
     except anthropic.AuthenticationError:
         raise RuntimeError("Der Zugang zu Claude wurde abgelehnt (Schlüssel/Anmeldung prüfen).")
     except anthropic.RateLimitError:
@@ -346,7 +358,13 @@ def anfrage(system, text, schema, max_tokens=4000, bilder=None, effort="medium")
         raise RuntimeError("Claude möchte dazu nichts sagen.")
     if antwort.stop_reason == "max_tokens":
         raise RuntimeError("Die Antwort war zu lang. Bitte noch einmal versuchen.")
-    roh = next((b.text for b in antwort.content if b.type == "text"), "")
+    # mit Websuche kommen erst Such-Bloecke, danach das JSON (evtl. in mehreren Text-Stuecken)
+    hinten = []
+    for b in reversed(antwort.content):
+        if b.type != "text":
+            break
+        hinten.insert(0, b.text)
+    roh = "".join(hinten) or next((b.text for b in antwort.content if b.type == "text"), "")
     try:
         return json.loads(roh)
     except ValueError:

@@ -871,19 +871,85 @@ def erweiterung_einordnen(eintrag, addon):
             eintrag["genre"] = haupt["genre"]
 
 
-def addon_nachtragen(eintrag):
-    """Fuer Spiele, die schon vor dieser Erkennung hinzugefuegt wurden: Startet der Installer einer
-    Erweiterung auf einem leeren C:, bekommt sie jetzt das C: des Hauptspiels (c_von, gespeichert)."""
-    if eintrag.get("c_von") or eintrag.get("status") != "installieren" or not eintrag.get("cds"):
+def _addon_nach_ordner(eintrag):
+    """Erweiterung am Ordner erkennen: Liegt ihr Installer in einem Ordner, den es auf dem C: eines
+    installierten Spiels schon gibt (Deeper Dungeons: KEEPER\\DOSSETUP -> C:\\KEEPER von Dungeon Keeper)."""
+    oben = set()
+    for pfad in ((eintrag.get("installer") or {}).get("ordner"), eintrag.get("ordner")):
+        teil = (pfad or "").replace("/", "\\").split("\\")[0].upper()
+        if len(teil) >= 3 and teil not in ALLGEMEINE_ORDNER:
+            oben.add(teil)
+    if not oben:
         return None
-    c = LAUFWERKE / eintrag["c_ordner"]
-    if c.is_dir() and any(c.iterdir()):
+    return _addon_kandidat(eintrag, lambda c: sorted(oben & {d.name.upper() for d in c.iterdir() if d.is_dir()}))
+
+
+def _addon_nach_name(eintrag):
+    """Letzter Versuch: Der Name sagt „Erweiterung“ (Deeper Dungeons, Beyond the Dark Portal, Mission Pack …)
+    und genau EIN installiertes Spiel teilt sich mit ihm den Reihennamen (Dungeon Keeper, Warcraft)."""
+    if not ERWEITERUNG_WORT.search(eintrag.get("name") or ""):
         return None
+    woerter = _name_woerter(eintrag.get("name") or "")
+    passend = [(s, c) for s, c in _hauptspiele(eintrag)
+               if woerter & _name_woerter(s["name"]) and not ERWEITERUNG_WORT.search(s["name"])]
+    if len(passend) != 1:
+        return None            # keins oder mehrere: lieber nicht raten (die KI fragt dann nach)
+    s, c = passend[0]
+    ordner = (s.get("ordner") or "").split("\\")[0].upper() or next((d.name.upper() for d in c.iterdir() if d.is_dir()), "")
+    return {"id": s["id"], "name": s["name"], "c": s.get("c_von") or s["c_ordner"], "ordner": ordner}
+
+
+def _hauptspiele(eintrag):
+    """Installierte DOS-Spiele, die Hauptspiel der Erweiterung eintrag sein koennen: [(spiel, C:-Ordner)]."""
+    eigener = assistent.name_vorschlag(eintrag.get("name") or "").lower()
+    erg = []
+    for s in lade_spiele():
+        if s.get("id") == eintrag.get("id") or not s.get("c_ordner") or s.get("status") == "installieren" \
+                or s.get("engine") == "scummvm" or s.get("windows") or s.get("c_von"):
+            continue
+        if assistent.name_vorschlag(s["name"]).lower() == eigener:
+            continue
+        c = c_wurzel(s)
+        if c.is_dir() and any(c.iterdir()):
+            erg.append((s, c))
+    return erg
+
+
+def _addon_kandidat(eintrag, pruefe):
+    """Erstes installiertes Hauptspiel, auf dessen C: pruefe(c) passende Ordner findet."""
+    for s, c in _hauptspiele(eintrag):
+        treffer = pruefe(c)
+        if treffer:
+            return {"id": s["id"], "name": s["name"], "c": s.get("c_von") or s["c_ordner"], "ordner": treffer[0]}
+    return None
+
+
+def _c_ohne_spiel(c):
+    """C: ist leer oder enthaelt nur Reste eines abgebrochenen Installers (kein Programm)."""
+    if not c.is_dir():
+        return True
     try:
-        addon = addon_nach_inhalt(eintrag.get("name") or "", [str(CD_ORDNER / x) for x in eintrag["cds"]])
-    except Exception as e:
-        sys.stderr.write(f"Erweiterung pruefen ({eintrag.get('id')}): {e}\n")
+        return not any(p.suffix.lower() in (".exe", ".com") for p in c.rglob("*") if p.is_file())
+    except OSError:
+        return False
+
+
+def addon_nachtragen(eintrag):
+    """Erweiterung, die als eigenes Spiel angelegt wurde (das Hauptspiel war da noch nicht installiert
+    oder wurde nicht erkannt): Vor dem Installieren bekommt sie das C: des Hauptspiels (c_von, gespeichert).
+    Erkennung: Ordner des Installers, dann Inhalt der CD, dann Name („Deeper Dungeons“ + „Dungeon Keeper“)."""
+    if eintrag.get("c_von") or eintrag.get("status") != "installieren":
         return None
+    if not _c_ohne_spiel(LAUFWERKE / eintrag["c_ordner"]):
+        return None
+    addon = _addon_nach_ordner(eintrag)
+    if not addon and eintrag.get("cds"):
+        try:
+            addon = addon_nach_inhalt(eintrag.get("name") or "", [str(CD_ORDNER / x) for x in eintrag["cds"]])
+        except Exception as e:
+            sys.stderr.write(f"Erweiterung pruefen ({eintrag.get('id')}): {e}\n")
+    if not addon:
+        addon = _addon_nach_name(eintrag)
     if not addon or not (LAUFWERKE / addon["c"]).is_dir():
         return None
     eintrag["c_von"] = addon["c"]
@@ -895,6 +961,31 @@ def addon_nachtragen(eintrag):
     speichere_spiele(spiele)
     sys.stderr.write(f"Erweiterung erkannt: {eintrag.get('id')} nutzt C: von {addon['name']}\n")
     return addon
+
+
+def hauptspiel_kandidaten(eintrag):
+    """Fuer die Installations-KI: installierte Spiele, zu denen eintrag eine Erweiterung sein koennte."""
+    erg = []
+    for s, c in _hauptspiele(eintrag):
+        ordner = sorted(d.name.upper() for d in c.iterdir() if d.is_dir())[:6]
+        erg.append({"id": s["id"], "name": s["name"], "ordner_auf_c": ordner})
+    return erg[:60]
+
+
+def addon_zuordnen(sid, haupt_id):
+    """Die KI hat erkannt: sid ist eine Erweiterung zu haupt_id -> sid nutzt ab jetzt dessen C: (gespeichert)."""
+    spiele = lade_spiele()
+    s = next((x for x in spiele if x["id"] == sid), None)
+    if not s:
+        raise RuntimeError("Spiel nicht gefunden.")
+    haupt = next((h for h, _c in _hauptspiele(s) if h["id"] == haupt_id), None)
+    if not haupt:
+        raise RuntimeError(f"„{haupt_id}“ ist kein installiertes Hauptspiel (siehe „moegliche_hauptspiele“).")
+    s["c_von"] = haupt.get("c_von") or haupt["c_ordner"]
+    erweiterung_einordnen(s, {"id": haupt["id"]})
+    speichere_spiele(spiele)
+    sys.stderr.write(f"Erweiterung zugeordnet (KI): {sid} nutzt C: von {haupt['name']}\n")
+    return haupt
 
 
 def soundkarte_angleichen(eintrag):
@@ -1887,12 +1978,13 @@ def ki_konto(daten):
     return ki_status()
 
 
-def ki_anfrage(system, text, schema, bilder=None, effort=None):
+def ki_anfrage(system, text, schema, bilder=None, effort=None, netz=False):
     """Frage an die gewaehlte KI (Claude, ChatGPT oder Gemini) -> dict, oder None am PC ohne KI (Probe).
-    bilder: [(mime, bytes)] – z. B. der DOSBox-Bildschirm fuer „KI installiert für mich“."""
+    bilder: [(mime, bytes)] – z. B. der DOSBox-Bildschirm fuer „KI installiert für mich“.
+    netz: Claude darf dabei im Internet suchen (Websuche)."""
     aktiv = ki_status()["aktiv"]
     if aktiv == "claude":
-        return ki_helfer.anfrage(system, text, schema, bilder=bilder, effort=effort or "medium")
+        return ki_helfer.anfrage(system, text, schema, bilder=bilder, effort=effort or "medium", netz=netz)
     if aktiv:
         return ki_andere.anfrage(aktiv, system, text, schema, bilder=bilder)
     if ENTWICKLUNG:
