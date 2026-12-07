@@ -577,9 +577,14 @@ async function bearbeiten(id, nachInstall) {
     cdWahl.disabled = daten.cds.length < 2;
     $(".cd-erklaerung", d).textContent = daten.cds.length < 2 ? "Das Spiel hat eine CD – die liegt immer drin."
       : "Diese CD liegt beim Spielstart im Laufwerk. Zum Installieren nimmt die Dave Box automatisch die CD mit dem Installationsprogramm.";
-    $(".cd-tausch", d).classList.remove("versteckt");
     $(".cd-tausch button", d).onclick = () => cdAustauschen(s, daten.cds, daten.cds.length > 1 ? +cdWahl.value : 0);
+  } else {
+    // Spiel ohne CD (z. B. von Archive.org als Dateien): CD-Abbild dazulegen, etwa fuer die Musik
+    $(".cd-tausch button", d).textContent = "💿 CD einlegen …";
+    $(".cd-tausch .cd-erklaerung", d).textContent = "Ein CD-Abbild (ISO, CUE, NRG …) zum Spiel dazulegen – z. B. wenn das Spiel die CD verlangt oder die Musik davon spielt.";
+    $(".cd-tausch button", d).onclick = () => cdAustauschen(s, [], 0);
   }
+  if (s.engine !== "scummvm") $(".cd-tausch", d).classList.remove("versteckt");
   const roehre = $('[data-f=roehre]', d);
   const ueberall = ROEHRE_STUFEN.find(x => x[0] === (zustand.einstellungen || {}).roehre);
   roehre.appendChild(new Option(`Wie bei allen Spielen${ueberall ? " (" + ueberall[1] + ")" : ""}`, ""));
@@ -656,26 +661,35 @@ async function bearbeiten(id, nachInstall) {
 /** Ein CD-Abbild des Spiels durch eine andere Fassung ersetzen (Downloads, USB-Stick).
  *  nr: welche CD (bei mehreren die im Feld „CD beim Start“ gewaehlte). */
 async function cdAustauschen(s, cds, nr) {
+  cds = cds || [];
+  const neu = !cds.length;              // Spiel hat noch keine CD: einlegen statt austauschen
+  const TITEL = neu ? "CD einlegen" : "CD austauschen";
   let quellenListe = [];
-  try { quellenListe = await api("/api/quellen"); } catch (e) { meldung("CD austauschen", e.message, true); return; }
-  if (!quellenListe.length) { meldung("CD austauschen", "Kein Speicherort da – steck einen USB-Stick mit dem CD-Abbild ein.", true); return; }
-  const CD = /\.(cue|iso|bin|img|mdf)$/i;
+  try { quellenListe = await api("/api/quellen"); } catch (e) { meldung(TITEL, e.message, true); return; }
+  if (!quellenListe.length) { meldung(TITEL, "Kein Speicherort da – steck einen USB-Stick mit dem CD-Abbild ein.", true); return; }
+  const CD = /\.(cue|iso|bin|img|mdf|nrg)$/i;
   let quelle = quellenListe[0], pfad = "", wahl = null;
-  const d = el(`<div><p style="margin-top:0">Welche Datei soll <b class="kein-tr"></b> von „<span class="kein-tr"></span>“ ersetzen?
-<br>Am besten die CUE-Datei wählen – die BIN-Dateien kommen automatisch mit.</p>
+  const d = el(`<div><p style="margin-top:0">${neu ? "Welches CD-Abbild soll zu" : 'Welche Datei soll <b class="kein-tr"></b> von'} „<span class="kein-tr"></span>“ ${neu ? "dazukommen" : "ersetzen"}?
+<br>Am besten die CUE-Datei wählen – die BIN-Dateien kommen automatisch mit. Nero-Abbilder (NRG) wandelt die Dave Box selbst um.</p>
     <div class="reiter"></div><div class="pfad kein-tr" style="margin:6px 0;opacity:.7"></div><div class="liste"></div></div>`);
-  $("b", d).textContent = cds.length > 1 ? `CD ${nr + 1}` : "die CD";
+  if (!neu) $("b", d).textContent = cds.length > 1 ? `CD ${nr + 1}` : "die CD";
   $("span", d).textContent = s.name;
-  const f = fenster({ titel: "CD austauschen – " + s.name, inhalt: d, breite: 880, modal: true, id: "cdtausch", knoepfe: [
-    { text: "Austauschen", haupt: true, id: "ok", aktion: async () => {
+  const f = fenster({ titel: TITEL + " – " + s.name, inhalt: d, breite: 880, modal: true, id: "cdtausch", knoepfe: [
+    { text: neu ? "Einlegen" : "Austauschen", haupt: true, id: "ok", aktion: async () => {
         if (!wahl) return false;
-        const warte = meldung("CD austauschen", "Ich kopiere die neue CD … das kann bei großen Abbildern eine Weile dauern.");
+        const nrg = /\.nrg$/i.test(wahl);
+        const w = el(`<div><div class="gross-text"></div><div class="balken"><div></div></div><div class="balken-text">Bitte warten …</div></div>`);
+        $(".gross-text", w).textContent = nrg ? "Das ist ein Nero-Abbild (NRG). Ich wandle es in ein normales CD-Abbild um …"
+          : "Ich kopiere die CD … das kann bei großen Abbildern eine Weile dauern.";
+        const warte = fenster({ titel: TITEL + " – " + s.name, inhalt: w, breite: 760, modal: true });
         try {
-          const r = await api("/api/cd/ersetzen", { id: s.id, nr, quelle: quelle.id, pfad: wahl });
-          if (warte && warte._schliessen) warte._schliessen();
+          const a = await api("/api/cd/ersetzen", { id: s.id, nr, quelle: quelle.id, pfad: wahl });
+          const r = await aufgabeAbwarten(a, $(".balken div", w), $(".balken-text", w));
+          if (warte._schliessen) warte._schliessen();
           await ladeSpiele();
-          meldung("CD austauschen", `Die neue CD ist eingelegt.${r.soundtrack ? ` Darauf sind ${r.soundtrack} Musikspuren.` : ""}`);
-        } catch (e) { if (warte && warte._schliessen) warte._schliessen(); meldung("CD austauschen", e.message, true); return false; }
+          $$('.fenster[data-id="bearbeiten"]').forEach(x => x._schliessen && x._schliessen());
+          meldung(TITEL, `${neu ? "Die CD ist eingelegt." : "Die neue CD ist eingelegt."}${r.soundtrack ? ` Darauf sind ${r.soundtrack} Musikspuren.` : ""}`);
+        } catch (e) { if (warte._schliessen) warte._schliessen(); meldung(TITEL, e.message, true); }
       } },
     { text: "Abbrechen" }] });
   const okKnopf = $('[data-k="ok"]', f);
@@ -695,7 +709,7 @@ async function cdAustauschen(s, cds, nr) {
     pfad = p; wahl = null; okKnopf.disabled = true;
     let daten;
     try { daten = await api(`/api/dateien?quelle=${encodeURIComponent(quelle.id)}&pfad=${encodeURIComponent(p)}`); }
-    catch (e) { meldung("CD austauschen", e.message, true); return; }
+    catch (e) { meldung(TITEL, e.message, true); return; }
     $(".pfad", d).textContent = quelle.name + ":\\" + p.replace(/\//g, "\\");
     const l = $(".liste", d); l.innerHTML = "";
     const eintraege = [...(p ? [{ name: "..", art: "hoch" }] : []),
@@ -988,7 +1002,7 @@ function archivSeiteZumSpiel(t, spiel, info) {
     if (x.gruppe !== letzte) { ueberschrift(x.gruppe === "lesen" ? "Handbücher, Scans & Extras" : "Spieldateien"); letzte = x.gruppe; }
     const b = el(`<button><span class="haken"></span><img class="art"><span class="dname"></span><span class="dgroesse"></span></button>`);
     const s = x.name.toLowerCase();
-    $("img", b).src = SYMBOLE[/\.(zip|7z|rar)$/.test(s) ? "archiv" : /\.(img|ima)$/.test(s) && x.groesse < 3e6 ? "diskette" : /\.(iso|cue|bin)$/.test(s) ? "cd" : "datei"];
+    $("img", b).src = SYMBOLE[/\.(zip|7z|rar)$/.test(s) ? "archiv" : /\.(img|ima)$/.test(s) && x.groesse < 3e6 ? "diskette" : /\.(iso|cue|bin|nrg|mdf)$/.test(s) ? "cd" : "datei"];
     $(".dname", b).append(Object.assign(document.createElement("span"), { className: "kein-tr", textContent: x.anzeige || x.name })); $(".dgroesse", b).textContent = mb(x.groesse);
     const hinweis = x.gruppe === "lesen" && istGross(x) ? "sehr groß – lädt lange" : DATEI_HINWEIS[x.hinweis];
     if (hinweis) { const h = document.createElement("span"); h.className = "dhinweis " + (x.hinweis || "neben"); h.textContent = hinweis; $(".dname", b).appendChild(h); }

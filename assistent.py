@@ -17,7 +17,7 @@ import zipfile
 from pathlib import Path
 
 PROGRAMM_ENDUNGEN = (".exe", ".com", ".bat")
-CD_ENDUNGEN = (".iso", ".cue", ".bin", ".img", ".mdf", ".ccd", ".toc")
+CD_ENDUNGEN = (".iso", ".cue", ".bin", ".img", ".mdf", ".nrg", ".ccd", ".toc")
 ARCHIV_ENDUNGEN = (".zip", ".7z", ".rar", ".arj", ".lzh", ".lha", ".gz", ".tgz", ".tar")
 DISKETTEN_GROESSEN = {163840, 184320, 327680, 368640, 737280, 1228800, 1474560, 1720320, 2949120}
 
@@ -189,18 +189,174 @@ def _rohformat(pfad):
     return 2048, 0
 
 
+# Nero (.nrg): Spurart -> Sektorgroesse (fuer TAO-Eintraege ohne eigene Groessenangabe)
+_NRG_SEKTOR = {0x00: 2048, 0x02: 2048, 0x03: 2336, 0x05: 2352, 0x06: 2352, 0x07: 2352,
+               0x0F: 2448, 0x10: 2448, 0x11: 2448}
+_SYNC = b"\x00" + b"\xff" * 10 + b"\x00"
+
+
+def nrg_spuren(pfad):
+    """Spuren eines Nero-Abbilds (.nrg). Nero schreibt die Spuren hintereinander und haengt am Ende ein
+    Inhaltsverzeichnis an (Bloecke DAOI/DAOX bzw. ETNF/ETN2, Zeiger darauf in den letzten 8/12 Byte).
+    -> [{"nr", "art": "daten"|"audio", "sektor", "versatz" (Datenanfang im Sektor), "vor" (Index 0),
+         "start" (Index 1), "ende"}] mit Byte-Positionen in der Datei."""
+    spuren = []
+    with open(pfad, "rb") as f:
+        f.seek(0, 2)
+        groesse = f.tell()
+        if groesse < 64 * 1024:
+            return []
+        f.seek(groesse - 12)
+        fuss = f.read(12)
+        if fuss[:4] == b"NER5":
+            anfang = struct.unpack(">Q", fuss[4:])[0]
+        elif fuss[4:8] == b"NERO":
+            anfang = struct.unpack(">I", fuss[8:])[0]
+        else:
+            anfang = 0
+        if 0 < anfang < groesse:
+            f.seek(anfang)
+            bloecke = f.read(min(groesse - anfang, 1 << 20))
+            i = 0
+            while i + 8 <= len(bloecke):
+                kenn = bloecke[i:i + 4]
+                laenge = struct.unpack_from(">I", bloecke, i + 4)[0]
+                d = bloecke[i + 8:i + 8 + laenge]
+                i += 8 + laenge
+                if kenn in (b"DAOI", b"DAOX"):          # Disc-at-once: 22 Byte Kopf, dann je Spur ein Eintrag
+                    w = 8 if kenn == b"DAOX" else 4
+                    fmt, gross = (">Q" if w == 8 else ">I"), 18 + 3 * w
+                    for k in range((len(d) - 22) // gross):
+                        e = d[22 + k * gross:22 + (k + 1) * gross]
+                        modus = e[14]
+                        vor, start, ende = (struct.unpack_from(fmt, e, 18 + j * w)[0] for j in range(3))
+                        spuren.append({"modus": modus, "sektor": struct.unpack_from(">H", e, 12)[0]
+                                       or _NRG_SEKTOR.get(modus, 2048), "vor": vor, "start": start, "ende": ende})
+                elif kenn in (b"ETNF", b"ETN2"):        # Track-at-once: Position, Laenge, Spurart je Spur
+                    w = 8 if kenn == b"ETN2" else 4
+                    fmt, gross = (">Q" if w == 8 else ">I"), (32 if w == 8 else 20)
+                    for k in range(len(d) // gross):
+                        e = d[k * gross:(k + 1) * gross]
+                        start, laenge_s = struct.unpack_from(fmt, e, 0)[0], struct.unpack_from(fmt, e, w)[0]
+                        modus = e[2 * w + 3]
+                        spuren.append({"modus": modus, "sektor": _NRG_SEKTOR.get(modus, 2048),
+                                       "vor": start, "start": start, "ende": start + laenge_s})
+                elif kenn == b"END!":
+                    break
+        spuren = [s for s in spuren if s["vor"] <= s["start"] < s["ende"] <= groesse
+                  and s["sektor"] in (2048, 2336, 2352, 2448)]
+        for nr, s in enumerate(spuren, 1):
+            s["nr"] = nr
+            f.seek(s["start"])
+            kopf = f.read(16)
+            if s["sektor"] in (2352, 2448):
+                if kopf[:12] == _SYNC and s["modus"] not in (0x07, 0x10):
+                    s["art"], s["versatz"] = "daten", (24 if kopf[15] == 2 else 16)
+                else:
+                    s["art"], s["versatz"] = "audio", 0
+            else:
+                s["art"], s["versatz"] = "daten", (8 if s["sektor"] == 2336 else 0)
+        if not spuren:
+            # kein lesbares Inhaltsverzeichnis: die CD dort suchen, wo Nero sie meist ablegt
+            for basis in (307200, 0):
+                for sektor, versatz in ((2048, 0), (2352, 16), (2352, 24), (2336, 8)):
+                    f.seek(basis + 16 * sektor + versatz)
+                    if f.read(6)[1:6] == b"CD001":
+                        ende = anfang if 0 < anfang < groesse else groesse
+                        ende = basis + (ende - basis) // sektor * sektor
+                        return [{"nr": 1, "art": "daten", "modus": 0, "sektor": sektor, "versatz": versatz,
+                                 "vor": basis, "start": basis, "ende": ende}]
+    return spuren
+
+
+def _daten_quelle(pfad):
+    """(Datei, Sektorgroesse, Versatz) der Datenspur eines CD-Abbilds: Sektor n beginnt in der Datei
+    bei n * Sektorgroesse + Versatz. Fuer .cue, .nrg und Rohabbilder (.iso/.bin/.img/.mdf)."""
+    pfad = Path(pfad)
+    s = pfad.suffix.lower()
+    if s == ".cue":
+        return _cue_daten(pfad)
+    if s == ".nrg":
+        d = next((x for x in nrg_spuren(pfad) if x["art"] == "daten"), None)
+        return (pfad, d["sektor"], d["start"] + d["versatz"]) if d else (None, 0, 0)
+    return (pfad, *_rohformat(pfad))
+
+
+def _teil_kopieren(q, ziel, von, bis, sektor=2048, fortschritt=None, fertig=0, gesamt=1):
+    """Bytes von..bis aus der offenen Datei q nach ziel; 2448er-Sektoren verlieren den Subkanal.
+    fortschritt(prozent) bekommt den Gesamtstand (fertig/gesamt Bytes). Gibt das neue `fertig` zurueck."""
+    q.seek(von)
+    rest = bis - von
+    with open(ziel, "wb") as z:
+        while rest > 0:
+            block = q.read(min(rest, sektor * 512))
+            if not block:
+                break
+            rest -= len(block)
+            fertig += len(block)
+            if sektor == 2448:
+                block = b"".join(block[i:i + 2352] for i in range(0, len(block), 2448))
+            z.write(block)
+            if fortschritt:
+                fortschritt(min(99, 100 * fertig // max(gesamt, 1)))
+    return fertig
+
+
+def _msf(sektoren):
+    return f"{sektoren // 4500:02d}:{sektoren // 75 % 60:02d}:{sektoren % 75:02d}"
+
+
+def nrg_umwandeln(abbild, ziel_ordner, fortschritt=None):
+    """Nero-Abbild -> was DOSBox einlegen kann: eine reine Daten-CD wird eine .iso, eine CD mit
+    Musikspuren eine .cue mit einer Datei je Spur (.iso fuer Daten, .bin fuer Musik).
+    Gibt den Namen der einzulegenden Datei zurueck."""
+    abbild, ziel_ordner = Path(abbild), Path(ziel_ordner)
+    spuren = nrg_spuren(abbild)
+    if not any(s["art"] == "daten" for s in spuren):
+        raise RuntimeError(f"Das Nero-Abbild „{abbild.name}“ ließ sich nicht lesen.")
+    ziel_ordner.mkdir(parents=True, exist_ok=True)
+    stamm = abbild.stem
+    gesamt = sum(s["ende"] - (s["vor"] if s["nr"] > 1 else s["start"]) for s in spuren)
+    fertig = 0
+    with open(abbild, "rb") as q:
+        if len(spuren) == 1 and spuren[0]["sektor"] == 2048:
+            s = spuren[0]
+            _teil_kopieren(q, ziel_ordner / (stamm + ".iso"), s["start"], s["ende"], 2048, fortschritt, 0, gesamt)
+            return stamm + ".iso"
+        cue, vorher = [], None
+        for s in spuren:
+            endung = ".iso" if s["sektor"] == 2048 else ".bin"
+            name = f"{stamm} - Spur {s['nr']:02d}{endung}"
+            von = s["vor"] if s["nr"] > 1 else s["start"]   # Spur 1: Nero-Vorlauf (300 KB) weglassen
+            fertig = _teil_kopieren(q, ziel_ordner / name, von, s["ende"], s["sektor"], fortschritt, fertig, gesamt)
+            if s["art"] == "audio":
+                modus = "AUDIO"
+            elif s["sektor"] == 2048:
+                modus = "MODE1/2048"
+            elif s["sektor"] == 2336:
+                modus = "MODE2/2336"
+            else:
+                modus = "MODE2/2352" if s["versatz"] == 24 else "MODE1/2352"
+            cue += [f'FILE "{name}" BINARY', f"  TRACK {s['nr']:02d} {modus}"]
+            if von < s["start"]:
+                cue += ["    INDEX 00 00:00:00", f"    INDEX 01 {_msf((s['start'] - von) // s['sektor'])}"]
+            else:
+                if vorher == "daten" and s["art"] == "audio":
+                    cue.append("    PREGAP 00:02:00")          # Pause zwischen Daten- und Musikteil
+                cue.append("    INDEX 01 00:00:00")
+            vorher = s["art"]
+    (ziel_ordner / (stamm + ".cue")).write_text("\n".join(cue) + "\n", encoding="utf-8")
+    if fortschritt:
+        fortschritt(100)
+    return stamm + ".cue"
+
+
 def iso_dateien(pfad, max_tiefe=3, max_anzahl=3000):
     """Liest das Dateiverzeichnis einer CD (ISO 9660) aus .iso/.cue/.bin/.img/.mdf."""
     pfad = Path(pfad)
-    if pfad.suffix.lower() == ".cue":
-        datei, sektor, versatz = _cue_daten(pfad)
-        if not datei or not Path(datei).exists():
-            return []
-    elif pfad.suffix.lower() == ".iso":
-        datei, sektor, versatz = pfad, *_rohformat(pfad)
-    else:
-        datei = pfad
-        sektor, versatz = _rohformat(pfad)
+    datei, sektor, versatz = _daten_quelle(pfad)
+    if not datei or not Path(datei).exists():
+        return []
 
     ergebnis = []
     with open(datei, "rb") as f:
@@ -266,13 +422,7 @@ def iso_kleine_dateien(pfad, max_groesse=2 << 20, max_tiefe=2, gesamt=24 << 20, 
     """Liest kleine Dateien einer CD -> [(pfad, bytes)], z. B. Installationsdaten zum Durchsuchen.
     Hoechstens `gesamt` Bytes insgesamt; nur Dateien mit diesen Endungen (None = alle)."""
     pfad = Path(pfad)
-    if pfad.suffix.lower() == ".cue":
-        datei, sektor, versatz = _cue_daten(pfad)
-    elif pfad.suffix.lower() == ".iso":
-        datei, sektor, versatz = pfad, *_rohformat(pfad)
-    else:
-        datei = pfad
-        sektor, versatz = _rohformat(pfad)
+    datei, sektor, versatz = _daten_quelle(pfad)
     if not datei or not Path(datei).exists():
         return []
     liste = [e for e in iso_dateien(pfad, max_tiefe=max_tiefe) if not e["ordner"] and 0 < e["groesse"] <= max_groesse
@@ -284,7 +434,7 @@ def iso_kleine_dateien(pfad, max_groesse=2 << 20, max_tiefe=2, gesamt=24 << 20, 
             if summe + e["groesse"] > gesamt:
                 break
             if sektor == 2048:
-                f.seek(e["lba"] * 2048)
+                f.seek(e["lba"] * 2048 + versatz)
                 daten = f.read(e["groesse"])
             else:
                 teile, lba = [], e["lba"]
@@ -302,13 +452,7 @@ def iso_auspacken(pfad, ziel, fortschritt=None):
     """Kopiert alle Dateien einer CD (ISO 9660) in einen Ordner – fuer ScummVM,
     das Spiele als Ordner braucht. fortschritt(prozent) wird zwischendurch gerufen."""
     pfad, ziel = Path(pfad), Path(ziel)
-    if pfad.suffix.lower() == ".cue":
-        datei, sektor, versatz = _cue_daten(pfad)
-    elif pfad.suffix.lower() == ".iso":
-        datei, sektor, versatz = pfad, *_rohformat(pfad)
-    else:
-        datei = pfad
-        sektor, versatz = _rohformat(pfad)
+    datei, sektor, versatz = _daten_quelle(pfad)
     liste = iso_dateien(pfad, max_tiefe=12, max_anzahl=100000)
     if not liste:
         raise RuntimeError("Die CD ließ sich nicht lesen.")
@@ -325,7 +469,7 @@ def iso_auspacken(pfad, ziel, fortschritt=None):
             rest, lba = e["groesse"], e["lba"]
             with open(ort, "wb") as w:
                 if sektor == 2048:
-                    f.seek(lba * 2048)
+                    f.seek(lba * 2048 + versatz)
                     while rest > 0:
                         block = f.read(min(rest, 1 << 20))
                         if not block:
@@ -368,13 +512,7 @@ def iso_skelett(pfad, ziel, kopf=1 << 20, schwanz=64 << 10):
     ScummVM erkennt Spiele an Dateinamen, Groessen und Pruefsummen von Anfang/Ende – so geht
     das in Sekunden statt eine ganze CD auszupacken. Kleine Dateien kommen komplett."""
     pfad, ziel = Path(pfad), Path(ziel)
-    if pfad.suffix.lower() == ".cue":
-        datei, sektor, versatz = _cue_daten(pfad)
-    elif pfad.suffix.lower() == ".iso":
-        datei, sektor, versatz = pfad, *_rohformat(pfad)
-    else:
-        datei = pfad
-        sektor, versatz = _rohformat(pfad)
+    datei, sektor, versatz = _daten_quelle(pfad)
     liste = iso_dateien(pfad, max_tiefe=12, max_anzahl=100000)
     if not liste:
         return 0
@@ -382,7 +520,7 @@ def iso_skelett(pfad, ziel, kopf=1 << 20, schwanz=64 << 10):
         def lies(lba, start, laenge):
             """laenge Bytes ab Byte `start` der Datei, die bei Sektor lba beginnt."""
             if sektor == 2048:
-                f.seek(lba * 2048 + start)
+                f.seek(lba * 2048 + versatz + start)
                 return f.read(laenge)
             daten, s = b"", lba + start // 2048
             weg = start % 2048
@@ -467,19 +605,36 @@ def cd_pruefen(cue):
     return warnungen
 
 
-def cd_vorbereiten(abbild, ziel_ordner):
+def cd_vorbereiten(abbild, ziel_ordner, fortschritt=None):
     """Macht aus einem CD-Abbild etwas, das DOSBox sicher einlegen kann.
 
     - .iso / .cue: unveraendert (CUE samt BIN-Dateien kopieren)
+    - .nrg (Nero): in .iso bzw. .cue + Spurdateien umwandeln
     - .mdf mit 2448-Byte-Sektoren: Subkanal entfernen -> .bin + .cue
     - .bin/.img ohne CUE: CUE dazu erzeugen
-    Gibt den Namen der Datei zurueck, die eingelegt werden soll.
+    Gibt den Namen der Datei zurueck, die eingelegt werden soll. fortschritt(prozent) meldet den
+    Stand beim Kopieren und Umwandeln.
     """
     abbild, ziel_ordner = Path(abbild), Path(ziel_ordner)
     ziel_ordner.mkdir(parents=True, exist_ok=True)
     s = abbild.suffix.lower()
+    if s == ".nrg":
+        return nrg_umwandeln(abbild, ziel_ordner, fortschritt)
+    stand = {"fertig": 0, "gesamt": abbild.stat().st_size or 1}
+    if s == ".cue":
+        stand["gesamt"] = sum((abbild.parent / n).stat().st_size for n in cue_dateien(abbild)
+                              if (abbild.parent / n).exists()) or 1
+
+    def copy2(q, z):
+        """wie shutil.copy2, meldet aber den Fortschritt"""
+        if not fortschritt or Path(q).suffix.lower() == ".cue":
+            return shutil.copy2(q, z)
+        with open(q, "rb") as qf:
+            stand["fertig"] = _teil_kopieren(qf, z, 0, Path(q).stat().st_size, 2048, fortschritt,
+                                             stand["fertig"], stand["gesamt"])
+        shutil.copystat(q, z)
     if s == ".iso" and _rohformat(abbild)[0] == 2048:
-        shutil.copy2(abbild, ziel_ordner / abbild.name)
+        copy2(abbild, ziel_ordner / abbild.name)
         return abbild.name
     if s == ".cue":
         for name in cue_dateien(abbild):
@@ -488,19 +643,19 @@ def cd_vorbereiten(abbild, ziel_ordner):
                 treffer = [x for x in abbild.parent.iterdir() if x.name.lower() == name.lower()]
                 q = treffer[0] if treffer else q
             if q.exists():
-                shutil.copy2(q, ziel_ordner / name)
-        shutil.copy2(abbild, ziel_ordner / abbild.name)
+                copy2(q, ziel_ordner / name)
+        copy2(abbild, ziel_ordner / abbild.name)
         return abbild.name
     # Rohabbild: Sektorgroesse bestimmen
     sektor, versatz = _rohformat(abbild)
     stamm = abbild.stem
     if sektor == 2048:
-        shutil.copy2(abbild, ziel_ordner / (stamm + ".iso"))
+        copy2(abbild, ziel_ordner / (stamm + ".iso"))
         return stamm + ".iso"
     modus = "MODE2/2336" if sektor == 2336 else "MODE2/2352" if versatz == 24 else "MODE1/2352"
     if sektor == 2336 and s == ".iso":
         # „ISO“, das eigentlich ein 2336-Byte-Abbild ist: Datei behalten, passende CUE dazu
-        shutil.copy2(abbild, ziel_ordner / abbild.name)
+        copy2(abbild, ziel_ordner / abbild.name)
         (ziel_ordner / (stamm + ".cue")).write_text(
             f'FILE "{abbild.name}" BINARY\n  TRACK 01 {modus}\n    INDEX 01 00:00:00\n', encoding="utf-8")
         return stamm + ".cue"
@@ -513,7 +668,7 @@ def cd_vorbereiten(abbild, ziel_ordner):
                     break
                 z.write(b"".join(block[i:i + 2352] for i in range(0, len(block), 2448)))
     else:
-        shutil.copy2(abbild, ziel_ordner / (stamm + ".bin"))
+        copy2(abbild, ziel_ordner / (stamm + ".bin"))
     (ziel_ordner / (stamm + ".cue")).write_text(
         f'FILE "{stamm}.bin" BINARY\n  TRACK 01 {modus}\n    INDEX 01 00:00:00\n', encoding="ascii")
     return stamm + ".cue"
@@ -763,7 +918,7 @@ def analysiere(quelle, arbeit):
         zu_cue = {n.lower() for c in cues for n in cue_dateien(c)}
         for p in abbilder:
             s = p.suffix.lower()
-            if s == ".cue" or (s in (".iso", ".mdf") and p.name.lower() not in zu_cue):
+            if s == ".cue" or (s in (".iso", ".mdf", ".nrg") and p.name.lower() not in zu_cue):
                 cds.append(p)
             # alle Disketten-Endungen (ZIP mit disk1.ima ... disk4.ima, z. B. Dune II von Archive.org)
             elif s in (".bin", ".img", ".ima", ".vfd", ".flp", ".dsk") and p.name.lower() not in zu_cue:
@@ -785,6 +940,9 @@ def analysiere(quelle, arbeit):
     for c in cds:
         if c.suffix.lower() == ".cue":
             hinweise += cd_pruefen(c)
+    if any(c.suffix.lower() == ".nrg" for c in cds):
+        hinweise.append("Das ist ein Nero-Abbild (NRG). Die Dave Box wandelt es beim Hinzufügen selbst in ein "
+                        "normales CD-Abbild um – das dauert je nach Größe ein bis zwei Minuten.")
     if cds:
         try:
             cd_liste = iso_dateien(cds[0])
@@ -874,13 +1032,7 @@ def cd_name(pfad):
     """Datentraeger-Name (Volume Label) eines CD-Abbilds, z.B. 'WAR2_CD1'."""
     pfad = Path(pfad)
     try:
-        if pfad.suffix.lower() == ".cue":
-            datei, sektor, versatz = _cue_daten(pfad)
-        elif pfad.suffix.lower() == ".iso":
-            datei, sektor, versatz = pfad, *_rohformat(pfad)
-        else:
-            datei = pfad
-            sektor, versatz = _rohformat(pfad)
+        datei, sektor, versatz = _daten_quelle(pfad)
         with open(datei, "rb") as f:
             f.seek(16 * sektor + versatz)
             pvd = f.read(2048)

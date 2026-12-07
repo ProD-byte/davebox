@@ -876,6 +876,17 @@
   "Ich öffne das Freunde-Netz …": "Opening the friends network …",
   "Ich öffne die Demoszene …": "Opening the demoscene …",
   "Ich öffne „Über Dave Box“ …": "Opening “About Dave Box” …",
+  "Das ist ein Nero-Abbild (NRG). Die Dave Box wandelt es beim Hinzufügen selbst in ein normales CD-Abbild um – das dauert je nach Größe ein bis zwei Minuten.": "This is a Nero image (NRG). The Dave Box converts it into a normal CD image by itself when adding it – this takes a minute or two depending on its size.",
+  "Das ist kein CD-Abbild (CUE, ISO, BIN, NRG …).": "This is not a CD image (CUE, ISO, BIN, NRG …).",
+  "💿 CD einlegen …": "💿 Insert CD …",
+  "Ein CD-Abbild (ISO, CUE, NRG …) zum Spiel dazulegen – z. B. wenn das Spiel die CD verlangt oder die Musik davon spielt.": "Add a CD image (ISO, CUE, NRG …) to the game – e.g. if the game asks for the CD or plays its music from it.",
+  "CD einlegen": "Insert CD",
+  "Einlegen": "Insert",
+  "Am besten die CUE-Datei wählen – die BIN-Dateien kommen automatisch mit. Nero-Abbilder (NRG) wandelt die Dave Box selbst um.": "Best pick the CUE file – the BIN files come along automatically. The Dave Box converts Nero images (NRG) by itself.",
+  "Das ist ein Nero-Abbild (NRG). Ich wandle es in ein normales CD-Abbild um …": "This is a Nero image (NRG). Converting it into a normal CD image …",
+  "Ich kopiere die CD … das kann bei großen Abbildern eine Weile dauern.": "Copying the CD … this can take a while for large images.",
+  "Die CD ist eingelegt.": "The CD is inserted.",
+  "Bei ScummVM-Spielen kann keine CD eingelegt werden.": "CDs cannot be inserted for ScummVM games.",
   "♫ Soundtrack": "♫ Soundtrack",
   "Soundtrack anhören": "Listen to soundtrack",
   "Soundtrack": "Soundtrack",
@@ -883,6 +894,18 @@
   "Vorheriger Titel": "Previous track",
   "Nächster Titel": "Next track",
   "Abspielen": "Play",
+  "Auf Dave Box übertragen": "Transfer to Dave Box",
+  "Übertragen": "Transfer",
+  "Ich suche Dave Boxen im Heimnetz … (ein paar Sekunden)": "Looking for Dave Boxes in your home network … (a few seconds)",
+  "▶ Übertragen": "▶ Transfer",
+  "erst koppeln": "pair first",
+  "Gibt es schon": "Already there",
+  "Ersetzen": "Replace",
+  "Lege das Spiel auf der Dave Box ab …": "Storing the game on the Dave Box …",
+  "Verbinde mit der Dave Box …": "Connecting to the Dave Box …",
+  "Diese Dave Box ist noch nicht mit diesem PC gekoppelt. Das geht einmalig im Dave-Menü unter „Dave Box fernsteuern“.": "This Dave Box is not yet paired with this PC. Do this once in the Dave menu under “Remote-control Dave Box”.",
+  "Die Verbindung zur Dave Box ist abgebrochen.": "The connection to the Dave Box was lost.",
+  "Windows-Spiele lassen sich (noch) nicht übertragen.": "Windows games cannot be transferred (yet).",
   "Nachrüsten fehlgeschlagen": "System update failed",
   "Neustart nötig": "Restart needed",
   "System ist auf dem neuesten Stand.": "System is up to date.",
@@ -1047,6 +1070,10 @@
    "Opens the command line (Linux shell) of “$1” in a terminal window – logged in as user dave, without a password."
   ],
   [
+   "„(.+)“ ist schon auf (.+)\\. Ersetzen\\? Spielstände, die nur dort gespeichert sind, gehen dabei verloren\\.",
+   "“$1” is already on $2. Replace it? Saved games stored only there will be lost."
+  ],
+  [
    "„(.+)“ ist aus der Liste genommen\\. Die Dateien sind noch da – über „Spiel hinzufügen“ kommt es zurück\\.",
    "“$1” has been removed from the list. The files are still there – “Add game” brings it back."
   ],
@@ -1135,6 +1162,10 @@
    "Quit “$1”? Unsaved progress will be lost."
   ],
   [
+   "Wandle das Nero-Abbild \\(NRG\\) in ein CD-Abbild um …(?: (\\d+) %)?",
+   "Converting the Nero image (NRG) into a CD image … $1 %"
+  ],
+  [
    "Der PC „(.+)“ möchte die Kommandozeile dieser Dave Box öffnen\\.",
    "The PC “$1” wants to open the command line of this Dave Box."
   ],
@@ -1149,6 +1180,10 @@
   [
    "Lade (.+) herunter \\((\\d+) von (\\d+)\\) … (\\d+) MB von (\\d+) MB",
    "Downloading $1 ($2 of $3) … $4 MB of $5 MB"
+  ],
+  [
+   "Wandle Nero-Abbild \\(CD (\\d+)\\) in ein CD-Abbild um … (\\d+) %",
+   "Converting Nero image (CD $1) into a CD image … $2 %"
   ],
   [
    "Die neue CD ist eingelegt\\. Darauf sind (\\d+) Musikspuren\\.",
@@ -1183,8 +1218,24 @@
    "Turn on the memory trick (LOADFIX) for “$1”?"
   ],
   [
+   "Übertrage „(.+)“ … (\\d+) von (\\d+) MB \\(([\\d.]+) MB/s\\)",
+   "Transferring “$1” … $2 of $3 MB ($4 MB/s)"
+  ],
+  [
+   "Die CD ist eingelegt\\. Darauf sind (\\d+) Musikspuren\\.",
+   "The CD is inserted. It has $1 music tracks."
+  ],
+  [
    "Lade (.+) \\((\\d+) von (\\d+)\\) … (\\d+) MB von (\\d+) MB",
    "Downloading $1 ($2 of $3) … $4 MB of $5 MB"
+  ],
+  [
+   "Wandle Nero-Abbild \\(CD (\\d+)\\) in ein CD-Abbild um …",
+   "Converting Nero image (CD $1) into a CD image …"
+  ],
+  [
+   "„(.+)“ ist jetzt auf (.+) – (.+) in (\\d+) Dateien\\.",
+   "“$1” is now on $2 – $3 in $4 files."
   ],
   [
    "Ich suche „(.+)“ in den Spielen aus dem Internet …",
@@ -1311,6 +1362,10 @@
    "“$1”: no start program found."
   ],
   [
+   "Übertrage „(.+)“ … (\\d+) von (\\d+) MB",
+   "Transferring “$1” … $2 of $3 MB"
+  ],
+  [
    "Ich wende die Lösung auf „(.+)“ an …",
    "Applying the fix to “$1” …"
   ],
@@ -1363,6 +1418,10 @@
    "Reading floppy disk $1 of $2 …"
   ],
   [
+   "Ich übertrage „(.+)“ auf (.+) …",
+   "Transferring “$1” to $2 …"
+  ],
+  [
    "Wie bei allen Spielen \\((.+)\\)",
    "Same as all games ($1)"
   ],
@@ -1383,12 +1442,24 @@
    "Showing the info for “$1” …"
   ],
   [
+   "Auf Dave Box übertragen – (.+)",
+   "Transfer to Dave Box – $1"
+  ],
+  [
+   "Größe: (.+) in (\\d+) Dateien\\.",
+   "Size: $1 in $2 files."
+  ],
+  [
    "Lade (.+) herunter … (\\d+) MB",
    "Downloading $1 … $2 MB"
   ],
   [
    "Prüfe das Cover von „(.+?)“ …",
    "Checking the cover of “$1” …"
+  ],
+  [
+   "Kopiere die CD …(?: (\\d+) %)?",
+   "Copying the CD … $1 %"
   ],
   [
    "Neu unter 📖 Handbuch: (.+)\\.",
@@ -1557,6 +1628,10 @@
   [
    "^Angehalten: (.*)$",
    "Stopped: $1"
+  ],
+  [
+   "CD einlegen – (.+)",
+   "Insert CD – $1"
   ],
   [
    "(.+?) – Rückseite",

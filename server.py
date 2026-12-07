@@ -42,6 +42,7 @@ import scummvm_frei
 import soundtrack
 import koppeln
 import fernsteuern
+import uebertragen
 import updates
 from notausgang import Notausgang
 from padmaus import PadMaus
@@ -1375,6 +1376,28 @@ FREUNDE = freunde.FreundeNetz(ENTWICKLUNG)
 # Fernsteuern: der Pi laesst PCs nach Bestaetigung am Bildschirm zu, die Windows-App steuert Pis fern
 KOPPLUNG = None if ATTRAPPE else koppeln.Kopplung()
 FERN = fernsteuern.Fernsteuerung(DATEN) if sys.platform == "win32" else None
+# Spiele 1:1 von der Windows-App auf eine Dave Box uebertragen (Empfang laeuft auf jeder Box)
+EMPFANG = uebertragen.Empfang(DATEN, lade_spiele, speichere_spiele, lambda: STARTER.status())
+
+
+def spiel_uebertragen(sid, adresse, ersetzen=False):
+    """Windows-App: Spiel sid an die gekoppelte Dave Box unter adresse schicken (Hintergrund-Aufgabe)."""
+    if not FERN and not os.environ.get("DAVEBOX_UEBERTRAG_DIREKT"):
+        raise RuntimeError("Übertragen geht nur von der Windows-App aus.")
+    s = next((x for x in lade_spiele() if x["id"] == sid), None)
+    if not s:
+        raise RuntimeError("Spiel nicht gefunden.")
+    l = STARTER.status()
+    if l and l.get("id") == sid:
+        raise RuntimeError("Das Spiel läuft gerade – erst beenden.")
+    return Aufgabe("Auf Dave Box übertragen", lambda a: uebertragen.senden(DATEN, s, FERN, adresse, a, ersetzen)).als_dict()
+
+
+def uebertragen_info(sid):
+    s = next((x for x in lade_spiele() if x["id"] == sid), None)
+    if not s:
+        raise RuntimeError("Spiel nicht gefunden.")
+    return uebertragen.info(DATEN, s)
 LAN.weitere_ziele = FREUNDE.rundruf_ziele
 LAN.ist_freunde = FREUNDE.ist_freunde_ip
 
@@ -2219,7 +2242,15 @@ def hinzufuegen_starten(daten):
             eintrag["cds"] = []
             for i, cd in enumerate(r["cds"]):
                 a.text = f"Kopiere CD {i + 1} …"
-                datei = assistent.cd_vorbereiten(cd, CD_ORDNER / sid)
+                if Path(cd).suffix.lower() == ".nrg":
+                    text = f"Wandle Nero-Abbild (CD {i + 1}) in ein CD-Abbild um …"
+                    a.text, a.prozent = text, 0
+
+                    def melden(pz, text=text):
+                        a.prozent, a.text = pz, f"{text} {pz} %"
+                    datei = assistent.cd_vorbereiten(cd, CD_ORDNER / sid, melden)
+                else:
+                    datei = assistent.cd_vorbereiten(cd, CD_ORDNER / sid)
                 eintrag["cds"].append(f"{sid}/{datei}")
         if r["disketten"]:
             eintrag["disketten"] = []
@@ -2412,17 +2443,22 @@ def spiel_speichern(daten):
     return s
 
 
-def _cd_spiel(sid, nr):
-    """Spiel und CD-Nummer pruefen, bevor eine CD ersetzt wird."""
+def _cd_spiel(sid, nr, dazu=False):
+    """Spiel und CD-Nummer pruefen, bevor eine CD ersetzt wird. dazu=True: nr darf auch die
+    naechste freie Nummer sein (CD dazulegen, z. B. bei einem Spiel, das noch gar keine CD hat)."""
     l = STARTER.status()
     if l and l.get("id") == sid:
         raise RuntimeError("Das Spiel läuft gerade – erst beenden.")
     spiele = lade_spiele()
     s = next((x for x in spiele if x["id"] == sid), None)
-    if not s or not s.get("cds"):
+    if not s:
+        raise RuntimeError("Spiel nicht gefunden.")
+    if not s.get("cds") and not dazu:
         raise RuntimeError("Dieses Spiel hat keine CD.")
+    if s.get("engine") == "scummvm":
+        raise RuntimeError("Bei ScummVM-Spielen kann keine CD eingelegt werden.")
     nr = int(nr or 0)
-    if not 0 <= nr < len(s["cds"]):
+    if not 0 <= nr < len(s.get("cds") or []) + (1 if dazu else 0):
         raise RuntimeError("Diese CD gibt es nicht.")
     return spiele, s, nr
 
@@ -2431,14 +2467,24 @@ def cd_ersetzen(sid, nr, qid, relativ):
     """Ein CD-Abbild eines Spiels durch ein anderes ersetzen (z. B. eine vollstaendige Fassung mit allen
     Musikspuren statt einer lueckenhaften Kopie). Die neue CD kommt aus einer Quelle (Downloads, USB);
     die Dateien der alten CD werden geloescht."""
-    spiele, s, nr = _cd_spiel(sid, nr)
+    _cd_spiel(sid, nr, dazu=True)
     quelle = sicherer_pfad(finde_quelle(qid)["pfad"], relativ)
-    if not quelle.is_file() or quelle.suffix.lower() not in (".cue", ".iso", ".bin", ".img", ".mdf"):
-        raise RuntimeError("Das ist kein CD-Abbild (CUE, ISO, BIN …).")
-    _cd_einlegen(s, nr, quelle)
-    speichere_spiele(spiele)
-    return {"ok": True, "cd": s["cds"][nr],
-            "soundtrack": soundtrack.anzahl([CD_ORDNER / c for c in s["cds"]])}
+    if not quelle.is_file() or quelle.suffix.lower() not in (".cue", ".iso", ".bin", ".img", ".mdf", ".nrg"):
+        raise RuntimeError("Das ist kein CD-Abbild (CUE, ISO, BIN, NRG …).")
+    nrg = quelle.suffix.lower() == ".nrg"
+
+    def arbeit(a):
+        spiele, s, n = _cd_spiel(sid, nr, dazu=True)     # frisch laden: Liste kann sich geaendert haben
+        text = "Wandle das Nero-Abbild (NRG) in ein CD-Abbild um …" if nrg else "Kopiere die CD …"
+        a.text = text
+
+        def melden(pz):
+            a.prozent, a.text = pz, f"{text} {pz} %"
+        _cd_einlegen(s, n, quelle, melden)
+        speichere_spiele(spiele)
+        return {"ok": True, "cd": s["cds"][n], "nrg": nrg,
+                "soundtrack": soundtrack.anzahl([CD_ORDNER / c for c in s["cds"]])}
+    return Aufgabe("CD einlegen", arbeit).als_dict()
 
 
 def cd_aus_vorlage(sid, token):
@@ -2463,16 +2509,22 @@ def cd_aus_vorlage(sid, token):
             "soundtrack": soundtrack.anzahl([CD_ORDNER / c for c in s["cds"]])}
 
 
-def _cd_einlegen(s, nr, quelle):
-    """CD nr des Spiels s durch das Abbild quelle ersetzen (alte Dateien weg); speichert nicht."""
-    alt = s["cds"][nr]
-    ordner = alt.split("/")[0] if "/" in alt else (s.get("c_ordner") or sid)
+def _cd_einlegen(s, nr, quelle, fortschritt=None):
+    """CD nr des Spiels s durch das Abbild quelle ersetzen (alte Dateien weg); speichert nicht.
+    nr == Anzahl CDs: die CD kommt dazu."""
+    s.setdefault("cds", [])
     alte_dateien = []
-    alt_pfad = CD_ORDNER / alt
-    if alt_pfad.suffix.lower() == ".cue" and alt_pfad.exists():
-        alte_dateien = [alt_pfad.parent / n for n in assistent.cue_dateien(alt_pfad)]
-    alte_dateien.append(alt_pfad)
-    neu = assistent.cd_vorbereiten(quelle, CD_ORDNER / ordner)
+    if nr < len(s["cds"]):
+        alt = s["cds"][nr]
+        ordner = alt.split("/")[0] if "/" in alt else (s.get("c_ordner") or s["id"])
+        alt_pfad = CD_ORDNER / alt
+        if alt_pfad.suffix.lower() == ".cue" and alt_pfad.exists():
+            alte_dateien = [alt_pfad.parent / n for n in assistent.cue_dateien(alt_pfad)]
+        alte_dateien.append(alt_pfad)
+    else:
+        ordner = next((c.split("/")[0] for c in s["cds"] if "/" in c), None) or s["id"]
+        s["cds"].append(None)
+    neu = assistent.cd_vorbereiten(quelle, CD_ORDNER / ordner, fortschritt)
     neu_pfad = CD_ORDNER / ordner / neu
     behalten = {neu_pfad.resolve()}
     if neu_pfad.suffix.lower() == ".cue":
@@ -2646,7 +2698,7 @@ def archiv_suche(text, sammlung, seite):
         for d in docs]}
 
 
-NUTZBAR = (".zip", ".7z", ".iso", ".cue", ".img", ".ima", ".rar")
+NUTZBAR = (".zip", ".7z", ".iso", ".cue", ".img", ".ima", ".rar", ".nrg")
 HANDBUCH_WORT = re.compile(r"manual|handbuch|anleitung|instruction|guide|booklet|reference|refcard|docs?\b", re.I)
 
 
@@ -2769,7 +2821,7 @@ def _cue_zusammenfassen(aid, dateien, sonstige):
     dateien[:] = [x for x in dateien if x["name"] not in weg]
     sonstige[:] = [x for x in sonstige if x["name"] not in weg]
     # BIN/MDF ohne CUE: selbst ein CD-Abbild (die Box legt beim Einrichten eine CUE dazu)
-    for x in [x for x in sonstige if x["name"].lower().endswith((".bin", ".mdf")) and x["groesse"] > 10_000_000]:
+    for x in [x for x in sonstige if x["name"].lower().endswith((".bin", ".mdf", ".nrg")) and x["groesse"] > 10_000_000]:
         sonstige.remove(x)
         dateien.append(x)
 
@@ -4837,6 +4889,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.antwort(ki_status())
             if url.path == "/api/fernwartung":
                 return self.antwort(FERNWARTUNG.status())
+            if url.path == "/api/uebertragen":
+                return self.antwort(uebertragen_info(q.get("id")))
             if url.path == "/api/programme":
                 return self.antwort(programme_von(q.get("id")))
             if url.path == "/api/handbuecher":
@@ -4866,8 +4920,24 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         url = urlparse(self.path)
         laenge = int(self.headers.get("Content-Length") or 0)
+        if url.path == "/api/empfang/datei":           # grosse Datei: direkt auf die Platte, nicht in den Speicher
+            q = {k: v[0] for k, v in parse_qs(url.query).items()}
+            try:
+                return self.antwort(EMPFANG.datei(q.get("token"), q.get("pfad", ""), laenge, self.rfile.read))
+            except Exception as e:
+                self.close_connection = True
+                return self.antwort({"fehler": str(e)}, 400)
         try:
             daten = json.loads(self.rfile.read(laenge) or b"{}")
+            if url.path == "/api/empfang/start":
+                return self.antwort(EMPFANG.start(daten.get("eintrag"), daten.get("teile") or [], daten.get("gesamt") or 0,
+                                                 bool(daten.get("ersetzen"))))
+            if url.path == "/api/empfang/fertig":
+                return self.antwort(EMPFANG.fertig(daten.get("token")))
+            if url.path == "/api/empfang/abbrechen":
+                return self.antwort(EMPFANG.abbrechen(daten.get("token")))
+            if url.path == "/api/uebertragen":
+                return self.antwort(spiel_uebertragen(daten.get("id"), daten.get("adresse", ""), bool(daten.get("ersetzen"))))
             if url.path == "/api/gesehen":
                 return self.antwort(als_gesehen(daten.get("id")))
             if url.path == "/api/start":

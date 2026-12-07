@@ -1,0 +1,23 @@
+{
+  "texte": {
+    "Das ist ein Nero-Abbild (NRG). Die Dave Box wandelt es beim Hinzufügen selbst in ein normales CD-Abbild um – das dauert je nach Größe ein bis zwei Minuten.": "This is a Nero image (NRG). The Dave Box converts it into a normal CD image by itself when adding it – this takes a minute or two depending on its size.",
+    "Das ist kein CD-Abbild (CUE, ISO, BIN, NRG …).": "This is not a CD image (CUE, ISO, BIN, NRG …).",
+    "💿 CD einlegen …": "💿 Insert CD …",
+    "Ein CD-Abbild (ISO, CUE, NRG …) zum Spiel dazulegen – z. B. wenn das Spiel die CD verlangt oder die Musik davon spielt.": "Add a CD image (ISO, CUE, NRG …) to the game – e.g. if the game asks for the CD or plays its music from it.",
+    "CD einlegen": "Insert CD",
+    "Einlegen": "Insert",
+    "Am besten die CUE-Datei wählen – die BIN-Dateien kommen automatisch mit. Nero-Abbilder (NRG) wandelt die Dave Box selbst um.": "Best pick the CUE file – the BIN files come along automatically. The Dave Box converts Nero images (NRG) by itself.",
+    "Das ist ein Nero-Abbild (NRG). Ich wandle es in ein normales CD-Abbild um …": "This is a Nero image (NRG). Converting it into a normal CD image …",
+    "Ich kopiere die CD … das kann bei großen Abbildern eine Weile dauern.": "Copying the CD … this can take a while for large images.",
+    "Die CD ist eingelegt.": "The CD is inserted.",
+    "Bei ScummVM-Spielen kann keine CD eingelegt werden.": "CDs cannot be inserted for ScummVM games."
+  },
+  "muster": [
+    ["Wandle Nero-Abbild \\(CD (\\d+)\\) in ein CD-Abbild um … (\\d+) %", "Converting Nero image (CD $1) into a CD image … $2 %"],
+    ["Wandle Nero-Abbild \\(CD (\\d+)\\) in ein CD-Abbild um …", "Converting Nero image (CD $1) into a CD image …"],
+    ["Wandle das Nero-Abbild \\(NRG\\) in ein CD-Abbild um …(?: (\\d+) %)?", "Converting the Nero image (NRG) into a CD image … $1 %"],
+    ["Kopiere die CD …(?: (\\d+) %)?", "Copying the CD … $1 %"],
+    ["CD einlegen – (.+)", "Insert CD – $1"],
+    ["Die CD ist eingelegt\\. Darauf sind (\\d+) Musikspuren\\.", "The CD is inserted. It has $1 music tracks."]
+  ]
+}

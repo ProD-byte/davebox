@@ -756,6 +756,7 @@ function kontextMenue(e, s) {
     s.soundtrack && typeof soundtrackZeigen === "function" ? ["Soundtrack anhören", "spiele", () => soundtrackZeigen(s)] : null,
     s.archiv_id ? [istSv(s.archiv_id) ? "Download-Seite (scummvm.org)" : "Download-Seite (Archive.org)", "welt", () => archivDateiWahl({ id: s.archiv_id, titel: s.name }, s)] : null,
     s.engine !== "scummvm" && s.genre !== "Demoszene" && typeof lanEroeffnen === "function" ? ["LAN-Party eröffnen", "lan", () => lanEroeffnen(s)] : null,
+    zustand.desktop && !s.windows && typeof uebertragenFenster === "function" ? ["Auf Dave Box übertragen", "netz", () => uebertragenFenster(s)] : null,
     ["Info", "info", () => spielInfo(s)],
     ["Bearbeiten", "datei", () => bearbeiten(s.id)],
   ].filter(Boolean);
