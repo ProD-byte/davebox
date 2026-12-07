@@ -44,6 +44,7 @@ import soundtrack
 import koppeln
 import fernsteuern
 import uebertragen
+import loesungen
 import updates
 from notausgang import Notausgang
 from padmaus import PadMaus
@@ -4757,6 +4758,7 @@ def cover_pruefung_starten():
                     cover_pruefen(s)
             except Exception:
                 pass
+        loesungen_nachholen()
     threading.Thread(target=laufen, daemon=True).start()
 
 
@@ -4778,6 +4780,159 @@ def auto_cover(a, sid, notbild=None):
         scheiben_holen(sid)              # CD-/Disketten-Fotos, falls das Cover schon da war
     except Exception:
         pass
+    # Adventures: Komplettloesung im Hintergrund dazu (kann ein grosses PDF sein – nicht aufs Hinzufuegen warten)
+    threading.Thread(target=lambda: _loesung_versuchen(sid), daemon=True).start()
+
+
+# ---------------------------------------------------------------- Komplettloesungen (Adventures)
+LOESUNG_SPERRE = threading.Lock()
+LOESUNG_WIEDER = 30 * 86400          # nichts gefunden: nach 30 Tagen noch einmal suchen
+
+
+def _loesung_versuchen(sid):
+    try:
+        loesung_holen(sid)
+    except Exception as e:
+        print("Komplettlösung:", e, flush=True)
+
+
+def _ak_liste():
+    """Uebersicht von adventures-kompakt.de, 30 Tage zwischengespeichert."""
+    datei = COVER / "loesungen-ak.json"
+    if datei.exists() and time.time() - datei.stat().st_mtime < 30 * 86400:
+        return json.loads(datei.read_text(encoding="utf-8"))
+    liste = loesungen.ak_liste(_hole)
+    if liste:
+        COVER.mkdir(parents=True, exist_ok=True)
+        datei.write_text(json.dumps(liste, ensure_ascii=False), encoding="utf-8")
+    return liste
+
+
+def _loesung_merken(sid, **werte):
+    spiele = lade_spiele()
+    for x in spiele:
+        if x["id"] == sid:
+            x["loesung"] = {"geprueft": time.time(), **werte}
+            namen = handbuch.eintraege(HANDBUECHER / sid)
+            if namen:
+                x["handbuecher"] = namen
+    speichere_spiele(spiele)
+
+
+def loesung_holen(sid, nochmal=False):
+    """Komplettloesung zu einem Adventure suchen und bei den Handbuechern ablegen.
+    Reihenfolge: deutsche Web-Loesung (adventures-kompakt.de), dann Archive.org in der Sprache der Box,
+    dann in der anderen Sprache. -> Name der Datei oder None"""
+    s = next((x for x in lade_spiele() if x["id"] == sid), None)
+    if not s or not loesungen.ist_adventure(s):
+        return None
+    alt = s.get("loesung") or {}
+    if not nochmal and (alt.get("datei") or time.time() - alt.get("geprueft", 0) < LOESUNG_WIEDER):
+        return alt.get("datei")
+    with LOESUNG_SPERRE:
+        namen = list(dict.fromkeys(namen_varianten(s["name"])))
+        try:
+            for n in list(namen):
+                for en in englische_titel(n)[:2]:
+                    if en not in namen:
+                        namen.append(en)
+        except Exception:
+            pass
+        ordner = HANDBUECHER / sid
+        sp = sprache()
+        # 1. deutsch aus dem Netz (nur wenn die Box deutsch laeuft – sonst erst die englischen Hint Books)
+        def deutsch_web():
+            try:
+                treffer = loesungen.ak_finden(namen, _ak_liste(), cover_normal, cover_zahlen)
+            except Exception:
+                treffer = None
+            if not treffer:
+                return None
+            seite = loesungen.ak_holen(treffer[1], treffer[0], _hole)
+            if not seite:
+                return None
+            ordner.mkdir(parents=True, exist_ok=True)
+            titel = re.sub(r"[^\w .,!&()+-]", " ", treffer[0]).strip()
+            name = f"Komplettlösung (Deutsch) – {titel}.html"
+            (ordner / name).write_text(seite, encoding="utf-8")
+            return name, treffer[1]
+        ergebnis = deutsch_web() if sp == "de" else None
+        # 2. Archive.org (Loesungshefte, Hint Books, Text-Loesungen)
+        if not ergebnis:
+            try:
+                funde = loesungen.suchen(namen, _hole, cover_normal, cover_zahlen, sp)
+            except Exception as e:
+                print("Komplettlösung suchen:", e, flush=True)
+                return None                       # kein Netz: beim naechsten Mal noch einmal
+            for f in funde[:4]:
+                try:
+                    ergebnis = _loesung_archiv(sid, f)
+                except Exception as e:
+                    print("Komplettlösung laden:", f["id"], e, flush=True)
+                    ergebnis = None
+                if ergebnis:
+                    break
+        if not ergebnis and sp != "de":
+            ergebnis = deutsch_web()
+        if not ergebnis:
+            _loesung_merken(sid, datei=None)
+            print(f"Keine Komplettlösung gefunden: {s['name']}", flush=True)
+            return None
+        _loesung_merken(sid, datei=ergebnis[0], quelle=ergebnis[1])
+        print(f"Komplettlösung für {s['name']}: {ergebnis[0]}", flush=True)
+        return ergebnis[0]
+
+
+def _loesung_archiv(sid, fund):
+    """Loesungs-Datei(en) eines Archive.org-Eintrags laden und mit klarem Namen ablegen -> (name, quelle) oder None"""
+    dateien = loesungen.dateien(fund["id"], _hole)
+    if not dateien:
+        return None
+    ordner = HANDBUECHER / sid
+    arbeit = ARBEIT / f"_loesung_{sid}"
+    shutil.rmtree(arbeit, ignore_errors=True)
+    arbeit.mkdir(parents=True)
+    anzeige = loesungen.anzeige_name(fund)
+    gespeichert = None
+    try:
+        for name, _groesse in dateien:
+            ziel = arbeit / Path(name).name
+            with urllib.request.urlopen(urllib.request.Request(download_url(fund["id"], name), headers=KOPF),
+                                        timeout=60) as r, open(ziel, "wb") as z:
+                shutil.copyfileobj(r, z, 1 << 20)
+        geladen = sorted(p for p in arbeit.iterdir() if p.is_file())
+        # Archiv (z. B. DOTTSOLV.ZIP): auspacken, Texte/PDFs darin nehmen
+        if len(geladen) == 1 and geladen[0].suffix.lower() in assistent.ARCHIV_ENDUNGEN:
+            aus = arbeit / "_aus"
+            assistent.entpacken(geladen[0], aus)
+            geladen = sorted(p for p in aus.rglob("*") if p.is_file() and (
+                p.suffix.lower() in (".pdf", ".htm", ".html") or handbuch.ist_text(p)))
+        geladen = [p for p in geladen if p.suffix.lower() in (".pdf", ".htm", ".html") or handbuch.ist_text(p)]
+        if not geladen:
+            return None
+        ordner.mkdir(parents=True, exist_ok=True)
+        for i, p in enumerate(geladen[:6]):
+            endung = p.suffix.lower() if p.suffix.lower() in (".pdf", ".htm", ".html") else ".txt"
+            ziel = ordner / (anzeige + (f" ({i + 1})" if len(geladen) > 1 else "") + endung)
+            if endung == ".txt":
+                ziel.write_text(handbuch.text_lesen(p), encoding="utf-8")
+            else:
+                shutil.copy2(p, ziel)
+            gespeichert = gespeichert or ziel.name
+    finally:
+        shutil.rmtree(arbeit, ignore_errors=True)
+    return (gespeichert, f"https://archive.org/details/{fund['id']}") if gespeichert else None
+
+
+def loesungen_nachholen():
+    """Beim Start im Hintergrund: Adventures ohne Komplettloesung nachholen (je Spiel einmal, nichts gefunden:
+    nach 30 Tagen noch einmal)."""
+    for s in lade_spiele():
+        if loesungen.ist_adventure(s) and not (s.get("loesung") or {}).get("datei"):
+            if time.time() - (s.get("loesung") or {}).get("geprueft", 0) < LOESUNG_WIEDER:
+                continue
+            _loesung_versuchen(s["id"])
+            time.sleep(3)                     # die Quellen nicht bedraengen
 
 
 def cover_alle_starten():

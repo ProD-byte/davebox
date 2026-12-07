@@ -55,6 +55,14 @@ beides bekommt der Assistent automatisch dazu.
   (deutscher Titel, wenn es einen gibt) und sucht das echte Front-Cover. Passt etwas nicht: Bearbeiten → Name
   ändern bzw. „Cover suchen“. Einen selbst geänderten Namen lässt die Box danach in Ruhe.
 
+- Komplettlösungen: Zu jedem Adventure (Art „Abenteuer“ oder ScummVM-Spiel) holt die Box nach dem Hinzufügen von
+  selbst eine Komplettlösung – zuerst deutsch von adventures-kompakt.de, sonst Lösungshefte/Hint Books von
+  Archive.org (in der Sprache der Box, sonst englisch). Für schon vorhandene Adventures holt sie das beim Start im
+  Hintergrund nach; findet sie nichts, sucht sie nach 30 Tagen noch einmal. Die Lösung steht beim Handbuch des
+  Spiels als „Komplettlösung (Deutsch) – …“ – auch im Spiel über Pause & Handbuch (Pause-Taste oder F11).
+  Nicht für jedes Spiel gibt es eine; dann ehrlich sagen und gern selbst mit Tipps helfen, ohne gleich alles zu
+  verraten.
+
 ## Spiele weitergeben
 
 - An eine andere Dave Box schicken (Pi oder Windows-App, in jede Richtung, im selben Heimnetz oder im Freunde-Netz):
