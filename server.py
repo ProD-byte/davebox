@@ -426,7 +426,17 @@ def scummvm_programm():
     mitgeliefert = HIER / "scummvm" / ("windows/scummvm.exe" if sys.platform == "win32" else "linux/scummvm")
     if mitgeliefert.exists():
         return str(mitgeliefert)
-    return shutil.which("scummvm")
+    return programm_suchen("scummvm")
+
+
+# Debian legt Spiele-Programme (scummvm, dosbox) nach /usr/games – das steht nicht im Suchpfad des
+# Dienstes davebox.service. Deshalb dort zusaetzlich nachsehen.
+SUCHPFAD_EXTRA = os.pathsep.join(["/usr/games", "/usr/local/games"]) if sys.platform != "win32" else ""
+
+
+def programm_suchen(name):
+    pfad = os.environ.get("PATH", "") + (os.pathsep + SUCHPFAD_EXTRA if SUCHPFAD_EXTRA else "")
+    return shutil.which(name, path=pfad)
 
 
 def scummvm_ini():
@@ -594,7 +604,7 @@ def dosbox_programm():
     if mitgeliefert.exists():
         return str(mitgeliefert)
     for name in ("dosbox-staging", "dosbox"):
-        p = shutil.which(name)
+        p = programm_suchen(name)
         if p:
             return p
     return None
