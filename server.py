@@ -2217,6 +2217,44 @@ def spiel_speichern(daten):
     return s
 
 
+def cd_ersetzen(sid, nr, qid, relativ):
+    """Ein CD-Abbild eines Spiels durch ein anderes ersetzen (z. B. eine vollstaendige Fassung mit allen
+    Musikspuren statt einer lueckenhaften Kopie). Die neue CD kommt aus einer Quelle (Downloads, USB);
+    die Dateien der alten CD werden geloescht."""
+    l = STARTER.status()
+    if l and l.get("id") == sid:
+        raise RuntimeError("Das Spiel läuft gerade – erst beenden.")
+    spiele = lade_spiele()
+    s = next((x for x in spiele if x["id"] == sid), None)
+    if not s or not s.get("cds"):
+        raise RuntimeError("Dieses Spiel hat keine CD.")
+    nr = int(nr or 0)
+    if not 0 <= nr < len(s["cds"]):
+        raise RuntimeError("Diese CD gibt es nicht.")
+    quelle = sicherer_pfad(finde_quelle(qid)["pfad"], relativ)
+    if not quelle.is_file() or quelle.suffix.lower() not in (".cue", ".iso", ".bin", ".img", ".mdf"):
+        raise RuntimeError("Das ist kein CD-Abbild (CUE, ISO, BIN …).")
+    alt = s["cds"][nr]
+    ordner = alt.split("/")[0] if "/" in alt else (s.get("c_ordner") or sid)
+    alte_dateien = []
+    alt_pfad = CD_ORDNER / alt
+    if alt_pfad.suffix.lower() == ".cue" and alt_pfad.exists():
+        alte_dateien = [alt_pfad.parent / n for n in assistent.cue_dateien(alt_pfad)]
+    alte_dateien.append(alt_pfad)
+    neu = assistent.cd_vorbereiten(quelle, CD_ORDNER / ordner)
+    neu_pfad = CD_ORDNER / ordner / neu
+    behalten = {neu_pfad.resolve()}
+    if neu_pfad.suffix.lower() == ".cue":
+        behalten |= {(neu_pfad.parent / n).resolve() for n in assistent.cue_dateien(neu_pfad)}
+    for p in alte_dateien:
+        if p.exists() and p.resolve() not in behalten:
+            p.unlink()
+    s["cds"][nr] = f"{ordner}/{neu}"
+    speichere_spiele(spiele)
+    return {"ok": True, "cd": s["cds"][nr],
+            "soundtrack": soundtrack.anzahl([CD_ORDNER / c for c in s["cds"]])}
+
+
 def als_gesehen(sid):
     """Die Marke "NEU" eines Spiels entfernen (angeklickt oder gestartet)."""
     spiele = lade_spiele()
@@ -4475,6 +4513,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.antwort(startprobe(daten.get("id")) or {"ok": None})
             if url.path == "/api/cd":
                 return self.antwort(STARTER.cd_wechseln(daten.get("nr", 0)))
+            if url.path == "/api/cd/ersetzen":
+                return self.antwort(cd_ersetzen(daten.get("id"), daten.get("nr", 0), daten.get("quelle"),
+                                                daten.get("pfad", "")))
             if url.path == "/api/diskette":
                 return self.antwort(STARTER.diskette_wechseln(daten.get("nr", 0)))
             if url.path == "/api/pause":
