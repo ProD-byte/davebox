@@ -1706,6 +1706,8 @@ def analyse_starten(qid, relativ):
         for s in lade_spiele():
             if assistent.name_vorschlag(s["name"]).lower() == r["name"].lower():
                 r["hinweise"].insert(0, f"„{s['name']}“ gibt es schon in der Dave Box.")
+                r["gleich"] = {"id": s["id"], "name": s["name"], "cds": len(s.get("cds") or [])}
+                break
         if not r.get("scummvm"):
             try:
                 r["addon_von"] = addon_suchen(r)
@@ -2217,10 +2219,8 @@ def spiel_speichern(daten):
     return s
 
 
-def cd_ersetzen(sid, nr, qid, relativ):
-    """Ein CD-Abbild eines Spiels durch ein anderes ersetzen (z. B. eine vollstaendige Fassung mit allen
-    Musikspuren statt einer lueckenhaften Kopie). Die neue CD kommt aus einer Quelle (Downloads, USB);
-    die Dateien der alten CD werden geloescht."""
+def _cd_spiel(sid, nr):
+    """Spiel und CD-Nummer pruefen, bevor eine CD ersetzt wird."""
     l = STARTER.status()
     if l and l.get("id") == sid:
         raise RuntimeError("Das Spiel läuft gerade – erst beenden.")
@@ -2231,9 +2231,47 @@ def cd_ersetzen(sid, nr, qid, relativ):
     nr = int(nr or 0)
     if not 0 <= nr < len(s["cds"]):
         raise RuntimeError("Diese CD gibt es nicht.")
+    return spiele, s, nr
+
+
+def cd_ersetzen(sid, nr, qid, relativ):
+    """Ein CD-Abbild eines Spiels durch ein anderes ersetzen (z. B. eine vollstaendige Fassung mit allen
+    Musikspuren statt einer lueckenhaften Kopie). Die neue CD kommt aus einer Quelle (Downloads, USB);
+    die Dateien der alten CD werden geloescht."""
+    spiele, s, nr = _cd_spiel(sid, nr)
     quelle = sicherer_pfad(finde_quelle(qid)["pfad"], relativ)
     if not quelle.is_file() or quelle.suffix.lower() not in (".cue", ".iso", ".bin", ".img", ".mdf"):
         raise RuntimeError("Das ist kein CD-Abbild (CUE, ISO, BIN …).")
+    _cd_einlegen(s, nr, quelle)
+    speichere_spiele(spiele)
+    return {"ok": True, "cd": s["cds"][nr],
+            "soundtrack": soundtrack.anzahl([CD_ORDNER / c for c in s["cds"]])}
+
+
+def cd_aus_vorlage(sid, token):
+    """Ein fertig geladenes Spiel (Vorlage aus Archive.org) gibt es schon: statt eines zweiten Spiels nur
+    seine CDs in das vorhandene Spiel einlegen – CD 1 ersetzt CD 1 usw. Danach ist die Vorlage weg."""
+    r = ANALYSEN.get(token or "")
+    if not r or not r.get("cds"):
+        raise RuntimeError("In diesem Download ist keine CD – oder er ist nicht mehr da.")
+    spiele, s, _ = _cd_spiel(sid, 0)
+    neu = [Path(c) for c in r["cds"]][:len(s["cds"])]
+    for i, quelle in enumerate(neu):
+        if not quelle.is_file():
+            raise RuntimeError(f"Die Datei {quelle.name} fehlt – bitte noch einmal laden.")
+        _cd_einlegen(s, i, quelle)
+        speichere_spiele(spiele)
+    if r.get("download"):
+        shutil.rmtree(r["download"], ignore_errors=True)
+    shutil.rmtree(ARBEIT / token, ignore_errors=True)
+    ANALYSEN.pop(token, None)
+    Aufgabe.download_abholen(token=token)          # Download-Kachel aus dem Menue nehmen
+    return {"ok": True, "ersetzt": len(neu), "uebrig": len(r["cds"]) - len(neu),
+            "soundtrack": soundtrack.anzahl([CD_ORDNER / c for c in s["cds"]])}
+
+
+def _cd_einlegen(s, nr, quelle):
+    """CD nr des Spiels s durch das Abbild quelle ersetzen (alte Dateien weg); speichert nicht."""
     alt = s["cds"][nr]
     ordner = alt.split("/")[0] if "/" in alt else (s.get("c_ordner") or sid)
     alte_dateien = []
@@ -2250,9 +2288,6 @@ def cd_ersetzen(sid, nr, qid, relativ):
         if p.exists() and p.resolve() not in behalten:
             p.unlink()
     s["cds"][nr] = f"{ordner}/{neu}"
-    speichere_spiele(spiele)
-    return {"ok": True, "cd": s["cds"][nr],
-            "soundtrack": soundtrack.anzahl([CD_ORDNER / c for c in s["cds"]])}
 
 
 def als_gesehen(sid):
@@ -2786,8 +2821,10 @@ def archiv_laden(aid, auswahl, titel=None, handbuecher_wahl=None):
             r["vorschaubild"] = str(vorschau)
         name_berichtigen(r)
         for sp in lade_spiele():
-            if sp["name"].lower() == r["name"].lower():
+            if sp["name"].lower() == r["name"].lower() or (aid and sp.get("archiv_id") == aid):
                 r["hinweise"].insert(0, f"„{sp['name']}“ gibt es schon in der Dave Box.")
+                r["gleich"] = {"id": sp["id"], "name": sp["name"], "cds": len(sp.get("cds") or [])}
+                break
         ANALYSEN[token] = r
         return r
 
@@ -4516,6 +4553,8 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/api/cd/ersetzen":
                 return self.antwort(cd_ersetzen(daten.get("id"), daten.get("nr", 0), daten.get("quelle"),
                                                 daten.get("pfad", "")))
+            if url.path == "/api/cd/vorlage":
+                return self.antwort(cd_aus_vorlage(daten.get("id"), daten.get("token")))
             if url.path == "/api/diskette":
                 return self.antwort(STARTER.diskette_wechseln(daten.get("nr", 0)))
             if url.path == "/api/pause":

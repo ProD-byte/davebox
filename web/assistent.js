@@ -245,7 +245,36 @@ function ausAuswahl(sel, programme) {
   return programme.find(p => p.ort === ort && p.pfad === pfad) || null;
 }
 
+/** Geladenes Spiel gibt es schon in der Dave Box: CD(s) des vorhandenen Spiels ersetzen statt ein zweites anzulegen. */
+function cdErsetzenFrage(r) {
+  const g = r.gleich, n = Math.min(g.cds, r.cds.length);
+  const d = el(`<div style="display:flex;gap:20px;align-items:flex-start"><img class="sym" style="width:64px;height:64px" src="${SYMBOLE.cd}">
+    <div><p style="margin-top:0">„<b class="kein-tr"></b>“ gibt es schon in der Dave Box – mit ${g.cds === 1 ? "einer CD" : g.cds + " CDs"}.</p>
+    <p class="cd-frage-text"></p><p style="opacity:.75;margin-bottom:0">Spielstände und Einstellungen bleiben erhalten.</p></div></div>`);
+  $("b", d).textContent = g.name;
+  $(".cd-frage-text", d).textContent = n === 1
+    ? "Soll die neu geladene CD die alte ersetzen? Das hilft z. B., wenn auf der alten Kopie Musikspuren fehlen."
+    : `Sollen die ${n} neu geladenen CDs die alten ersetzen (CD 1 für CD 1 usw.)?`;
+  fenster({ titel: "CD ersetzen?", inhalt: d, breite: 820, modal: true, knoepfe: [
+    { text: n === 1 ? "💿 CD ersetzen" : "💿 CDs ersetzen", haupt: true, aktion: async () => {
+        const warte = meldung("CD ersetzen", "Ich lege die neue CD ein … das kann bei großen Abbildern eine Weile dauern.");
+        try {
+          const e = await api("/api/cd/vorlage", { id: g.id, token: r.token });
+          if (warte && warte._schliessen) warte._schliessen();
+          await ladeSpiele(); await statusHolen(); zeichneRaster();
+          klang.erfolg();
+          meldung("CD ersetzt", `${e.ersetzt === 1 ? "Die neue CD ist" : `Die ${e.ersetzt} neuen CDs sind`} in „${g.name}“ eingelegt.`
+            + (e.soundtrack ? ` Darauf sind ${e.soundtrack} Musikspuren.` : "")
+            + (e.uebrig ? ` ${e.uebrig} weitere CD${e.uebrig > 1 ? "s" : ""} im Download wurde${e.uebrig > 1 ? "n" : ""} nicht gebraucht.` : ""));
+        } catch (e) { if (warte && warte._schliessen) warte._schliessen(); meldung("CD ersetzen", e.message, true); }
+      } },
+    { text: "Als neues Spiel", aktion: () => { r._gleichGefragt = true; vorschlagFenster(r); } },
+    { text: "Abbrechen" }] });
+}
+
 function vorschlagFenster(r) {
+  // Das Spiel gibt es schon (z. B. bessere CD-Fassung von Archive.org geladen): fragen, ob nur die CD ersetzt wird
+  if (r.gleich && r.gleich.cds && r.cds.length && !r._gleichGefragt) return cdErsetzenFrage(r);
   const vorschau = { name: r.name, farbe: "#c98a12", cd: r.cds.length ? { D: 1 } : null };
   const was = { cd: "CD-Abbild", diskette: "Disketten-Abbild", archiv: "Archiv", ordner: "Ordner" }[r.art];
   const d = el(`<div class="assistent vorschlag">
