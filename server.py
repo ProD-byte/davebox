@@ -49,6 +49,9 @@ WEB = HIER / "web"
 # Spiele laufen echt im Vollbild, KI echt – aber WLAN, Bluetooth, Bildschirm, Ausschalten usw.
 # gehoeren dem Betriebssystem und bleiben Attrappe bzw. ausgeblendet.
 DESKTOP = os.environ.get("DAVEBOX_DESKTOP") == "1"
+# Test-/Entwicklungsserver am PC spielen keine Musik und keine Klaenge (sonst dudelt jede offene
+# Testseite). DAVEBOX_STUMM=1 erzwingt Stille (z. B. Test-Installation der Windows-App), =0 erlaubt Ton.
+STUMM = os.environ.get("DAVEBOX_STUMM", "1" if sys.platform == "win32" and not DESKTOP else "0") == "1"
 ATTRAPPE = DESKTOP or os.environ.get("DAVEBOX_ATTRAPPE") == "1" or sys.platform == "win32"
 ENTWICKLUNG = ATTRAPPE and not DESKTOP     # Entwicklungs-PC: Probe-Antworten statt KI, Spiele im Fenster
 VOLLBILD = not ENTWICKLUNG
@@ -4438,7 +4441,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.antwort({"laeuft": STARTER.status(), "meldung": STARTER.meldung_abholen(),
                                      "absturz": STARTER.absturz_abholen(),
                                      "auswurf": STARTER.auswurf_abholen(), "usb": usb_sticks(), "frei": freier_platz(),
-                                     "lautstaerke": Lautstaerke.lesen(), "attrappe": SIMULIERT, "desktop": DESKTOP,
+                                     "lautstaerke": Lautstaerke.lesen(), "attrappe": SIMULIERT, "desktop": DESKTOP, "stumm": STUMM,
                                      "wlan": {"da": False} if DESKTOP else WLAN.status(),
                                      "bt": {"da": False} if DESKTOP else BT.status(), "downloads": Aufgabe.downloads(),
                                      "ki_install": ki_installieren.KI.zustand(),

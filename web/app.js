@@ -55,7 +55,7 @@ const klang = (() => {
   }
 
   function ton(freq, start, dauer, { typ = "triangle", laut = 0.12, angriff = 0.006, nach = 0, filter = 0, hallAnteil = 1, pan = 0 } = {}) {
-    if (!ctx) return;
+    if (!ctx || zustand.stumm) return;
     const t = ctx.currentTime + start;
     const o = ctx.createOscillator(), g = ctx.createGain();
     o.type = typ; o.frequency.setValueAtTime(freq, t);
@@ -83,7 +83,7 @@ const klang = (() => {
     ton(freq * 4, start, 0.05, { typ: "sine", laut: laut * 0.25, angriff: 0.002, hallAnteil: 0, pan });
   }
   function rauschen(start, dauer, von, bis, laut = 0.06) {
-    if (!ctx) return;
+    if (!ctx || zustand.stumm) return;
     const t = ctx.currentTime + start;
     const buf = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * dauer), ctx.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -1201,7 +1201,9 @@ async function statusHolen() {
   zustand.attrappe = st.attrappe;
   if (st.desktop && !zustand.desktop) desktopModus();
   zustand.desktop = !!st.desktop;
-  zustand.musikHier = st.musik_hier !== false;
+  // Testseiten (Entwicklungsserver am PC, ?stumm in der Adresse): keine Musik, keine Klaenge
+  zustand.stumm = !!st.stumm || new URLSearchParams(location.search).has("stumm");
+  zustand.musikHier = st.musik_hier !== false && !zustand.stumm;
   if (!$(".fenster[data-id=ton]")) { zustand.lautstaerke = st.lautstaerke; tonSymbol(); }
   if (typeof netzLeiste === "function") netzLeiste(st);
 
