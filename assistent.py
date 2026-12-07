@@ -748,7 +748,8 @@ def analysiere(quelle, arbeit):
             s = p.suffix.lower()
             if s == ".cue" or (s in (".iso", ".mdf") and p.name.lower() not in zu_cue):
                 cds.append(p)
-            elif s in (".bin", ".img") and p.name.lower() not in zu_cue:
+            # alle Disketten-Endungen (ZIP mit disk1.ima ... disk4.ima, z. B. Dune II von Archive.org)
+            elif s in (".bin", ".img", ".ima", ".vfd", ".flp", ".dsk") and p.name.lower() not in zu_cue:
                 if ist_diskette(p):
                     disketten.append(p)
                 elif p.stat().st_size > 10_000_000:

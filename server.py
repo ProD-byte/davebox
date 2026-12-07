@@ -2395,7 +2395,7 @@ def ist_handbuch(name, groesse=0):
 
 # Was eine Datei in einem archive.org-Eintrag vermutlich ist (fuer die Vorauswahl beim Laden)
 _NEBEN = re.compile(r"cover|scan|photo|foto|box[ _-]?(art|scan|front|back)|manual|handbuch|artwork|label|poster|map\b|karte", re.I)
-_ROH = re.compile(r"(^|[_\-\s\[(])(raw|kryoflux|kfraw|flux|scp|stream)([_\-\s\])]|\.|$)", re.I)
+_ROH = re.compile(r"(^|[_\-\s\[(])(raw|kryoflux|kfraw|kfx|flux|scp|stream)([_\-\s\])]|\.|$)", re.I)
 _ABBILD = re.compile(r"(^|[_\-\s\[(])(img|ima|disk|disks|images?|dsk|floppy)([_\-\s\])]|\.|$)", re.I)
 DATEI_RANG = {"abbild": 0, "": 1, "roh": 2, "neben": 3}
 
