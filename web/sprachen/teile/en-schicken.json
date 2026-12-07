@@ -29,14 +29,40 @@
   "Das Angebot gilt nicht mehr.": "This offer isn't valid anymore.",
   "Spiele für Windows 3.11 lassen sich noch nicht schicken.": "Windows 3.11 games can't be sent yet.",
   "Diese Dave Box ist nicht mehr erreichbar – bitte neu suchen.": "This Dave Box can't be reached anymore – please search again.",
-  "Zu diesem Spiel gibt es keine Dateien zum Schicken.": "This game has no files to send."
+  "Zu diesem Spiel gibt es keine Dateien zum Schicken.": "This game has no files to send.",
+  "Version wird geladen …": "Loading version …",
+  "Stand": "Version from",
+  "prüfe auf Updates …": "checking for updates …",
+  "Update da – kommt von selbst, sobald die Box frei ist": "Update available – installs itself as soon as the box is idle",
+  "Update da – Einstellungen → Updates": "Update available – Settings → Updates",
+  "✔ neueste Version": "✔ latest version",
+  "ob es Neues gibt, ließ sich gerade nicht prüfen": "couldn't check for updates right now",
+  "Test-Kanal": "test channel"
  },
  "muster": [
-  ["An Dave Box schicken – (.+)", "Send to Dave Box – $1"],
-  ["(.+) möchte dir „(.+)“ schicken \\((.+)\\)\\.", "$1 would like to send you “$2” ($3)."],
-  ["Ich hole „(.+)“ von (.+) …", "Getting “$1” from $2 …"],
-  ["„(.+)“ von (.+) ist jetzt in deiner Spieleliste\\.", "“$1” from $2 is now in your game list."],
-  ["wird geholt … (\\d+) %", "being picked up … $1 %"],
-  ["Der Port (\\d+) ist belegt – das Schicken geht gerade nicht\\.", "Port $1 is in use – sending doesn't work right now."]
+  [
+   "An Dave Box schicken – (.+)",
+   "Send to Dave Box – $1"
+  ],
+  [
+   "(.+) möchte dir „(.+)“ schicken \\((.+)\\)\\.",
+   "$1 would like to send you “$2” ($3)."
+  ],
+  [
+   "Ich hole „(.+)“ von (.+) …",
+   "Getting “$1” from $2 …"
+  ],
+  [
+   "„(.+)“ von (.+) ist jetzt in deiner Spieleliste\\.",
+   "“$1” from $2 is now in your game list."
+  ],
+  [
+   "wird geholt … (\\d+) %",
+   "being picked up … $1 %"
+  ],
+  [
+   "Der Port (\\d+) ist belegt – das Schicken geht gerade nicht\\.",
+   "Port $1 is in use – sending doesn't work right now."
+  ]
  ]
 }

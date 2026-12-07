@@ -786,14 +786,38 @@ const MENUE_AKTIONEN = {
   bt() { btFenster(); },
   einstellungen() { einstellungenFenster(); },
   ueber() {
-    fenster({ titel: "Über Dave Box", breite: 700, inhalt:
+    const f = fenster({ titel: "Über Dave Box", breite: 700, inhalt:
       `<div style="text-align:center"><div style="display:flex;justify-content:center;margin:10px 0 24px"><div class="logo" style="font-size:64px"><span class="logo-dave">DAVE</span><span class="logo-box">BOX</span></div></div>
-       Die Spielkiste für DOS-Klassiker.<br>Version 0.1 · läuft mit DOSBox<br>
+       Die Spielkiste für DOS-Klassiker.<br><span class="ueber-version">Version wird geladen …</span><br>
        <small style="color:#5d574b">Maus, Tastatur und Gamepads (Xbox, PlayStation, 8BitDo) werden unterstützt.<br>Spiel anklicken = markieren, noch einmal = Info · ▶ oben rechts startet (Gamepad: A = Info, Start = spielen, Select = Menü, X = Bildschirmtastatur).<br>In Maus-Spielen: linker Stick = Zeiger, A = Klick, B = Rechtsklick.<br>Spiel hängt? F12 zwei Sekunden halten (Gamepad: Select + Start).</small></div>` });
+    ueberVersion(f);
   },
   neustart() { frage("Neu starten", "Soll die Dave Box neu gestartet werden?", "Neu starten", () => systemAktion("neustart")); },
   aus() { frage("Ausschalten", "Soll die Dave Box ausgeschaltet werden?", "Ausschalten", () => systemAktion("aus")); },
 };
+
+/* „Über Dave Box“: installierte Version und ob es die neueste ist (fragt GitHub) */
+async function ueberVersion(f) {
+  const z = $(".ueber-version", f);
+  const zeigen = (st, fertig) => {
+    if (!z.isConnected || !st || !st.version) return;
+    const v = st.version;
+    let status;
+    if (!fertig) status = "prüfe auf Updates …";
+    else if (st.neu && st.neu.length) status = st.app || zustand.desktop ? "Update da – kommt von selbst, sobald die Box frei ist"
+      : "Update da – Einstellungen → Updates";
+    else if (st.geprueft) status = "✔ neueste Version";
+    else status = "ob es Neues gibt, ließ sich gerade nicht prüfen";
+    z.innerHTML = "";
+    const teil = (text, roh) => { const s = document.createElement("span"); if (roh) s.className = "kein-tr"; s.textContent = text; z.appendChild(s); };
+    if (v.nummer) teil(`Version ${v.nummer}`, true); else teil("Stand");
+    teil(` ${typeof updateDatum === "function" ? updateDatum(v.datum) : v.datum} (${v.commit}) · `, true);
+    teil(status);
+    if (st.kanal && st.kanal !== "stabil") { teil(" · ", true); teil("Test-Kanal"); }
+  };
+  try { zeigen(await api("/api/update?pruefen=0"), false); } catch (e) { z.textContent = ""; return; }
+  try { zeigen(await api("/api/update?pruefen=1"), true); } catch (e) { }
+}
 
 async function coverFuerAlle() {
   const d = document.createElement("div");

@@ -106,8 +106,9 @@ Speicher-Trick (LOADFIX), Gamepad-Belegung, CDs/Disketten, „💿 CD austausche
   Downloads setzen nach Verbindungsabbruch selbst fort; bei einem Fehler zeigt die Download-Kachel, was los ist.
 - Touch trifft daneben: Einstellungen → Bildschirm → Touch kalibrieren. Bild gedreht: dort die Drehung wählen.
 - Spiel hängt: Notausgang F12 zwei Sekunden (Select + Start).
-- Updates: Einstellungen → Updates zeigt die Version und ob es Neues gibt. Einspielen nur, wenn kein Spiel läuft
-  und keine Downloads laufen; danach startet die Oberfläche neu.
+- Version und Updates: Dave-Menü → „Über Dave Box“ zeigt den installierten Stand (Datum und Kennung) und ob es die
+  neueste Version ist – auf dem Pi und in der Windows-App. Auf dem Pi zeigt Einstellungen → Updates zusätzlich, was
+  neu ist. Updates kommen von selbst, sobald kein Spiel und kein Download läuft; danach startet die Oberfläche neu.
 - Läuft nicht: Windows-95/98/XP-Spiele und alles mit DirectX – das ehrlich sagen.
 
 ## Die KI selbst
