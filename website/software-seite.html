@@ -122,7 +122,9 @@ body.admin-bar .dl-lb-x{top:50px}
 .sw-liste li{position:relative;padding-left:26px;margin:7px 0;font-size:16px}
 .sw-liste li:before{content:"✦";position:absolute;left:0;color:var(--a3)}
 .sw-text .sw-hinweis{font-size:14px;opacity:.85}
-.sw-knoepfe{margin-top:22px}
+.sw-knoepfe{margin-top:22px;display:flex;flex-wrap:wrap;gap:12px}
+.sw-knoepfe .sw-zweit{background:rgba(255,255,255,.06);border:1px solid var(--line);box-shadow:none}
+.sw-text .sw-klein{font-size:13px;opacity:.75;margin:12px 0 0}
 @media(max-width:860px){.sw-karte{grid-template-columns:1fr;padding:30px 22px;gap:28px}}
 /* Menue mit Software-Reiter: schmale Handys (steht so auch auf Startseite, Kunst, Basteln) */
 @media(max-width:440px){.dl-nav .dl-wrap{padding:0 12px}.dl-brand{font-size:12px!important;letter-spacing:.1em!important;gap:6px!important}.dl-links{gap:9px!important;font-size:13px}.dl-brand{margin-right:10px!important}.dl-rechts{gap:8px!important}.dl-lang button{padding:4px 6px!important;font-size:10px!important}}
@@ -165,10 +167,10 @@ body.admin-bar .dl-lb-x{top:50px}
           </div>
         </div>
         <div class="sw-text">
-          <div class="sw-marken"><span class="sw-marke neu">In Entwicklung</span><span class="sw-marke">Open Source · GPL-3.0</span><span class="sw-marke">Raspberry Pi 5</span></div>
+          <div class="sw-marken"><span class="sw-marke neu">In Entwicklung</span><span class="sw-marke">Open Source · GPL-3.0</span><span class="sw-marke">Raspberry Pi 5</span><span class="sw-marke">Windows 10/11</span></div>
           <h2>Dave Box</h2>
           <p class="sw-unter">Die Spielkiste für DOS-Klassiker.</p>
-          <p>Eine eigene Spielkonsolen-Oberfläche für alte PC-Spiele: einschalten, Spiel aussuchen, losspielen – mit Maus, Gamepad oder Touch, im Röhrenmonitor-Look. Die Dave Box läuft als eigenes SD-Karten-Image auf dem Raspberry Pi 5 und startet die Spiele in DOSBox Staging und ScummVM.</p>
+          <p>Eine eigene Spielkonsolen-Oberfläche für alte PC-Spiele: einschalten, Spiel aussuchen, losspielen – mit Maus, Gamepad oder Touch, im Röhrenmonitor-Look. Die Dave Box läuft als eigenes SD-Karten-Image auf dem Raspberry Pi 5 oder als Programm unter Windows und startet die Spiele in DOSBox Staging und ScummVM.</p>
           <ul class="sw-liste">
             <li>Spiele hinzufügen ohne Gefummel – ZIP, CD-Abbild oder Diskette, die Box findet alles selbst</li>
             <li>Echte Cover, Originalnamen und die „Rückseite der Packung“ zu jedem Spiel</li>
@@ -177,8 +179,10 @@ body.admin-bar .dl-lb-x{top:50px}
           </ul>
           <p class="sw-hinweis">Die Dave Box enthält keine Spiele – bitte nur eigene Spiele, Shareware oder Freeware verwenden. Das fertige SD-Image folgt.</p>
           <div class="sw-knoepfe">
-            <a class="dl-btn" href="https://github.com/ProD-byte/davebox" target="_blank" rel="noopener">Quellcode auf GitHub →</a>
+            <a class="dl-btn" href="https://github.com/ProD-byte/davebox/releases/download/windows-2026.12.07/DaveBox-Setup-2026.12.07.exe">⬇ Für Windows herunterladen</a>
+            <a class="dl-btn sw-zweit" href="https://github.com/ProD-byte/davebox" target="_blank" rel="noopener">Quellcode auf GitHub →</a>
           </div>
+          <p class="sw-klein">Windows-Beta vom 07.12.2026 · 161 MB · ohne Administratorrechte. Das Setup ist nicht signiert: Meldet Windows „Der Computer wurde durch Windows geschützt“, auf „Weitere Informationen“ und dann „Trotzdem ausführen“ klicken.</p>
         </div>
       </div>
     </div>
@@ -209,13 +213,15 @@ var D={"Spiele":["Games"],
 "In Entwicklung":["In development"],
 "Open Source · GPL-3.0":["Open source · GPL-3.0"],
 "Die Spielkiste für DOS-Klassiker.":["The game box for DOS classics."],
-"Eine eigene Spielkonsolen-Oberfläche für alte PC-Spiele: einschalten, Spiel aussuchen, losspielen – mit Maus, Gamepad oder Touch, im Röhrenmonitor-Look. Die Dave Box läuft als eigenes SD-Karten-Image auf dem Raspberry Pi 5 und startet die Spiele in DOSBox Staging und ScummVM.":["A games-console interface of its own for old PC games: switch on, pick a game, play – with mouse, gamepad or touch, in a CRT-monitor look. Dave Box runs as its own SD card image on the Raspberry Pi 5 and starts the games in DOSBox Staging and ScummVM."],
+"Eine eigene Spielkonsolen-Oberfläche für alte PC-Spiele: einschalten, Spiel aussuchen, losspielen – mit Maus, Gamepad oder Touch, im Röhrenmonitor-Look. Die Dave Box läuft als eigenes SD-Karten-Image auf dem Raspberry Pi 5 oder als Programm unter Windows und startet die Spiele in DOSBox Staging und ScummVM.":["A games-console interface of its own for old PC games: switch on, pick a game, play – with mouse, gamepad or touch, in a CRT-monitor look. Dave Box runs as its own SD card image on the Raspberry Pi 5 or as a program on Windows and starts the games in DOSBox Staging and ScummVM."],
 "Spiele hinzufügen ohne Gefummel – ZIP, CD-Abbild oder Diskette, die Box findet alles selbst":["Add games without fiddling – ZIP, CD image or floppy disk, the box figures it all out"],
 "Echte Cover, Originalnamen und die „Rückseite der Packung“ zu jedem Spiel":["Real covers, original names and the “back of the box” for every game"],
 "Pause mit Handbuch, Gamepad als Maus, LAN-Party mit Freunden":["Pause with the manual, gamepad as a mouse, LAN party with friends"],
 "Deutsch und Englisch, Updates direkt aus GitHub":["German and English, updates straight from GitHub"],
 "Die Dave Box enthält keine Spiele – bitte nur eigene Spiele, Shareware oder Freeware verwenden. Das fertige SD-Image folgt.":["Dave Box contains no games – please only use your own games, shareware or freeware. The finished SD image is coming."],
 "Quellcode auf GitHub →":["Source code on GitHub →"],
+"⬇ Für Windows herunterladen":["⬇ Download for Windows"],
+"Windows-Beta vom 07.12.2026 · 161 MB · ohne Administratorrechte. Das Setup ist nicht signiert: Meldet Windows „Der Computer wurde durch Windows geschützt“, auf „Weitere Informationen“ und dann „Trotzdem ausführen“ klicken.":["Windows beta of 7 Dec 2026 · 161 MB · no administrator rights needed. The installer is not signed: if Windows says “Windows protected your PC”, click “More info” and then “Run anyway”."],
 "· Ideen werden spielbar. © 2026":["· Ideas become playable. © 2026"],
 "Gebaut mit":["Built with"]};
 var IDX={en:0};

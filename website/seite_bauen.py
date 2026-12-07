@@ -16,8 +16,8 @@ EN = {
         "Home-made software from the lab – open on GitHub, to try out, build on and join in.",
     "In Entwicklung": "In development", "Open Source · GPL-3.0": "Open source · GPL-3.0",
     "Die Spielkiste für DOS-Klassiker.": "The game box for DOS classics.",
-    "Eine eigene Spielkonsolen-Oberfläche für alte PC-Spiele: einschalten, Spiel aussuchen, losspielen – mit Maus, Gamepad oder Touch, im Röhrenmonitor-Look. Die Dave Box läuft als eigenes SD-Karten-Image auf dem Raspberry Pi 5 und startet die Spiele in DOSBox Staging und ScummVM.":
-        "A games-console interface of its own for old PC games: switch on, pick a game, play – with mouse, gamepad or touch, in a CRT-monitor look. Dave Box runs as its own SD card image on the Raspberry Pi 5 and starts the games in DOSBox Staging and ScummVM.",
+    "Eine eigene Spielkonsolen-Oberfläche für alte PC-Spiele: einschalten, Spiel aussuchen, losspielen – mit Maus, Gamepad oder Touch, im Röhrenmonitor-Look. Die Dave Box läuft als eigenes SD-Karten-Image auf dem Raspberry Pi 5 oder als Programm unter Windows und startet die Spiele in DOSBox Staging und ScummVM.":
+        "A games-console interface of its own for old PC games: switch on, pick a game, play – with mouse, gamepad or touch, in a CRT-monitor look. Dave Box runs as its own SD card image on the Raspberry Pi 5 or as a program on Windows and starts the games in DOSBox Staging and ScummVM.",
     "Spiele hinzufügen ohne Gefummel – ZIP, CD-Abbild oder Diskette, die Box findet alles selbst":
         "Add games without fiddling – ZIP, CD image or floppy disk, the box figures it all out",
     "Echte Cover, Originalnamen und die „Rückseite der Packung“ zu jedem Spiel":
@@ -28,6 +28,9 @@ EN = {
     "Die Dave Box enthält keine Spiele – bitte nur eigene Spiele, Shareware oder Freeware verwenden. Das fertige SD-Image folgt.":
         "Dave Box contains no games – please only use your own games, shareware or freeware. The finished SD image is coming.",
     "Quellcode auf GitHub →": "Source code on GitHub →",
+    "⬇ Für Windows herunterladen": "⬇ Download for Windows",
+    "Windows-Beta vom 07.12.2026 · 161 MB · ohne Administratorrechte. Das Setup ist nicht signiert: Meldet Windows „Der Computer wurde durch Windows geschützt“, auf „Weitere Informationen“ und dann „Trotzdem ausführen“ klicken.":
+        "Windows beta of 7 Dec 2026 · 161 MB · no administrator rights needed. The installer is not signed: if Windows says “Windows protected your PC”, click “More info” and then “Run anyway”.",
     "· Ideen werden spielbar. © 2026": "· Ideas become playable. © 2026",
     "Gebaut mit": "Built with",
 }

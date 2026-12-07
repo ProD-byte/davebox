@@ -22,7 +22,9 @@
 .sw-liste li{position:relative;padding-left:26px;margin:7px 0;font-size:16px}
 .sw-liste li:before{content:"✦";position:absolute;left:0;color:var(--a3)}
 .sw-text .sw-hinweis{font-size:14px;opacity:.85}
-.sw-knoepfe{margin-top:22px}
+.sw-knoepfe{margin-top:22px;display:flex;flex-wrap:wrap;gap:12px}
+.sw-knoepfe .sw-zweit{background:rgba(255,255,255,.06);border:1px solid var(--line);box-shadow:none}
+.sw-text .sw-klein{font-size:13px;opacity:.75;margin:12px 0 0}
 @media(max-width:860px){.sw-karte{grid-template-columns:1fr;padding:30px 22px;gap:28px}}
 /* Menue mit Software-Reiter: schmale Handys (steht so auch auf Startseite, Kunst, Basteln) */
 @media(max-width:440px){.dl-nav .dl-wrap{padding:0 12px}.dl-brand{font-size:12px!important;letter-spacing:.1em!important;gap:6px!important}.dl-links{gap:9px!important;font-size:13px}.dl-brand{margin-right:10px!important}.dl-rechts{gap:8px!important}.dl-lang button{padding:4px 6px!important;font-size:10px!important}}
