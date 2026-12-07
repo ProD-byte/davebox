@@ -997,9 +997,12 @@ def baue_dosbox_conf(eintrag, befehl, mounts_extra=None, nach_ende=None, schirm=
     zyklen = TEMPO.get(eintrag.get("tempo"), eintrag.get("zyklen", "max"))
     if eintrag.get("windows"):
         zyklen = "max"
+    # Windows mit KI am Werk (fern): DOSBox im Fenster hinter der Oberflaeche – ein Vollbild-Fenster
+    # wuerde sich beim Fokusverlust minimieren, dann gaebe es kein Bild fuer die KI-Ansicht
+    vollbild = VOLLBILD and not (fern and sys.platform == "win32")
     zeilen = [
         # Am PC im Fenster (zum Zuschauen), auf der Dave Box im Vollbild
-        "[sdl]", f"fullscreen={'true' if VOLLBILD else 'false'}", "window_size=1024x768",
+        "[sdl]", f"fullscreen={'true' if vollbild else 'false'}", "window_size=1024x768",
         "[render]", f"shader={ROEHRE.get(eintrag.get('roehre') or einstellungen()['roehre'], 'crt-auto')}",
         # Touchscreen: Finger zeigt direkt auf die Stelle (seamless), sonst Maus einfangen
         "[mouse]", f"mouse_capture={'seamless' if ANZEIGE.touch_da() else 'onclick'}",

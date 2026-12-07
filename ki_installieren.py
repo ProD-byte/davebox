@@ -218,6 +218,10 @@ class Fern:
 
     def bild(self, notausgang):
         """Screenshot ueber DOSBox (Strg+F5) -> PNG-Bytes oder None."""
+        # Windows: Fensterbild im Hintergrund holen – DOSBox springt dafuer nicht nach vorn
+        daten = pause.fenster_bild(getattr(notausgang, "pid", None))
+        if daten:
+            return daten
         vorher = set(self.ordner.glob("*.png"))
         neu = []
         # auf dem Pi steht waehrenddessen die Oberflaeche vorn: DOSBox nur fuer Strg+F5 nach vorn holen

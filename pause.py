@@ -86,8 +86,45 @@ def _wlrctl():
     return sys.platform != "win32" and shutil.which("wlrctl")
 
 
+def _oberflaeche_windows():
+    """Fenster der Oberflaeche unter Windows: Edge im App-Modus heisst wie die Seite („Dave Box“),
+    im normalen Browser „Dave Box - Microsoft Edge“ o. ae."""
+    import ctypes
+    from ctypes import wintypes
+    user32 = ctypes.windll.user32
+    gefunden = []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def jedes(h, _):
+        if user32.IsWindowVisible(h) and not user32.GetWindow(h, 4):     # GW_OWNER
+            puffer = ctypes.create_unicode_buffer(256)
+            user32.GetWindowTextW(h, puffer, 256)
+            t = puffer.value
+            if t == "Dave Box" or t.startswith(("Dave Box - ", "Dave Box – ")):
+                gefunden.append(h)
+        return True
+    user32.EnumWindows(jedes, 0)
+    return user32, gefunden
+
+
 def oberflaeche_vorn():
-    """Die Dave-Box-Oberflaeche nach vorn holen (Pi/Wayland)."""
+    """Die Dave-Box-Oberflaeche nach vorn holen (Pi/Wayland; Windows: das Edge-Fenster)."""
+    if sys.platform == "win32":
+        try:
+            user32, fenster = _oberflaeche_windows()
+            if not fenster:
+                return False
+            h = fenster[0]
+            if user32.GetForegroundWindow() != h:
+                if user32.IsIconic(h):
+                    user32.ShowWindowAsync(h, 9)        # SW_RESTORE
+                # Windows laesst ein Fenster nur nach vorn, wenn kurz Alt "gedrueckt" ist
+                user32.keybd_event(0x12, 0, 0, 0)
+                user32.SetForegroundWindow(h)
+                user32.keybd_event(0x12, 0, 2, 0)
+            return True
+        except Exception:
+            return False
     return bool(_wlrctl()) and any(
         _linux_befehl("wlrctl", "toplevel", "focus", f"app_id:{a}") for a in OBERFLAECHE_IDS)
 
@@ -100,9 +137,13 @@ def spiel_vorn():
 
 class KurzVorn:
     """Spielfenster nur fuer einen echten Tastendruck nach vorn, danach wieder die Oberflaeche.
-    Echte Tasten (uinput) gehen immer an das Fenster im Vordergrund. Am PC wirkungslos."""
+    Echte Tasten gehen immer an das Fenster im Vordergrund. Pi: hier vorholen (uinput);
+    Windows: notausgang.tasten holt DOSBox selbst nach vorn, danach kommt die Oberflaeche zurueck."""
 
     def __enter__(self):
+        if sys.platform == "win32":
+            self.aktiv = bool(_oberflaeche_windows()[1])
+            return self
         self.aktiv = spiel_vorn()
         if self.aktiv:
             time.sleep(0.2)              # labwc den Fokus wechseln lassen
@@ -113,6 +154,62 @@ class KurzVorn:
             time.sleep(0.1)
             oberflaeche_vorn()
         return False
+
+
+def fenster_bild(pid):
+    """Windows: Bild vom Spielfenster holen, auch wenn es hinter der Oberflaeche liegt
+    (PrintWindow mit PW_RENDERFULLCONTENT) -> PNG-Bytes oder None. So muss DOSBox fuer die
+    Fotos der KI nicht nach vorn springen."""
+    if sys.platform != "win32" or not pid:
+        return None
+    try:
+        import ctypes
+        import io
+        from ctypes import wintypes
+        from PIL import Image
+        user32, fenster = _fenster_windows(pid)
+        if not fenster:
+            return None
+        h = fenster[0]
+        if user32.IsIconic(h):
+            return None
+        gdi32 = ctypes.windll.gdi32
+        r = wintypes.RECT()
+        user32.GetClientRect(h, ctypes.byref(r))
+        b, hoch = r.right - r.left, r.bottom - r.top
+        if b < 16 or hoch < 16:
+            return None
+        fdc = user32.GetDC(h)
+        mdc = gdi32.CreateCompatibleDC(fdc)
+        bmp = gdi32.CreateCompatibleBitmap(fdc, b, hoch)
+        alt = gdi32.SelectObject(mdc, bmp)
+        try:
+            if not user32.PrintWindow(h, mdc, 3):          # PW_CLIENTONLY | PW_RENDERFULLCONTENT
+                return None
+
+            class BMI(ctypes.Structure):
+                _fields_ = [("biSize", wintypes.DWORD), ("biWidth", wintypes.LONG), ("biHeight", wintypes.LONG),
+                            ("biPlanes", wintypes.WORD), ("biBitCount", wintypes.WORD),
+                            ("biCompression", wintypes.DWORD), ("biSizeImage", wintypes.DWORD),
+                            ("biXPelsPerMeter", wintypes.LONG), ("biYPelsPerMeter", wintypes.LONG),
+                            ("biClrUsed", wintypes.DWORD), ("biClrImportant", wintypes.DWORD)]
+            bmi = BMI(ctypes.sizeof(BMI), b, -hoch, 1, 32, 0, 0, 0, 0, 0, 0)
+            puffer = ctypes.create_string_buffer(b * hoch * 4)
+            if not gdi32.GetDIBits(mdc, bmp, 0, hoch, puffer, ctypes.byref(bmi), 0):
+                return None
+        finally:
+            gdi32.SelectObject(mdc, alt)
+            gdi32.DeleteObject(bmp)
+            gdi32.DeleteDC(mdc)
+            user32.ReleaseDC(h, fdc)
+        bild = Image.frombuffer("RGB", (b, hoch), puffer.raw, "raw", "BGRX", 0, 1)
+        if bild.getextrema() == ((0, 0), (0, 0), (0, 0)):
+            return None                                      # nichts erwischt (Grafik nicht greifbar)
+        aus = io.BytesIO()
+        bild.save(aus, "PNG")
+        return aus.getvalue()
+    except Exception:
+        return None
 
 
 def fenster_weg(pid):
