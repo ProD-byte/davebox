@@ -155,6 +155,8 @@ def _cue_daten(cue):
                 continue
             if art.endswith("/2048"):
                 return datei, 2048, 0
+            if art.endswith("/2336"):        # MODE2/2336, CDI/2336: 8 Byte Unterkopf, dann die Daten
+                return datei, 2336, 8
             return datei, 2352, 24 if art.startswith("MODE2") else 16
     return None, 0, 0
 
@@ -179,6 +181,11 @@ def _rohformat(pfad):
             zweiter = f.read(12)
             groesse = 2352 if zweiter == sync else 2448
             return groesse, 24 if kopf[15] == 2 else 16
+        # ohne Sync-Kopf: 2048 (normales ISO) oder 2336 (MODE2 ohne Sync, oft faelschlich .iso genannt)
+        for groesse, versatz in ((2048, 0), (2336, 8)):
+            f.seek(16 * groesse + versatz)
+            if f.read(6)[1:6] == b"CD001":
+                return groesse, versatz
     return 2048, 0
 
 
@@ -190,7 +197,7 @@ def iso_dateien(pfad, max_tiefe=3, max_anzahl=3000):
         if not datei or not Path(datei).exists():
             return []
     elif pfad.suffix.lower() == ".iso":
-        datei, sektor, versatz = pfad, 2048, 0
+        datei, sektor, versatz = pfad, *_rohformat(pfad)
     else:
         datei = pfad
         sektor, versatz = _rohformat(pfad)
@@ -201,7 +208,10 @@ def iso_dateien(pfad, max_tiefe=3, max_anzahl=3000):
             daten = b""
             while len(daten) < laenge:
                 f.seek(lba * sektor + versatz)
-                daten += f.read(2048)
+                stueck = f.read(2048)
+                if not stueck:          # Abbild zu kurz (abgebrochener Download)
+                    break
+                daten += stueck
                 lba += 1
             return daten[:laenge]
 
@@ -259,7 +269,7 @@ def iso_kleine_dateien(pfad, max_groesse=2 << 20, max_tiefe=2, gesamt=24 << 20, 
     if pfad.suffix.lower() == ".cue":
         datei, sektor, versatz = _cue_daten(pfad)
     elif pfad.suffix.lower() == ".iso":
-        datei, sektor, versatz = pfad, 2048, 0
+        datei, sektor, versatz = pfad, *_rohformat(pfad)
     else:
         datei = pfad
         sektor, versatz = _rohformat(pfad)
@@ -295,7 +305,7 @@ def iso_auspacken(pfad, ziel, fortschritt=None):
     if pfad.suffix.lower() == ".cue":
         datei, sektor, versatz = _cue_daten(pfad)
     elif pfad.suffix.lower() == ".iso":
-        datei, sektor, versatz = pfad, 2048, 0
+        datei, sektor, versatz = pfad, *_rohformat(pfad)
     else:
         datei = pfad
         sektor, versatz = _rohformat(pfad)
@@ -361,7 +371,7 @@ def iso_skelett(pfad, ziel, kopf=1 << 20, schwanz=64 << 10):
     if pfad.suffix.lower() == ".cue":
         datei, sektor, versatz = _cue_daten(pfad)
     elif pfad.suffix.lower() == ".iso":
-        datei, sektor, versatz = pfad, 2048, 0
+        datei, sektor, versatz = pfad, *_rohformat(pfad)
     else:
         datei = pfad
         sektor, versatz = _rohformat(pfad)
@@ -451,7 +461,8 @@ def cd_pruefen(cue):
             if indizes:
                 m, s, fr = map(int, indizes[-1])
                 sektor = (m * 60 + s) * 75 + fr
-                if sektor * 2352 > datei.stat().st_size:
+                groesse = _cue_daten(cue)[1] or 2352
+                if sektor * groesse > datei.stat().st_size:
                     warnungen.append("Das CD-Abbild ist kürzer als in der CUE angegeben – es fehlen Spuren.")
     return warnungen
 
@@ -467,7 +478,7 @@ def cd_vorbereiten(abbild, ziel_ordner):
     abbild, ziel_ordner = Path(abbild), Path(ziel_ordner)
     ziel_ordner.mkdir(parents=True, exist_ok=True)
     s = abbild.suffix.lower()
-    if s == ".iso":
+    if s == ".iso" and _rohformat(abbild)[0] == 2048:
         shutil.copy2(abbild, ziel_ordner / abbild.name)
         return abbild.name
     if s == ".cue":
@@ -486,7 +497,13 @@ def cd_vorbereiten(abbild, ziel_ordner):
     if sektor == 2048:
         shutil.copy2(abbild, ziel_ordner / (stamm + ".iso"))
         return stamm + ".iso"
-    modus = "MODE2/2352" if versatz == 24 else "MODE1/2352"
+    modus = "MODE2/2336" if sektor == 2336 else "MODE2/2352" if versatz == 24 else "MODE1/2352"
+    if sektor == 2336 and s == ".iso":
+        # „ISO“, das eigentlich ein 2336-Byte-Abbild ist: Datei behalten, passende CUE dazu
+        shutil.copy2(abbild, ziel_ordner / abbild.name)
+        (ziel_ordner / (stamm + ".cue")).write_text(
+            f'FILE "{abbild.name}" BINARY\n  TRACK 01 {modus}\n    INDEX 01 00:00:00\n', encoding="utf-8")
+        return stamm + ".cue"
     if sektor == 2448:
         # Subkanal (96 Byte je Sektor) abschneiden
         with open(abbild, "rb") as q, open(ziel_ordner / (stamm + ".bin"), "wb") as z:
@@ -860,7 +877,7 @@ def cd_name(pfad):
         if pfad.suffix.lower() == ".cue":
             datei, sektor, versatz = _cue_daten(pfad)
         elif pfad.suffix.lower() == ".iso":
-            datei, sektor, versatz = pfad, 2048, 0
+            datei, sektor, versatz = pfad, *_rohformat(pfad)
         else:
             datei = pfad
             sektor, versatz = _rohformat(pfad)
