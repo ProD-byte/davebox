@@ -3577,6 +3577,10 @@ def _lb_spiel(name):
         karten = [k for k in _lb_suche(name) if k[2] in LB_PLATTFORMEN]
     except Exception:
         return None
+    # Neuauflagen ("Remastered", "Remake") haben ein anderes Cover als das alte Spiel
+    neu_auflage = re.compile(r"\b(remaster\w*|remake)\b", re.I)
+    if not neu_auflage.search(name):
+        karten = [k for k in karten if not neu_auflage.search(k[1])]
     karten.sort(key=lambda k: LB_PLATTFORMEN[k[2]])
     # 1. Titel passt direkt (bei Gleichstand: DOS vor Windows)
     bewertet = sorted(((_passt(ziel, k[1]), -LB_PLATTFORMEN[k[2]], k) for k in karten), reverse=True)
@@ -4224,6 +4228,11 @@ def namen_varianten(n):
         r = re.sub(r"\s+[–-]\s+", " ", r)
         if r != v and r not in liste:
             liste.append(r)
+    # Untertitel ohne Trennzeichen weglassen: "Baphomets Fluch II Die Spiegel der Finsternis" -> "Baphomets Fluch II"
+    for v in list(liste):
+        m = re.match(r"^(.+?\b(?:[2-9]|II|III|IV|V|VI|VII|VIII))\b\s*[:–-]?\s+\S", v)
+        if m and m.group(1) not in liste:
+            liste.append(m.group(1))
     return liste
 
 
@@ -4275,7 +4284,38 @@ def originalname(name):
             return _titel_schoen(deutsch)
         if _passt(cover_normal(n), k[1]) >= 0.88:
             return _titel_schoen(k[1])
+        break
+    # LaunchBox kennt das Spiel nicht (oder nur als Neuauflage): deutscher Titel aus Wikidata
+    return _wikidata_deutscher_titel(name)
+
+
+def _wikidata_deutscher_titel(name):
+    """Deutscher Titel eines Spiels aus Wikidata -> Name oder None (nur bei sicherem Treffer).
+    Roemische Zahlen aus dem eigenen Namen bleiben ("Baphomets Fluch II", nicht "2")."""
+    ziel = cover_normal(name)
+    if not ziel:
         return None
+    for n in namen_varianten(name):
+        try:
+            parameter = [("action", "wbsearchentities"), ("search", n), ("language", "de"), ("uselang", "de"),
+                         ("type", "item"), ("limit", "10"), ("format", "json")]
+            treffer = json.loads(_hole("https://www.wikidata.org/w/api.php?" + urlencode(parameter), timeout=10)).get("search", [])
+        except Exception:
+            raise                         # kein Netz: spaeter noch einmal pruefen
+        for t in treffer:
+            label = t.get("label") or ""
+            beschreibung = (t.get("description") or "").lower()
+            if not label or "spiel" not in beschreibung:
+                continue
+            titel = cover_normal(label)
+            if cover_zahlen(titel) != cover_zahlen(ziel):
+                continue
+            # alle Woerter des eigenen Namens stecken im Titel, oder beide sind fast gleich
+            if not (set(ziel.split()) <= set(titel.split()) or difflib.SequenceMatcher(None, ziel, titel).ratio() >= 0.9):
+                continue
+            if re.search(r"\b(II|III|IV|VI|VII|VIII)\b", name):
+                label = re.sub(r"\b([2-8])\b", lambda m: ROEMISCH[m.group(1)], label)
+            return _titel_schoen(label)
     return None
 
 
@@ -4317,7 +4357,12 @@ def cover_kandidaten(name, engine="dos"):
     c = _archiv_cover_suchen(name)
     if neu(c):
         yield c
-    for en in englische_titel(name):
+    englisch = []
+    for n in varianten(name):                     # Langname zuerst, sonst die Kurzform ohne Untertitel
+        englisch = englische_titel(n)
+        if englisch:
+            break
+    for en in englisch:
         for n in varianten(en):
             for c in (_libretro_suchen(n, engine), _archiv_cover_suchen(n)):
                 if neu(c):
@@ -4407,6 +4452,11 @@ def cover_holen(sid, ueberschreiben=False, mindest_breite=0):
             break
         try:
             daten = _hole(c["url"], timeout=30)
+            # libretro-thumbnails: manche Cover sind Git-Verweise (Text mit dem Namen der echten Datei)
+            if len(daten) < 300 and daten.strip().endswith(b".png") and "/libretro-thumbnails/" in c["url"]:
+                ziel = daten.strip().decode("utf-8", "replace").split("/")[-1]
+                c["url"] = c["url"].rsplit("/", 1)[0] + "/" + quote(ziel)
+                daten = _hole(c["url"], timeout=30)
         except Exception:
             continue
         endung = "png" if daten[:4] == b"\x89PNG" else "jpg" if daten[:2] == b"\xff\xd8" else None
