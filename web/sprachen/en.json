@@ -915,6 +915,35 @@
   "Ich kopiere die CD … das kann bei großen Abbildern eine Weile dauern.": "Copying the CD … this can take a while for large images.",
   "Die CD ist eingelegt.": "The CD is inserted.",
   "Bei ScummVM-Spielen kann keine CD eingelegt werden.": "CDs cannot be inserted for ScummVM games.",
+  "An andere Dave Box schicken": "Send to another Dave Box",
+  "Die andere Box wird gefragt und muss es": "The other box is asked and has to",
+  "annehmen": "accept",
+  "– erst dann wird es übertragen.": "it – only then is it transferred.",
+  "an eine andere Dave Box schicken.": "to another Dave Box.",
+  "Die Windows-Firewall lässt das noch nicht durch – andere Dave Boxen sehen dich dann nicht und können das Spiel nicht abholen. Einmal freigeben (nur fürs Heimnetz):": "The Windows firewall doesn't let this through yet – other Dave Boxes can't see you and can't pick up the game. Allow it once (home network only):",
+  "Ich suche andere Dave Boxen im Netz … (ein paar Sekunden)": "Looking for other Dave Boxes on the network … (a few seconds)",
+  "Keine andere Dave Box gefunden. Ist sie an und im selben WLAN bzw. Netz?": "No other Dave Box found. Is it switched on and in the same Wi-Fi or network?",
+  "▶ Schicken": "▶ Send",
+  "Schicken": "Send",
+  "Zurückziehen": "Withdraw",
+  "wartet auf Antwort …": "waiting for an answer …",
+  "angenommen – gleich geht's los …": "accepted – starting in a moment …",
+  "✔ angekommen": "✔ arrived",
+  "✖ abgelehnt": "✖ declined",
+  "abgebrochen": "cancelled",
+  "zurückgezogen": "withdrawn",
+  "abgelaufen": "expired",
+  "Ein Spiel für dich": "A game for you",
+  "Annehmen": "Accept",
+  "Annehmen? Dann kommt es gleich in deine Spieleliste.": "Accept? Then it goes straight into your game list.",
+  "Das Spiel gibt es bei dir schon. Annehmen ersetzt es – Spielstände, die nur bei dir liegen, gehen dabei verloren.": "You already have this game. Accepting replaces it – savegames that only exist on your box will be lost.",
+  "Spiel annehmen": "Accept game",
+  "Spiel angekommen": "Game arrived",
+  "Das Angebot gibt es nicht mehr.": "This offer doesn't exist anymore.",
+  "Das Angebot gilt nicht mehr.": "This offer isn't valid anymore.",
+  "Spiele für Windows 3.11 lassen sich noch nicht schicken.": "Windows 3.11 games can't be sent yet.",
+  "Diese Dave Box ist nicht mehr erreichbar – bitte neu suchen.": "This Dave Box can't be reached anymore – please search again.",
+  "Zu diesem Spiel gibt es keine Dateien zum Schicken.": "This game has no files to send.",
   "♫ Soundtrack": "♫ Soundtrack",
   "Soundtrack anhören": "Listen to soundtrack",
   "Soundtrack": "Soundtrack",
@@ -1241,6 +1270,10 @@
    "Converting Nero image (CD $1) into a CD image … $2 %"
   ],
   [
+   "Der Port (\\d+) ist belegt – das Schicken geht gerade nicht\\.",
+   "Port $1 is in use – sending doesn't work right now."
+  ],
+  [
    "Die neue CD ist eingelegt\\. Darauf sind (\\d+) Musikspuren\\.",
    "The new CD is inserted. It has $1 music tracks."
   ],
@@ -1321,6 +1354,10 @@
    "Downloading $1 ($2 of $3) … $4 MB"
   ],
   [
+   "„(.+)“ von (.+) ist jetzt in deiner Spieleliste\\.",
+   "“$1” from $2 is now in your game list."
+  ],
+  [
    "Im Laufwerk A: (.+) \\(Klick: Diskette wechseln\\)",
    "In drive A: $1 (click: change floppy disk)"
   ],
@@ -1355,6 +1392,10 @@
   [
    "^Probe: Auf dem Bildschirm steht „(.*)“\\.$",
    "Test: the screen says “$1”."
+  ],
+  [
+   "(.+) möchte dir „(.+)“ schicken \\((.+)\\)\\.",
+   "$1 would like to send you “$2” ($3)."
   ],
   [
    "(.+) \\((Installation|Filme|Spiel|Daten)\\)",
@@ -1577,12 +1618,20 @@
    "Downloading $1 update(s) …"
   ],
   [
+   "An Dave Box schicken – (.+)",
+   "Send to Dave Box – $1"
+  ],
+  [
    "1 Spiel in deiner Sammlung",
    "1 game in your collection"
   ],
   [
    "Bluetooth: (\\d+) verbunden",
    "Bluetooth: $1 connected"
+  ],
+  [
+   "Ich hole „(.+)“ von (.+) …",
+   "Getting “$1” from $2 …"
   ],
   [
    "Weitere Adressen: ([^·]+)",
@@ -1659,6 +1708,10 @@
   [
    "Frage bei (.+) nach …",
    "Asking $1 …"
+  ],
+  [
+   "wird geholt … (\\d+) %",
+   "being picked up … $1 %"
   ],
   [
    "„(.+)“ kommt vom PC …",

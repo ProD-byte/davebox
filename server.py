@@ -1476,6 +1476,122 @@ def uebertragen_info(sid):
     if not s:
         raise RuntimeError("Spiel nicht gefunden.")
     return uebertragen.info(DATEN, s)
+
+
+# ---- Spiel an eine andere Dave Box im Netz schicken – kommt nur an, wenn die andere Box annimmt.
+# Ablauf: Wir bieten das Spiel in der Freigabe an (eigener Schluessel) und sagen der Box per Rundruf
+# Bescheid. Dort erscheint „X möchte dir … schicken“. Nimmt sie an, holt sie es sich (wie bei der LAN-Party).
+ANGEBOTE = {}      # an uns: t -> {"t","ip","port","ich","box","spiel","id","mb","zeit"}
+GESCHICKT = {}     # von uns: t -> {"an","ip","box","id","name","zeit"}
+
+
+def schicken_suchen():
+    return {"boxen": LAN.boxen_suchen(), "ich": LAN.box_name, "firewall": firewall_frei()}
+
+
+def spiel_schicken(sid, an, ip, box=None):
+    s = next((x for x in lade_spiele() if x["id"] == sid), None)
+    if not s:
+        raise RuntimeError("Spiel nicht gefunden.")
+    if s.get("windows"):
+        raise RuntimeError("Spiele für Windows 3.11 lassen sich noch nicht schicken.")
+    if not an or not lan.ip_gueltig(ip or ""):
+        raise RuntimeError("Diese Dave Box ist nicht mehr erreichbar – bitte neu suchen.")
+    a = FREIGABE.anbieten(s, FREIGABE_PORT, "127.0.0.1" if ENTWICKLUNG else "0.0.0.0")
+    GESCHICKT[a["token"]] = {"an": an, "ip": ip, "box": str(box or ip)[:60], "id": sid, "name": s["name"],
+                             "zeit": time.time()}
+    LAN.anbieten(an, ip, {"t": a["token"], "port": FREIGABE.port, "box": LAN.box_name, "spiel": s["name"],
+                          "id": sid, "engine": s.get("engine", "dos"), "mb": a["gesamt"] // 1_000_000,
+                          "dateien": len(a["liste"])})
+    return {"t": a["token"]}
+
+
+def geschickt_liste():
+    aus = []
+    for t, g in sorted(GESCHICKT.items(), key=lambda x: -x[1]["zeit"]):
+        a = FREIGABE.finden(t)
+        if not a and time.time() - g["zeit"] > 3600:
+            GESCHICKT.pop(t, None)
+            continue
+        zustand = a["zustand"] if a else "abgelaufen"
+        prozent = min(100, a["gesendet"] * 100 // max(a["gesamt"], 1)) if a else 0
+        aus.append({"t": t, "box": g["box"], "name": g["name"], "zustand": zustand, "prozent": prozent,
+                    "mb": a["gesamt"] // 1_000_000 if a else 0})
+    return aus
+
+
+def schicken_zurueckziehen(t):
+    g = GESCHICKT.get(t)
+    a = FREIGABE.zurueckziehen(t)
+    if g:
+        LAN.antworten(g["an"], g["ip"], t, "weg")
+    return {"ok": bool(a)}
+
+
+def _bei_angebot(angebot, ip, ich):
+    """Rundruf: eine andere Box moechte uns ein Spiel schicken (wird in /api/status angezeigt)."""
+    t = str(angebot.get("t") or "")
+    if not re.fullmatch(r"[0-9a-f]{8,64}", t) or not str(angebot.get("spiel") or "").strip():
+        return
+    try:
+        port = int(angebot.get("port"))
+    except (TypeError, ValueError):
+        return
+    if not 1 <= port <= 65535:
+        return
+    if t not in ANGEBOTE:
+        if len(ANGEBOTE) >= 10:                     # nicht vollmuellen lassen
+            return
+        ANGEBOTE[t] = {"t": t, "ip": ip, "port": port, "ich": ich, "box": str(angebot.get("box") or ip)[:60],
+                       "spiel": str(angebot["spiel"])[:120], "id": str(angebot.get("id") or "")[:60],
+                       "engine": str(angebot.get("engine") or "dos")[:20],
+                       "mb": int(angebot.get("mb") or 0), "zeit": time.time()}
+
+
+def _bei_antwort(d):
+    t = str(d.get("t") or "")
+    if d.get("antwort") == "nein" and t in GESCHICKT and GESCHICKT[t]["an"] == d.get("ich"):
+        FREIGABE.zurueckziehen(t, "abgelehnt")
+    if d.get("antwort") == "weg" and t in ANGEBOTE and ANGEBOTE[t]["ich"] == d.get("ich"):
+        ANGEBOTE.pop(t, None)
+
+
+LAN.bei_angebot = _bei_angebot
+LAN.bei_antwort = _bei_antwort
+LAN.desktop = DESKTOP
+
+
+def angebote_status():
+    """Angebote an uns, die noch eine Antwort brauchen (Fenster „Annehmen?“)."""
+    for t in [t for t, o in ANGEBOTE.items() if time.time() - o["zeit"] > 3600]:
+        ANGEBOTE.pop(t, None)
+    vorhanden = {s["id"] for s in lade_spiele()} if ANGEBOTE else set()
+    return [{"t": o["t"], "box": o["box"], "spiel": o["spiel"], "mb": o["mb"], "vorhanden": o["id"] in vorhanden,
+             "holen": bool(o.get("holen"))} for o in sorted(ANGEBOTE.values(), key=lambda o: o["zeit"])]
+
+
+def angebot_antworten(t, annehmen, ersetzen=False):
+    o = ANGEBOTE.get(t)
+    if not o:
+        raise RuntimeError("Das Angebot gibt es nicht mehr.")
+    if not annehmen:
+        ANGEBOTE.pop(t, None)
+        LAN.antworten(o["ich"], o["ip"], t, "nein")
+        return {"ok": True}
+    l = STARTER.status()
+    if l and l.get("id") == o["id"]:
+        raise RuntimeError("Das Spiel läuft gerade – erst beenden.")
+
+    def annehmen_lauf(a):
+        o["holen"] = True
+        try:
+            r = uebertragen.holen(EMPFANG, o["ip"], o["port"], t, o["box"], a, ersetzen)
+        finally:
+            o["holen"] = False
+        if r.get("ok"):
+            ANGEBOTE.pop(t, None)
+        return r
+    return Aufgabe("Spiel annehmen", annehmen_lauf).als_dict()
 LAN.weitere_ziele = FREUNDE.rundruf_ziele
 LAN.ist_freunde = FREUNDE.ist_freunde_ip
 
@@ -4855,7 +4971,7 @@ def update_auto_versuch():
         return
     if any(not a.fertig for a in list(Aufgabe.alle.values())):
         return                                   # Installation, Uebertragung, Holen … laeuft
-    if (EMPFANG.stand or {}).get("zustand") == "laeuft" or FREIGABE.angebot or LAN.eroeffnet:
+    if (EMPFANG.stand or {}).get("zustand") == "laeuft" or FREIGABE.angebot or FREIGABE.offen() or LAN.eroeffnet:
         return
     ruhe = ui_ruhe()
     gerade_an = time.time() - SERVER_START < 180 and ruhe is not None and \
@@ -5078,6 +5194,7 @@ class Handler(BaseHTTPRequestHandler):
                                      "ki_install": ki_installieren.KI.zustand(),
                                      "kopplung": KOPPLUNG.status() if KOPPLUNG else None,
                                      "empfang": EMPFANG.status(),
+                                     "angebote": angebote_status(),
                                      "musik_hier": musik_hier(q.get("seite"), q.get("eingabe")),
                                      "version": VERSION_JETZT, "aktualisiert": update_meldung()})
             if url.path == "/api/ki-installieren/bild":
@@ -5154,6 +5271,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.antwort(FERNWARTUNG.status())
             if url.path == "/api/uebertragen":
                 return self.antwort(uebertragen_info(q.get("id")))
+            if url.path == "/api/schicken":
+                if q.get("suchen") == "1":
+                    return self.antwort(schicken_suchen())
+                return self.antwort({"geschickt": geschickt_liste()})
             if url.path == "/api/programme":
                 return self.antwort(programme_von(q.get("id")))
             if url.path == "/api/handbuecher":
@@ -5206,6 +5327,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self.antwort(EMPFANG.fertig(daten.get("token")))
             if url.path == "/api/empfang/abbrechen":
                 return self.antwort(EMPFANG.abbrechen(daten.get("token")))
+            if url.path == "/api/schicken":
+                if daten.get("zurueck"):
+                    return self.antwort(schicken_zurueckziehen(str(daten["zurueck"])))
+                return self.antwort(spiel_schicken(daten.get("id"), str(daten.get("an") or ""),
+                                                   str(daten.get("ip") or ""), daten.get("box")))
+            if url.path == "/api/angebot":
+                return self.antwort(angebot_antworten(str(daten.get("t") or ""), bool(daten.get("annehmen")),
+                                                      bool(daten.get("ersetzen"))))
             if url.path == "/api/uebertragen":
                 return self.antwort(spiel_uebertragen(daten.get("id"), daten.get("adresse", ""), bool(daten.get("ersetzen"))))
             if url.path == "/api/gesehen":

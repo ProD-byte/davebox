@@ -40,6 +40,10 @@ class LanParty:
         self.weitere_ziele = lambda: []                  # z.B. Broadcast-Adressen der Freunde-Netze
         self.ist_freunde = lambda ip: False
         self.version = None                              # Stand der eigenen Box (Commit) – andere sehen, ob er passt
+        self.desktop = False                             # Windows-App (fuer die Anzeige bei anderen)
+        self.boxen = {}                                  # ich -> andere Dave Box, die auf "wer?" geantwortet hat
+        self.bei_angebot = lambda angebot, ip, ich: None # Spiel wird uns angeboten (server.py)
+        self.bei_antwort = lambda d: None                # Empfaenger hat abgelehnt
 
     # ------------------------------------------------------------ Hintergrund
     def starten(self):
@@ -71,6 +75,9 @@ class LanParty:
                         d = json.loads(roh.decode("utf-8"))
                     except Exception:
                         continue
+                    if d.get("dave") == 2 and d.get("ich") != self.ich:
+                        self._nachricht(d, ip)       # Box-Suche, Spiel schicken (eigene Nachrichtenart)
+                        continue
                     if d.get("dave") != 1 or d.get("ich") == self.ich:
                         continue
                     with self.sperre:
@@ -81,13 +88,19 @@ class LanParty:
             except OSError:
                 time.sleep(3)                          # Netz weg / Port belegt: spaeter nochmal
 
-    def _senden(self, nachricht):
+    def _senden(self, nachricht, an_ip=None):
+        """Rundruf ins Netz (und in die Freunde-Netze) – oder gezielt an eine Box (an_ip)."""
         roh = json.dumps(nachricht).encode("utf-8")
-        ziele = [GRUPPE] if self.nur_lokal else ["255.255.255.255"]
-        try:
-            ziele += [z for z in self.weitere_ziele() if z not in ziele]
-        except Exception:
-            pass
+        if self.nur_lokal:
+            ziele = [GRUPPE]               # am PC hoeren alle Test-Server auf derselben Gruppe
+        elif an_ip:
+            ziele = [an_ip]
+        else:
+            ziele = ["255.255.255.255"]
+            try:
+                ziele += [z for z in self.weitere_ziele() if z not in ziele]
+            except Exception:
+                pass
         s = self._socket()
         if self.nur_lokal:
             s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_IF, socket.inet_aton("127.0.0.1"))
@@ -110,6 +123,56 @@ class LanParty:
                               "fassung": e.get("fassung"), "holen": e.get("holen"),
                               "version": self.version})
             time.sleep(2)
+
+    # ------------------------------------------------------------ Andere Boxen finden, Spiele schicken
+    # Eigene Nachrichtenart ("dave": 2), damit aeltere Boxen sie nicht fuer offene Spiele halten:
+    #   {"frage": "wer"}              -> jede Box antwortet {"da": 1, "box": Name, "an": Fragender}
+    #   {"angebot": {...}, "an": ich} -> „Box X moechte dir ein Spiel schicken“ (nur die gemeinte Box)
+    #   {"antwort": "nein", "t": ..}  -> der Empfaenger hat abgelehnt
+    def _nachricht(self, d, ip):
+        if d.get("an") and d.get("an") != self.ich:
+            return
+        if d.get("frage") == "wer":
+            self._senden({"dave": 2, "ich": self.ich, "box": self.box_name, "da": 1, "an": d.get("ich"),
+                          "version": self.version, "desktop": self.desktop}, ip)
+        if d.get("da") or d.get("frage") == "wer":
+            with self.sperre:
+                self.boxen[d["ich"]] = {"ich": d["ich"], "box": str(d.get("box") or ip)[:60], "ip": ip,
+                                        "desktop": bool(d.get("desktop")), "zuletzt": time.time(),
+                                        "freunde": bool(self.ist_freunde(ip))}
+        if isinstance(d.get("angebot"), dict) and d.get("an") == self.ich:
+            try:
+                self.bei_angebot(d["angebot"], ip, d["ich"])
+            except Exception:
+                pass
+        if d.get("antwort") and d.get("an") == self.ich:
+            try:
+                self.bei_antwort(d)
+            except Exception:
+                pass
+
+    def boxen_suchen(self, warten=1.5):
+        """Andere Dave Boxen im Netz (und in den Freunde-Netzen) -> [{"ich","box","ip",...}]"""
+        self.starten()
+        frage = {"dave": 2, "ich": self.ich, "box": self.box_name, "frage": "wer",
+                 "version": self.version, "desktop": self.desktop}
+        self._senden(frage)
+        time.sleep(warten / 2)
+        self._senden(frage)                 # UDP kann verloren gehen
+        time.sleep(warten / 2)
+        with self.sperre:
+            jetzt = time.time()
+            return sorted((dict(b) for b in self.boxen.values() if jetzt - b["zuletzt"] < 30),
+                          key=lambda b: b["box"].lower())
+
+    def anbieten(self, an, ip, angebot):
+        """Angebot an genau eine Box (dreimal, falls ein Paket verloren geht)."""
+        for _ in range(3):
+            self._senden({"dave": 2, "ich": self.ich, "box": self.box_name, "an": an, "angebot": angebot}, ip)
+            time.sleep(0.2)
+
+    def antworten(self, an, ip, t, antwort):
+        self._senden({"dave": 2, "ich": self.ich, "box": self.box_name, "an": an, "antwort": antwort, "t": t}, ip)
 
     # ------------------------------------------------------------ Steuerung
     def eroeffnen(self, eintrag, fassung=None, holen=None):

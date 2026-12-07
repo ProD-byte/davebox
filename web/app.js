@@ -757,6 +757,7 @@ function kontextMenue(e, s) {
     s.archiv_id ? [istSv(s.archiv_id) ? "Download-Seite (scummvm.org)" : "Download-Seite (Archive.org)", "welt", () => archivDateiWahl({ id: s.archiv_id, titel: s.name }, s)] : null,
     s.engine !== "scummvm" && s.genre !== "Demoszene" && typeof lanEroeffnen === "function" ? ["LAN-Party eröffnen", "lan", () => lanEroeffnen(s)] : null,
     zustand.desktop && !s.windows && typeof uebertragenFenster === "function" ? ["Auf Dave Box übertragen", "netz", () => uebertragenFenster(s)] : null,
+    !s.windows && s.status !== "installieren" && typeof schickenFenster === "function" ? ["An andere Dave Box schicken", "netz", () => schickenFenster(s)] : null,
     ["Info", "info", () => spielInfo(s)],
     ["Bearbeiten", "datei", () => bearbeiten(s.id)],
   ].filter(Boolean);
@@ -1221,6 +1222,7 @@ async function statusHolen() {
   if (typeof kiInstallStatus === "function" && (st.ki_install || kiInstallLetzt)) kiInstallStatus(st.ki_install);
   if (typeof kopplungAnzeigen === "function") kopplungAnzeigen(st.kopplung);     // Pi: „Diesen PC zulassen?“
   if (typeof empfangAnzeigen === "function") empfangAnzeigen(st.empfang);        // Pi: Spiel kommt vom PC
+  if (typeof angeboteAnzeigen === "function") angeboteAnzeigen(st.angebote);     // andere Box schickt ein Spiel
   // Server hat sich aktualisiert (auch automatisch): Oberflaeche neu laden, damit sie zum neuen Code passt
   if (st.version) {
     if (zustand.version && zustand.version !== st.version && !st.laeuft) { location.reload(); return; }

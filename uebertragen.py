@@ -388,21 +388,29 @@ FREIGABE_PORT = 21215
 
 
 class Freigabe:
+    """Nur-lesender Abholdienst im Heimnetz. Jedes Angebot hat einen eigenen Schluessel:
+    das Spiel der LAN-Party (solange sie offen ist) und Spiele, die man einer anderen Box schickt."""
+
     def __init__(self, daten):
         self.daten = Path(daten)
         self.server = None
-        self.angebot = None          # {"token", "eintrag", "liste", "teile", "gesamt"}
+        self.port = None
+        self.angebot = None          # das der LAN-Party: {"token", "eintrag", "liste", "teile", "gesamt"}
+        self.angebote = {}           # token -> Angebot (LAN-Party und geschickte Spiele)
+        self.sperre = threading.Lock()
 
-    def starten(self, eintrag, port=FREIGABE_PORT, host="0.0.0.0"):
-        self.stoppen()
-        if eintrag.get("windows") or eintrag.get("engine") == "scummvm":
-            return None
+    def _angebot(self, eintrag):
         t = teile(self.daten, eintrag)
         liste = dateien(self.daten, t)
         if not liste:
             return None
-        self.angebot = {"token": secrets.token_hex(12), "eintrag": {k: v for k, v in eintrag.items() if k != "neu"},
-                        "teile": t, "liste": liste, "gesamt": sum(g for _, g in liste)}
+        return {"token": secrets.token_hex(12), "eintrag": {k: v for k, v in eintrag.items() if k != "neu"},
+                "teile": t, "liste": liste, "gesamt": sum(g for _, g in liste),
+                "zeit": time.time(), "zustand": "wartet", "gesendet": 0}
+
+    def _server(self, port, host):
+        if self.server:
+            return True
         from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
         freigabe = self
 
@@ -421,14 +429,25 @@ class Freigabe:
             def do_GET(self):
                 u = urllib.parse.urlparse(self.path)
                 q = dict(urllib.parse.parse_qsl(u.query))
-                a = freigabe.angebot
-                if not a or not secrets.compare_digest(q.get("t", ""), a["token"]):
-                    return self._json({"fehler": "Diese Party ist nicht mehr offen."}, 403)
+                a = freigabe.finden(q.get("t", ""))
+                if a and a is not freigabe.angebot and (a["zustand"] in ("abgelehnt", "zurueckgezogen", "fertig")
+                                                        or time.time() - a["zeit"] > 3600):
+                    a = None                 # geschicktes Spiel: nur einmal und nur, solange das Angebot gilt
+                if not a:
+                    return self._json({"fehler": "Das Angebot gilt nicht mehr."}, 403)
                 if u.path == "/dave/info":
+                    if a["zustand"] == "wartet":
+                        a["zustand"] = "angenommen"
                     return self._json({"eintrag": a["eintrag"], "teile": a["teile"], "gesamt": a["gesamt"],
                                        "dateien": len(a["liste"])})
                 if u.path == "/dave/paket":
-                    laenge, strom, _ = paket_strom(freigabe.daten, a["liste"], lambda n: None)
+                    a["gesendet"] = 0
+
+                    def melden(n):
+                        a["gesendet"] += n
+                        a["zeit"] = time.time()
+                    laenge, strom, _ = paket_strom(freigabe.daten, a["liste"], melden)
+                    a["zustand"] = "laeuft"
                     self.send_response(200)
                     self.send_header("Content-Type", "application/octet-stream")
                     self.send_header("Content-Length", str(laenge))
@@ -436,23 +455,82 @@ class Freigabe:
                     try:
                         for block in strom:
                             self.wfile.write(block)
+                        a["zustand"] = "fertig"
+                        a["gesendet"] = a["gesamt"]
                     except (OSError, RuntimeError):
+                        a["zustand"] = "abgebrochen"
                         self.close_connection = True
+                    a["zeit"] = time.time()
                     return
                 return self._json({"fehler": "Unbekannt."}, 404)
 
         try:
             self.server = ThreadingHTTPServer((host, port), H)
         except OSError:
-            self.angebot = None
-            return None
+            return False
+        self.port = port
         self.server.daemon_threads = True
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
-        return {"port": port, "t": self.angebot["token"]}
+        return True
+
+    def finden(self, token):
+        with self.sperre:
+            for tok, a in self.angebote.items():
+                if secrets.compare_digest(str(token), tok):
+                    return a
+        return None
+
+    def starten(self, eintrag, port=FREIGABE_PORT, host="0.0.0.0"):
+        """LAN-Party: genau das eroeffnete Spiel zum Holen anbieten (ersetzt das vorige Party-Angebot)."""
+        self.stoppen()
+        if eintrag.get("windows") or eintrag.get("engine") == "scummvm":
+            return None
+        a = self._angebot(eintrag)
+        if not a or not self._server(port, host):
+            return None
+        with self.sperre:
+            self.angebote[a["token"]] = a
+        self.angebot = a
+        return {"port": self.port, "t": a["token"]}
+
+    def anbieten(self, eintrag, port=FREIGABE_PORT, host="0.0.0.0"):
+        """Spiel schicken: Angebot fuer eine andere Box -> Angebot (mit "token") oder None."""
+        a = self._angebot(eintrag)
+        if not a:
+            raise RuntimeError("Zu diesem Spiel gibt es keine Dateien zum Schicken.")
+        if not self._server(port, host):
+            raise RuntimeError(f"Der Port {port} ist belegt – das Schicken geht gerade nicht.")
+        with self.sperre:
+            # alte Angebote wegraeumen (erledigt oder eine Stunde unbeantwortet)
+            for tok, x in list(self.angebote.items()):
+                if x is not self.angebot and time.time() - x["zeit"] > (600 if x["zustand"] in ("fertig", "abgelehnt", "abgebrochen") else 3600):
+                    self.angebote.pop(tok)
+            self.angebote[a["token"]] = a
+        return a
+
+    def zurueckziehen(self, token, zustand="zurueckgezogen"):
+        a = self.finden(token)
+        if a and a["zustand"] in ("wartet", "angenommen"):
+            a["zustand"] = zustand
+            a["zeit"] = time.time()
+        return a
+
+    def offen(self):
+        """True, solange ein Angebot noch abgeholt werden koennte (dann kein Update einspielen)."""
+        with self.sperre:
+            return any(a["zustand"] in ("wartet", "angenommen", "laeuft") and time.time() - a["zeit"] < 3600
+                       for a in self.angebote.values())
 
     def stoppen(self):
-        s, self.server, self.angebot = self.server, None, None
-        if s:
+        """LAN-Party zu: deren Angebot zurueckziehen; der Dienst laeuft weiter, solange andere Angebote offen sind."""
+        a, self.angebot = self.angebot, None
+        if a:
+            with self.sperre:
+                self.angebote.pop(a["token"], None)
+        with self.sperre:
+            leer = not self.angebote
+        if leer and self.server:
+            s, self.server, self.port = self.server, None, None
             threading.Thread(target=lambda: (s.shutdown(), s.server_close()), daemon=True).start()
 
 
