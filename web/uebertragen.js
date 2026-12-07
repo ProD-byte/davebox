@@ -67,3 +67,40 @@ async function uebertragenStarten(s, box, ersetzen) {
   klang.erfolg && klang.erfolg();
   meldung("Übertragen", `„${s.name}“ ist jetzt auf ${box.name}${r.ersetzt ? " (ersetzt)" : ""} – ${mb(r.mb * 1e6)} in ${r.dateien} Dateien.`);
 }
+
+/* ---------- Dave Box: ein Spiel kommt vom PC an (Fenster mit Prozent) ---------- */
+let empfangOffen = null;       // id der angezeigten Uebertragung
+const empfangErledigt = new Set();
+
+function empfangAnzeigen(e) {
+  let f = $('.fenster[data-id="empfang"]');
+  if (!e || empfangErledigt.has(e.id)) {
+    if (f && empfangOffen && (!e || e.id !== empfangOffen)) { f._schliessen(); empfangOffen = null; }
+    return;
+  }
+  if (!f || empfangOffen !== e.id) {
+    if (f) f._schliessen();
+    const d = el(`<div><div class="gross-text"></div><div class="balken"><div></div></div><div class="balken-text"></div></div>`);
+    f = fenster({ titel: "Spiel wird übertragen", inhalt: d, breite: 820, id: "empfang", knoepfe: [] });
+    empfangOffen = e.id;
+    klang.auf && klang.auf();
+  }
+  const kopf = $(".gross-text", f), balken = $(".balken div", f), text = $(".balken-text", f);
+  if (e.zustand === "laeuft") {
+    kopf.textContent = e.von ? `„${e.name}“ kommt vom PC „${e.von}“ …` : `„${e.name}“ kommt vom PC …`;
+    balken.style.width = e.prozent + "%";
+    text.textContent = `${e.prozent} % – ${e.mb} von ${e.gesamt_mb} MB`;
+    return;
+  }
+  // fertig oder abgebrochen: Fenster mit OK, Spieleliste neu laden
+  empfangErledigt.add(e.id);
+  empfangOffen = null;
+  f._schliessen();
+  if (e.zustand === "fertig") {
+    klang.erfolg && klang.erfolg();
+    ladeSpiele();
+    meldung("Spiel übertragen", `„${e.name}“ ist angekommen und steht jetzt in der Spieleliste.`);
+  } else {
+    meldung("Spiel übertragen", `Die Übertragung von „${e.name}“ wurde abgebrochen.`, true);
+  }
+}

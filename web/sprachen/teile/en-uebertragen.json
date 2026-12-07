@@ -11,15 +11,58 @@
     "Verbinde mit der Dave Box …": "Connecting to the Dave Box …",
     "Diese Dave Box ist noch nicht mit diesem PC gekoppelt. Das geht einmalig im Dave-Menü unter „Dave Box fernsteuern“.": "This Dave Box is not yet paired with this PC. Do this once in the Dave menu under “Remote-control Dave Box”.",
     "Die Verbindung zur Dave Box ist abgebrochen.": "The connection to the Dave Box was lost.",
-    "Windows-Spiele lassen sich (noch) nicht übertragen.": "Windows games cannot be transferred (yet)."
+    "Windows-Spiele lassen sich (noch) nicht übertragen.": "Windows games cannot be transferred (yet).",
+    "Spiel wird übertragen": "Game is being transferred",
+    "Spiel übertragen": "Game transfer"
   },
   "muster": [
-    ["Auf Dave Box übertragen – (.+)", "Transfer to Dave Box – $1"],
-    ["Übertrage „(.+)“ … (\\d+) von (\\d+) MB \\(([\\d.]+) MB/s\\)", "Transferring “$1” … $2 of $3 MB ($4 MB/s)"],
-    ["Übertrage „(.+)“ … (\\d+) von (\\d+) MB", "Transferring “$1” … $2 of $3 MB"],
-    ["Ich übertrage „(.+)“ auf (.+) …", "Transferring “$1” to $2 …"],
-    ["Größe: (.+) in (\\d+) Dateien\\.", "Size: $1 in $2 files."],
-    ["„(.+)“ ist jetzt auf (.+) – (.+) in (\\d+) Dateien\\.", "“$1” is now on $2 – $3 in $4 files."],
-    ["„(.+)“ ist schon auf (.+)\\. Ersetzen\\? Spielstände, die nur dort gespeichert sind, gehen dabei verloren\\.", "“$1” is already on $2. Replace it? Saved games stored only there will be lost."]
+    [
+      "Auf Dave Box übertragen – (.+)",
+      "Transfer to Dave Box – $1"
+    ],
+    [
+      "Übertrage „(.+)“ … (\\d+) von (\\d+) MB \\(([\\d.]+) MB/s\\)",
+      "Transferring “$1” … $2 of $3 MB ($4 MB/s)"
+    ],
+    [
+      "Übertrage „(.+)“ … (\\d+) von (\\d+) MB",
+      "Transferring “$1” … $2 of $3 MB"
+    ],
+    [
+      "Ich übertrage „(.+)“ auf (.+) …",
+      "Transferring “$1” to $2 …"
+    ],
+    [
+      "Größe: (.+) in (\\d+) Dateien\\.",
+      "Size: $1 in $2 files."
+    ],
+    [
+      "„(.+)“ ist jetzt auf (.+) – (.+) in (\\d+) Dateien\\.",
+      "“$1” is now on $2 – $3 in $4 files."
+    ],
+    [
+      "„(.+)“ ist schon auf (.+)\\. Ersetzen\\? Spielstände, die nur dort gespeichert sind, gehen dabei verloren\\.",
+      "“$1” is already on $2. Replace it? Saved games stored only there will be lost."
+    ],
+    [
+      "„(.+)“ kommt vom PC „(.+)“ …",
+      "“$1” is coming from PC “$2” …"
+    ],
+    [
+      "„(.+)“ kommt vom PC …",
+      "“$1” is coming from the PC …"
+    ],
+    [
+      "(\\d+) % – (\\d+) von (\\d+) MB",
+      "$1 % – $2 of $3 MB"
+    ],
+    [
+      "„(.+)“ ist angekommen und steht jetzt in der Spieleliste\\.",
+      "“$1” has arrived and is now in the game list."
+    ],
+    [
+      "Die Übertragung von „(.+)“ wurde abgebrochen\\.",
+      "The transfer of “$1” was cancelled."
+    ]
   ]
 }

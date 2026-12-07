@@ -906,6 +906,8 @@
   "Diese Dave Box ist noch nicht mit diesem PC gekoppelt. Das geht einmalig im Dave-Menü unter „Dave Box fernsteuern“.": "This Dave Box is not yet paired with this PC. Do this once in the Dave menu under “Remote-control Dave Box”.",
   "Die Verbindung zur Dave Box ist abgebrochen.": "The connection to the Dave Box was lost.",
   "Windows-Spiele lassen sich (noch) nicht übertragen.": "Windows games cannot be transferred (yet).",
+  "Spiel wird übertragen": "Game is being transferred",
+  "Spiel übertragen": "Game transfer",
   "Nachrüsten fehlgeschlagen": "System update failed",
   "Neustart nötig": "Restart needed",
   "System ist auf dem neuesten Stand.": "System is up to date.",
@@ -1198,6 +1200,10 @@
    "Dave Box is up to date (version $1)."
   ],
   [
+   "„(.+)“ ist angekommen und steht jetzt in der Spieleliste\\.",
+   "“$1” has arrived and is now in the game list."
+  ],
+  [
    "Zum Auspacken von (.+)-Dateien fehlt das Programm 7-Zip\\.",
    "The 7-Zip program needed to unpack $1 files is missing."
   ],
@@ -1260,6 +1266,10 @@
   [
    "Startprogramm von Archive\\.org übernommen: (.+)",
    "Start program taken from Archive.org: $1"
+  ],
+  [
+   "Die Übertragung von „(.+)“ wurde abgebrochen\\.",
+   "The transfer of “$1” was cancelled."
   ],
   [
    "^Schrittgrenze erreicht \\((\\d+) Schritte\\)\\.$",
@@ -1482,6 +1492,14 @@
    "That didn't work: $1"
   ],
   [
+   "„(.+)“ kommt vom PC „(.+)“ …",
+   "“$1” is coming from PC “$2” …"
+  ],
+  [
+   "(\\d+) % – (\\d+) von (\\d+) MB",
+   "$1 % – $2 of $3 MB"
+  ],
+  [
    "Gefunden: „(.+)“ \\((.+)\\)\\.",
    "Found: “$1” ($2)."
   ],
@@ -1568,6 +1586,10 @@
   [
    "Noch (\\d+) Sekunden\\.",
    "$1 seconds left."
+  ],
+  [
+   "„(.+)“ kommt vom PC …",
+   "“$1” is coming from the PC …"
   ],
   [
    "Lade (.+) … (\\d+) MB",

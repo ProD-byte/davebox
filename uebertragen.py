@@ -17,6 +17,7 @@ import json
 import os
 import secrets
 import shutil
+import socket
 import subprocess
 import sys
 import threading
@@ -105,8 +106,21 @@ class Empfang:
         self.lade, self.speichere, self.laeuft = lade_spiele, speichere_spiele, laeuft
         self.offen = {}                 # token -> {eintrag, teile, zeit}
         self.sperre = threading.Lock()
+        self.stand = None               # fuer die Anzeige auf der Box: was kommt gerade an?
 
-    def start(self, eintrag, teile_liste, gesamt, ersetzen=False):
+    def status(self):
+        """Laufende (oder gerade beendete) Uebertragung fuer /api/status -> Fenster auf der Box."""
+        s = self.stand
+        if not s:
+            return None
+        alter = time.time() - s["zeit"]
+        if (s["zustand"] == "laeuft" and alter > 120) or (s["zustand"] != "laeuft" and alter > 20):
+            return None                 # Sender weg oder schon eine Weile fertig
+        return {"id": s["token"], "name": s["name"], "von": s["von"], "zustand": s["zustand"],
+                "prozent": min(100, s["fertig"] * 100 // max(s["gesamt"], 1)) if s["zustand"] == "laeuft" else 100,
+                "mb": s["fertig"] // 1_000_000, "gesamt_mb": s["gesamt"] // 1_000_000}
+
+    def start(self, eintrag, teile_liste, gesamt, ersetzen=False, von=""):
         if not isinstance(eintrag, dict) or not eintrag.get("id") or not eintrag.get("name"):
             raise RuntimeError("Kein gültiges Spiel.")
         for t in teile_liste:
@@ -129,6 +143,8 @@ class Empfang:
             token = secrets.token_hex(8)
             self.offen[token] = {"eintrag": eintrag, "teile": list(teile_liste), "zeit": time.time()}
         (self.arbeit / token).mkdir(parents=True, exist_ok=True)
+        self.stand = {"token": token, "name": eintrag["name"], "von": str(von or "")[:60], "gesamt": int(gesamt),
+                      "fertig": 0, "zustand": "laeuft", "zeit": time.time()}
         vorhanden = any(s["id"] == eintrag["id"] for s in self.lade())
         return {"token": token, "vorhanden": vorhanden}
 
@@ -150,6 +166,9 @@ class Empfang:
                     raise RuntimeError("Die Verbindung ist abgebrochen.")
                 f.write(block)
                 rest -= len(block)
+                if self.stand and self.stand["token"] == token:
+                    self.stand["fertig"] += len(block)
+                    self.stand["zeit"] = time.time()
         o["zeit"] = time.time()
         return {"ok": True}
 
@@ -181,6 +200,8 @@ class Empfang:
             else:
                 spiele[i] = eintrag
             self.speichere(spiele)
+            if self.stand and self.stand["token"] == token:
+                self.stand.update(zustand="fertig", zeit=time.time())
         finally:
             shutil.rmtree(quelle, ignore_errors=True)
         return {"ok": True, "id": o["eintrag"]["id"]}
@@ -188,6 +209,8 @@ class Empfang:
     def abbrechen(self, token):
         with self.sperre:
             self.offen.pop(token, None)
+        if self.stand and self.stand["token"] == token:
+            self.stand.update(zustand="abgebrochen", zeit=time.time())
         shutil.rmtree(self.arbeit / token, ignore_errors=True)
         return {"ok": True}
 
@@ -287,7 +310,7 @@ def senden(daten, s, fern, adresse, aufgabe, ersetzen=False):
     try:
         eintrag = {k: v for k, v in s.items() if k not in ("neu",)}
         r = _json(url + "/api/empfang/start", {"eintrag": eintrag, "teile": t, "gesamt": gesamt,
-                                                "ersetzen": ersetzen})
+                                                "ersetzen": ersetzen, "von": socket.gethostname()})
         if not r.get("token"):
             return {"frage": "vorhanden"}
         token = r["token"]

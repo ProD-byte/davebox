@@ -4816,6 +4816,7 @@ class Handler(BaseHTTPRequestHandler):
                                      "bt": {"da": False} if DESKTOP else BT.status(), "downloads": Aufgabe.downloads(),
                                      "ki_install": ki_installieren.KI.zustand(),
                                      "kopplung": KOPPLUNG.status() if KOPPLUNG else None,
+                                     "empfang": EMPFANG.status(),
                                      "musik_hier": musik_hier(q.get("seite"), q.get("eingabe"))})
             if url.path == "/api/ki-installieren/bild":
                 bild = ki_installieren.KI.bild
@@ -4931,7 +4932,7 @@ class Handler(BaseHTTPRequestHandler):
             daten = json.loads(self.rfile.read(laenge) or b"{}")
             if url.path == "/api/empfang/start":
                 return self.antwort(EMPFANG.start(daten.get("eintrag"), daten.get("teile") or [], daten.get("gesamt") or 0,
-                                                 bool(daten.get("ersetzen"))))
+                                                 bool(daten.get("ersetzen")), daten.get("von") or ""))
             if url.path == "/api/empfang/fertig":
                 return self.antwort(EMPFANG.fertig(daten.get("token")))
             if url.path == "/api/empfang/abbrechen":
