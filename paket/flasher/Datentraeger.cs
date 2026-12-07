@@ -137,6 +137,7 @@ namespace DaveBoxFlasher
         public string ZielDatei;         // statt Disk: in eine Datei schreiben (Tests ohne Admin)
         public string WlanName, WlanPasswort, WlanLand;
         public BauEinstellungen Bau;     // Bau-Karte: Pi OS Lite + cloud-init statt davebox-wlan.txt
+        public bool NurVoreinstellungen; // Image ist schon auf der Karte: nur bootfs-Dateien schreiben
         public string EntpacktSha;       // erwartete Pruefsumme des entpackten Images (Pi-OS-Liste)
 
         // Fortschritt (vom Oberflaechen-Thread gelesen)
@@ -167,6 +168,14 @@ namespace DaveBoxFlasher
 
         void Lauf()
         {
+            if (NurVoreinstellungen)
+            {
+                Phase = "wlan";
+                Log("Nur Voreinstellungen auf Karte " + Disk);
+                if (Bau != null) WlanErgebnis = BauSchreiben();
+                else WlanErgebnis = WlanSchreiben();
+                return;
+            }
             bool xz = XzLeser.IstXz(Bild);
             Gesamt = xz ? XzLeser.EntpackteGroesse(Bild) : new FileInfo(Bild).Length;
             Log("Image " + Bild + " (" + Gesamt + " Bytes entpackt)");
@@ -296,6 +305,12 @@ namespace DaveBoxFlasher
                 foreach (var h in sperren) { Win32.Ioctl(h, Win32.FSCTL_UNLOCK_VOLUME); h.Dispose(); }
                 if (puffer != IntPtr.Zero) Win32.VirtualFree(puffer, UIntPtr.Zero, 0x8000);
             }
+            // Windows die neue Partitionstabelle noch einmal einlesen lassen (jetzt ohne Sperren)
+            if (ZielDatei == null && Phase != "fehler")
+            {
+                using (var h = Win32.Oeffnen(@"\\.\PhysicalDrive" + Disk, Win32.GENERIC_READ | Win32.GENERIC_WRITE))
+                    if (!h.IsInvalid) Win32.Ioctl(h, Win32.IOCTL_DISK_UPDATE_PROPERTIES);
+            }
 
             // 4) Bau-Karte: Voreinstellungen (cloud-init) bzw. WLAN-Datei auf die Bootpartition
             if (Bau != null)
@@ -346,23 +361,11 @@ namespace DaveBoxFlasher
                 File.WriteAllText(ordner + "cmdline.txt", "console=serial0,115200 console=tty1 root=PARTUUID=1234-02 rootfstype=ext4 fsck.repair=yes rootwait\n");
                 return schreiben(ordner);
             }
-            for (int i = 0; i < 60; i++)
-            {
-                foreach (var vol in Win32.VolumesVonDisk(Disk))
-                {
-                    string wurzel = vol + "\\";
-                    try
-                    {
-                        if (!File.Exists(wurzel + "cmdline.txt")) continue;
-                        schreiben(wurzel);
-                        using (var h = Win32.Oeffnen(vol, Win32.GENERIC_READ | Win32.GENERIC_WRITE)) { if (!h.IsInvalid) Win32.FlushFileBuffers(h); }
-                        return vol;
-                    }
-                    catch (Exception e) { Log("Bau auf " + vol + ": " + e.Message); }
-                }
-                Thread.Sleep(500);
-            }
-            throw new Exception(Texte.T("bau_nicht_geschrieben"));
+            string w = BootfsSuchen();
+            if (w == null) throw new Exception(Texte.T("bau_nicht_geschrieben"));
+            schreiben(w);
+            Leeren(w);
+            return w;
         }
 
         string WlanSchreiben()
@@ -374,27 +377,49 @@ namespace DaveBoxFlasher
                 File.WriteAllText(ZielDatei + ".davebox-wlan.txt", text, utf8);
                 return ZielDatei + ".davebox-wlan.txt";
             }
-            // Windows liest die neue Partitionstabelle ein und bindet "bootfs" ein – bis zu 30 s warten
-            for (int i = 0; i < 60; i++)
+            string w = BootfsSuchen();
+            if (w == null) throw new Exception(Texte.T("wlan_nicht_geschrieben"));
+            File.WriteAllText(w + "davebox-wlan.txt", text, utf8);
+            if (File.ReadAllText(w + "davebox-wlan.txt", utf8) != text) throw new IOException("WLAN-Datei nicht korrekt geschrieben");
+            Leeren(w);
+            Log("WLAN-Datei geschrieben: " + w);
+            return w;
+        }
+
+        /// <summary>Wurzel der Bootpartition (mit cmdline.txt/config.txt) auf der Karte. Windows bindet sie nach dem
+        /// Schreiben selbst wieder ein – das dauert manchmal ueber 30 s. Bis zu 2 Minuten warten, ueber Volume-Pfad
+        /// und Laufwerksbuchstaben.</summary>
+        string BootfsSuchen()
+        {
+            for (int i = 0; i < 240; i++)
             {
-                foreach (var vol in Win32.VolumesVonDisk(Disk))
+                if (Abbrechen) throw new OperationCanceledException();
+                var wurzeln = new List<string>();
+                try { foreach (var vol in Win32.VolumesVonDisk(Disk)) wurzeln.Add(vol + "\\"); } catch { }
+                try { foreach (var di in DriveInfo.GetDrives()) if (Datentraeger.DiskVonPfad(di.Name.Substring(0, 2)) == Disk) wurzeln.Add(di.Name); } catch { }
+                foreach (var wz in wurzeln)
                 {
-                    string wurzel = vol + "\\";
                     try
                     {
-                        if (!File.Exists(wurzel + "config.txt") && !File.Exists(wurzel + "cmdline.txt")) continue;
-                        File.WriteAllText(wurzel + "davebox-wlan.txt", text, utf8);
-                        var kontrolle = File.ReadAllText(wurzel + "davebox-wlan.txt", utf8);
-                        if (kontrolle != text) throw new IOException("WLAN-Datei nicht korrekt geschrieben");
-                        using (var h = Win32.Oeffnen(vol, Win32.GENERIC_READ | Win32.GENERIC_WRITE)) { if (!h.IsInvalid) Win32.FlushFileBuffers(h); }
-                        Log("WLAN-Datei geschrieben: " + vol);
-                        return vol;
+                        if (File.Exists(wz + "cmdline.txt") || File.Exists(wz + "config.txt")) { Log("bootfs gefunden: " + wz + " nach " + (i / 2) + " s"); return wz; }
                     }
-                    catch (Exception e) { Log("WLAN auf " + vol + ": " + e.Message); }
+                    catch { }
                 }
+                if (i % 20 == 0) Log("warte auf bootfs (" + (i / 2) + " s), sichtbar: " + (wurzeln.Count == 0 ? "nichts" : string.Join(", ", wurzeln)));
                 Thread.Sleep(500);
             }
-            throw new Exception(Texte.T("wlan_nicht_geschrieben"));
+            return null;
+        }
+
+        void Leeren(string wurzel)
+        {
+            try
+            {
+                string vol = wurzel.TrimEnd('\\');
+                if (vol.Length == 2) vol = @"\\.\" + vol;
+                using (var h = Win32.Oeffnen(vol, Win32.GENERIC_READ | Win32.GENERIC_WRITE)) { if (!h.IsInvalid) Win32.FlushFileBuffers(h); }
+            }
+            catch { }
         }
 
         /// <summary>Liest das Image (entpackt) in einem eigenen Thread, Bloecke ueber eine kleine Warteschlange.</summary>

@@ -120,6 +120,8 @@ namespace DaveBoxFlasher
                                      "Raspberry Pi OS Lite has been written and verified, user dave, hostname davebox and SSH (key only) are preset. Put the card into the Pi, wait 1–2 minutes, then: ssh dave@davebox.local  and  sudo bash einrichten.sh" } },
             { "bau_s4_hostkey", new[] { "Hinweis: Der Pi hat danach einen neuen SSH-Hostschlüssel – ssh warnt einmal (ssh-keygen -R <Adresse> löscht den alten).",
                                         "Note: the Pi gets a new SSH host key – ssh warns once (ssh-keygen -R <address> removes the old one)." } },
+            { "bau_nur", new[] { "Nur Voreinstellungen", "Presets only" } },
+            { "bau_nachholen", new[] { "Voreinstellungen nochmal schreiben", "Write presets again" } },
             { "p_bau", new[] { "Voreinstellungen", "Presets" } },
             { "lizenzen", new[] { "Lizenzen", "Licenses" } },
         };

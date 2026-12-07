@@ -5,6 +5,7 @@
 //   --bau                        Bau-Karte: Raspberry Pi OS Lite + Voreinstellungen (Oberflaeche und --schreiben;
 //                                dazu --ssh-schluessel DATEI.pub, --sha-entpackt HASH)
 //   --ordner ORDNER              Downloads dorthin statt nach Downloads\Dave Box
+//   --nur-voreinstellungen       (mit --bau) Image ist schon drauf, nur bootfs-Dateien schreiben
 //   --liste                      gefundene SD-Karten ausgeben
 //   --schreiben BILD --datei Z   Image in eine Datei schreiben und pruefen (Test ohne Admin)
 //   --schreiben BILD --disk N --ja [--wlan NAME --wlan-land DE]   ohne Oberflaeche auf Karte N
@@ -95,6 +96,7 @@ namespace DaveBoxFlasher
                 Console.WriteLine("Bau-Karte, SSH-Schluessel: " + b.SchluesselKurz + " (" + k + ")");
                 sc.Bau = b;
                 sc.EntpacktSha = Wert(args, "--sha-entpackt");
+                sc.NurVoreinstellungen = args.Contains("--nur-voreinstellungen");
             }
             else
             {

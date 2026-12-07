@@ -345,12 +345,15 @@ namespace DaveBoxFlasher
             return null;
         }
 
-        void SchreibenStarten()
+        void SchreibenStarten() { SchreibenStarten(false); }
+
+        /// <summary>nur = true: Image ist schon auf der Karte, nur Voreinstellungen/WLAN auf bootfs schreiben.</summary>
+        void SchreibenStarten(bool nur)
         {
             var karte = karten.FirstOrDefault(k => k.Nummer == gewaehlt);
             if (karte == null) return;
             sicherheitsfrage = false;
-            schreiber = new Schreiber { Bild = bild, Sha256Soll = bildSha, Disk = karte.Nummer };
+            schreiber = new Schreiber { Bild = bild, Sha256Soll = bildSha, Disk = karte.Nummer, NurVoreinstellungen = nur };
             if (bauModus)
             {
                 bau.WlanName = wlanAn ? wlanName.Text.Trim() : null;
@@ -806,6 +809,13 @@ namespace DaveBoxFlasher
             Knopf(g, new RectangleF(r.X, r.Bottom - 56 * s, 200 * s, 54 * s), "◀  " + Texte.T("zurueck"), false, true, delegate { seite = 1; FelderZeigen(); });
             Knopf(g, new RectangleF(r.Right - 330 * s, r.Bottom - 56 * s, 330 * s, 54 * s), Texte.T("s2_schreiben") + "  ▶", true,
                   karte != null && wf == null && (!bauModus || bau.SshSchluessel != null), delegate { sicherheitsfrage = true; FelderZeigen(); });
+            if (bauModus)
+            {
+                // Pi OS ist schon drauf (z. B. WLAN aendern): nur user-data/network-config/... neu schreiben
+                bool bootfs = karte != null && karte.Laufwerke.Any(l => l.Contains("bootfs"));
+                Knopf(g, new RectangleF(r.Right - 330 * s - 250 * s, r.Bottom - 56 * s, 236 * s, 54 * s), Texte.T("bau_nur"), false,
+                      bootfs && wf == null && bau.SshSchluessel != null, delegate { SchreibenStarten(true); }, 17);
+            }
 
             if (sicherheitsfrage && karte != null) Sicherheitsfrage(g, karte);
         }
@@ -958,7 +968,20 @@ namespace DaveBoxFlasher
                 y += TextBlock(g, sc.Fehler ?? "?", new RectangleF(r.X, y, r.Width, 90 * s), 19, Schwarz) + 16 * s;
                 TextBlock(g, Texte.T("s4_fehler_tipp"), new RectangleF(r.X, y, r.Width, 50 * s), 16, Hex("5d574b"));
                 Knopf(g, new RectangleF(r.X, r.Bottom - 56 * s, 200 * s, 54 * s), "◀  " + Texte.T("zurueck"), false, true, delegate { seite = 2; KartenSuchen(); });
-                Knopf(g, new RectangleF(r.Right - 280 * s, r.Bottom - 56 * s, 280 * s, 54 * s), Texte.T("s4_wiederholen"), true, true, delegate { seite = 2; KartenSuchen(); });
+                if (sc.Gesamt > 0 && Interlocked.Read(ref sc.Geprueft) == sc.Gesamt && (sc.Bau != null || !string.IsNullOrEmpty(sc.WlanName)))
+                {
+                    // Image ist geschrieben und geprueft – nur der letzte Schritt fehlt
+                    Knopf(g, new RectangleF(r.Right - 380 * s, r.Bottom - 56 * s, 380 * s, 54 * s), Texte.T("bau_nachholen"), true, true, delegate
+                    {
+                        var alt = schreiber;
+                        schreiber = new Schreiber { Disk = alt.Disk, Bau = alt.Bau, WlanName = alt.WlanName, WlanPasswort = alt.WlanPasswort,
+                                                    WlanLand = alt.WlanLand, NurVoreinstellungen = true, Log = alt.Log };
+                        schreibThread = new Thread(schreiber.Ausfuehren) { IsBackground = true, Name = "Schreiben" };
+                        seite = 3;
+                        schreibThread.Start();
+                    });
+                }
+                else Knopf(g, new RectangleF(r.Right - 280 * s, r.Bottom - 56 * s, 280 * s, 54 * s), Texte.T("s4_wiederholen"), true, true, delegate { seite = 2; KartenSuchen(); });
             }
         }
 
