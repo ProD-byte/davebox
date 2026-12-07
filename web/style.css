@@ -750,6 +750,9 @@ label.check.unten { align-self: end; padding-bottom: 8px; }
 .lan-ip-zeile { display: flex; gap: 8px; margin-top: 8px; }
 .lan-ip-zeile select { width: 260px; } .lan-ip-zeile input { flex: 1; }
 .lan-ip-hinweis { font-size: 14px; color: #6f6a5e; margin-top: 4px; }
+.lan-firewall { display: flex; align-items: center; gap: 14px; margin: 6px 0 10px; padding: 10px 14px; background: #fff4c8; border: 2px solid #c9a227; font-size: 16px; }
+.lan-firewall.versteckt { display: none; }
+.lan-firewall .knopf { flex: none; }
 
 
 /* ================================================================ Freunde-Netz */

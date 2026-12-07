@@ -43,10 +43,40 @@ async function lanMitspielen(sid, ip, port, box) {
   } catch (e) { meldung("LAN-Party", e.message, true); }
 }
 
+// Spiel fehlt (oder andere Fassung): beim Gastgeber holen, danach gleich mitspielen
+async function lanHolen(o, ersetzen) {
+  if (zustand.laeuft) return;
+  const w = el(`<div><div class="gross-text"></div><div class="balken"><div></div></div><div class="balken-text">Bitte warten …</div></div>`);
+  $(".gross-text", w).textContent = `Ich hole „${o.spiel}“ von ${o.box} – danach geht's gleich los …`;
+  const warte = fenster({ titel: "Spiel vom Gastgeber holen", inhalt: w, breite: 820, modal: true, knoepfe: [] });
+  let r;
+  try {
+    const a = await api("/api/lan/holen", { ip: o.ip, port: o.holen.port, t: o.holen.t, box: o.box, ersetzen: !!ersetzen });
+    r = await aufgabeAbwarten(a, $(".balken div", w), $(".balken-text", w));
+  } catch (e) { warte._schliessen(); meldung("LAN-Party", e.message, true); return; }
+  warte._schliessen();
+  if (r && r.frage === "vorhanden") {
+    frage("Gibt es schon", `„${o.spiel}“ ist schon in deiner Dave Box. Durch die Fassung von ${o.box} ersetzen? ` +
+      "Spielstände, die nur bei dir liegen, gehen dabei verloren.", "Ersetzen", () => lanHolen(o, true));
+    return;
+  }
+  klang.erfolg && klang.erfolg();
+  try { await ladeSpiele(); } catch (e) { }
+  lanMitspielen(r.id, o.ip, o.port, o.box);
+}
+
+async function lanFirewall(knopf) {
+  knopf.disabled = true; knopf.textContent = "Bitte bei Windows bestätigen …";
+  try { await api("/api/lan/firewall", {}); klang.erfolg && klang.erfolg(); knopf.closest(".lan-firewall").remove(); }
+  catch (e) { knopf.disabled = false; knopf.textContent = "Freigeben"; meldung("LAN-Party", e.message, true); }
+}
+
 function lanFenster() {
   const d = el(`<div class="lan">
       <div class="lan-kopf"><img class="sym"><div><b>Zusammen spielen wie auf einer LAN-Party.</b>
         Alle Dave Boxen im selben Netz (WLAN oder Kabel) finden sich von selbst.<span class="lan-tipp"></span></div></div>
+      <div class="lan-firewall versteckt"><span>Die Windows-Firewall lässt LAN-Partys noch nicht durch – andere Dave Boxen sehen dich dann nicht
+        und können keine Spiele bei dir holen. Einmal freigeben (nur fürs Heimnetz):</span><button class="knopf haupt">Freigeben</button></div>
       <div class="lan-abschnitt">Offene Spiele im Netz</div>
       <div class="lan-offen"><div class="lan-suche"><i></i><i></i><i></i> Suche nach anderen Dave Boxen …</div></div>
       <div class="lan-abschnitt">Selbst ein Spiel eröffnen</div>
@@ -86,12 +116,15 @@ function lanFenster() {
 
   // offene Spiele regelmaessig abfragen, solange das Fenster offen ist
   const offen = $(".lan-offen", d);
+  $(".lan-firewall button", d).onclick = e => { klang.klick(); lanFirewall(e.currentTarget); };
   let bekannt = "";
   async function auffrischen() {
     if (!document.body.contains(f) || f.classList.contains("geht")) return;
     let erg;
     try { erg = await api("/api/lan"); } catch (e) { erg = { offen: [] }; }
-    const schluessel = JSON.stringify(erg.offen.map(o => [o.ip, o.spiel, o.spiel_id, o.gleich]));
+    const fw = $(".lan-firewall", d);
+    if (fw) fw.classList.toggle("versteckt", erg.firewall !== false);
+    const schluessel = JSON.stringify(erg.offen.map(o => [o.ip, o.spiel, o.spiel_id, o.gleich, !!o.holen]));
     if (schluessel !== bekannt) {
       const vorher = bekannt ? JSON.parse(bekannt).length : 0; bekannt = schluessel;
       offen.innerHTML = "";
@@ -110,13 +143,29 @@ function lanFenster() {
           b.title = "Deine Fassung des Spiels ist anders als die des Gastgebers.";
           b.onclick = () => {
             klang.klick();
-            frage("Andere Fassung", `Dein „${o.spiel}“ ist nicht dieselbe Fassung wie bei ${o.box} (andere Version oder anderer Patch). ` +
-              "Im Netz finden sich verschiedene Fassungen meist nicht oder laufen auseinander. Am besten spielen alle dieselbe Fassung – " +
-              "z. B. in der Windows-App per Rechtsklick „Auf Dave Box übertragen“ auf alle Boxen schicken.",
-              "Trotzdem versuchen", () => lanMitspielen(o.spiel_id, o.ip, o.port, o.box));
+            if (!o.holen) {
+              frage("Andere Fassung", `Dein „${o.spiel}“ ist nicht dieselbe Fassung wie bei ${o.box} (andere Version oder anderer Patch). ` +
+                "Im Netz finden sich verschiedene Fassungen meist nicht oder laufen auseinander. Am besten spielen alle dieselbe Fassung – " +
+                "z. B. in der Windows-App per Rechtsklick „Auf Dave Box übertragen“ auf alle Boxen schicken.",
+                "Trotzdem versuchen", () => lanMitspielen(o.spiel_id, o.ip, o.port, o.box));
+              return;
+            }
+            const t = el("<div></div>");
+            t.textContent = `Dein „${o.spiel}“ ist nicht dieselbe Fassung wie bei ${o.box} (andere Version oder anderer Patch). ` +
+              "Im Netz finden sich verschiedene Fassungen meist nicht oder laufen auseinander. " +
+              `Am besten holst du dir die Fassung von ${o.box} – deine eigene wird dabei ersetzt, Spielstände, die nur bei dir liegen, können verloren gehen.`;
+            fenster({ titel: "Andere Fassung", inhalt: t, breite: 760, modal: true, knoepfe: [
+              { text: "⬇ Fassung vom Gastgeber holen", haupt: true, aktion: () => { lanHolen(o, true); } },
+              { text: "Trotzdem versuchen", aktion: () => { lanMitspielen(o.spiel_id, o.ip, o.port, o.box); } },
+              { text: "Abbrechen" }] });
           };
         }
         else if (o.spiel_id) { b.textContent = "▶ Mitspielen"; b.onclick = () => { klang.klick(); lanMitspielen(o.spiel_id, o.ip, o.port, o.box); }; }
+        else if (o.holen) {
+          b.textContent = "⬇ Holen & mitspielen";
+          b.title = `Das Spiel fehlt dir – die Dave Box holt es von ${o.box} und startet es dann.`;
+          b.onclick = () => { klang.klick(); lanHolen(o, false); };
+        }
         else { b.textContent = "Spiel fehlt"; b.disabled = true; b.classList.remove("haupt"); b.title = "Dieses Spiel ist in deiner Dave Box nicht drin."; }
         offen.appendChild(z);
       });

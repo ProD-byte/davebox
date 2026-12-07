@@ -117,7 +117,7 @@ class Empfang:
             return None                 # Sender weg oder schon eine Weile fertig
         return {"id": s["token"], "name": s["name"], "von": s["von"], "zustand": s["zustand"],
                 "prozent": min(100, s["fertig"] * 100 // max(s["gesamt"], 1)) if s["zustand"] == "laeuft" else 100,
-                "mb": s["fertig"] // 1_000_000, "gesamt_mb": s["gesamt"] // 1_000_000}
+                "mb": s["fertig"] // 1_000_000, "gesamt_mb": s["gesamt"] // 1_000_000, "lan": bool(s.get("lan"))}
 
     def start(self, eintrag, teile_liste, gesamt, ersetzen=False, von=""):
         if not isinstance(eintrag, dict) or not eintrag.get("id") or not eintrag.get("name"):
@@ -297,6 +297,29 @@ def info(daten, s):
     return {"mb": sum(g for _, g in liste) // 1_000_000, "dateien": len(liste), "teile": t}
 
 
+def paket_strom(daten, liste, melden):
+    """Alle Dateien als ein Datenstrom (je Datei eine Kopfzeile {"pfad","groesse"} + die Bytes).
+    -> (Gesamtlaenge, Erzeuger der Bloecke, {"datei": gerade dran})"""
+    koepfe = [(rel, groesse, (json.dumps({"pfad": rel, "groesse": groesse}) + "\n").encode()) for rel, groesse in liste]
+    laenge = sum(len(k) + g for _, g, k in koepfe)
+    aktuell = {"datei": ""}
+
+    def strom():
+        for rel, groesse, kopf in koepfe:
+            aktuell["datei"] = rel
+            yield kopf
+            rest = groesse
+            with open(Path(daten) / rel, "rb") as f:
+                while rest > 0:
+                    block = f.read(min(rest, 1 << 20))
+                    if not block:
+                        raise RuntimeError(f"Die Datei {rel} hat sich während des Übertragens verändert.")
+                    rest -= len(block)
+                    melden(len(block))
+                    yield block
+    return laenge, strom(), aktuell
+
+
 def senden(daten, s, fern, adresse, aufgabe, ersetzen=False):
     """Spiel s an die Dave Box unter adresse schicken. aufgabe: .text/.prozent fuer die Anzeige."""
     if s.get("windows"):
@@ -324,30 +347,12 @@ def senden(daten, s, fern, adresse, aufgabe, ersetzen=False):
             aufgabe.text = (f"Übertrage „{s['name']}“ … {fertig // 1_000_000} von {gesamt // 1_000_000} MB"
                             + (f" ({mbs:.1f} MB/s)" if fertig > 5_000_000 else ""))
 
-        # alle Dateien in einem Datenstrom (je Datei Kopfzeile + Bytes) – eine einzige Verbindung
-        koepfe = [(rel, groesse, (json.dumps({"pfad": rel, "groesse": groesse}) + "\n").encode())
-                  for rel, groesse in liste]
-        laenge = sum(len(k) + g for _, g, k in koepfe)
-        aktuell = {"datei": ""}
-
-        def strom():
-            for rel, groesse, kopf in koepfe:
-                aktuell["datei"] = rel
-                yield kopf
-                rest = groesse
-                with open(Path(daten) / rel, "rb") as f:
-                    while rest > 0:
-                        block = f.read(min(rest, 1 << 20))
-                        if not block:
-                            raise RuntimeError(f"Die Datei {rel} hat sich während des Übertragens verändert.")
-                        rest -= len(block)
-                        melden(len(block))
-                        yield block
+        laenge, strom, aktuell = paket_strom(daten, liste, melden)
 
         ziel = urllib.parse.urlparse(url)
         verbindung = http.client.HTTPConnection(ziel.hostname, ziel.port, timeout=120)
         try:
-            verbindung.request("POST", f"/api/empfang/paket?token={token}", body=strom(),
+            verbindung.request("POST", f"/api/empfang/paket?token={token}", body=strom,
                                headers={"Content-Type": "application/octet-stream", "Content-Length": str(laenge)})
             antwort = verbindung.getresponse()
             inhalt = antwort.read()
@@ -373,3 +378,132 @@ def senden(daten, s, fern, adresse, aufgabe, ersetzen=False):
                 pass
         if tunnel and tunnel.poll() is None:
             tunnel.terminate()
+
+
+# ---------------------------------------------------------------- LAN-Party: Spiel vom Gastgeber holen
+# Wer ein Spiel zur LAN-Party eroeffnet, gibt genau dieses Spiel im Heimnetz zum Holen frei – nur lesend,
+# nur solange die Party offen ist, nur mit dem Schluessel aus dem Rundruf. Fehlt einer Box das Spiel
+# (oder hat sie eine andere Fassung), holt sie es sich dort und spielt dann gleich mit.
+FREIGABE_PORT = 21215
+
+
+class Freigabe:
+    def __init__(self, daten):
+        self.daten = Path(daten)
+        self.server = None
+        self.angebot = None          # {"token", "eintrag", "liste", "teile", "gesamt"}
+
+    def starten(self, eintrag, port=FREIGABE_PORT, host="0.0.0.0"):
+        self.stoppen()
+        if eintrag.get("windows") or eintrag.get("engine") == "scummvm":
+            return None
+        t = teile(self.daten, eintrag)
+        liste = dateien(self.daten, t)
+        if not liste:
+            return None
+        self.angebot = {"token": secrets.token_hex(12), "eintrag": {k: v for k, v in eintrag.items() if k != "neu"},
+                        "teile": t, "liste": liste, "gesamt": sum(g for _, g in liste)}
+        from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+        freigabe = self
+
+        class H(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def _json(self, d, code=200):
+                roh = json.dumps(d, ensure_ascii=False).encode()
+                self.send_response(code)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(roh)))
+                self.end_headers()
+                self.wfile.write(roh)
+
+            def do_GET(self):
+                u = urllib.parse.urlparse(self.path)
+                q = dict(urllib.parse.parse_qsl(u.query))
+                a = freigabe.angebot
+                if not a or not secrets.compare_digest(q.get("t", ""), a["token"]):
+                    return self._json({"fehler": "Diese Party ist nicht mehr offen."}, 403)
+                if u.path == "/dave/info":
+                    return self._json({"eintrag": a["eintrag"], "teile": a["teile"], "gesamt": a["gesamt"],
+                                       "dateien": len(a["liste"])})
+                if u.path == "/dave/paket":
+                    laenge, strom, _ = paket_strom(freigabe.daten, a["liste"], lambda n: None)
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/octet-stream")
+                    self.send_header("Content-Length", str(laenge))
+                    self.end_headers()
+                    try:
+                        for block in strom:
+                            self.wfile.write(block)
+                    except (OSError, RuntimeError):
+                        self.close_connection = True
+                    return
+                return self._json({"fehler": "Unbekannt."}, 404)
+
+        try:
+            self.server = ThreadingHTTPServer((host, port), H)
+        except OSError:
+            self.angebot = None
+            return None
+        self.server.daemon_threads = True
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        return {"port": port, "t": self.angebot["token"]}
+
+    def stoppen(self):
+        s, self.server, self.angebot = self.server, None, None
+        if s:
+            threading.Thread(target=lambda: (s.shutdown(), s.server_close()), daemon=True).start()
+
+
+def holen(empfang, ip, port, schluessel, box, aufgabe, ersetzen=False):
+    """Spiel vom Gastgeber (ip:port, Schluessel aus dem Rundruf) holen und wie eine Uebertragung ablegen.
+    Rueckgabe: {"ok", "id"} oder {"frage": "vorhanden"}."""
+    basis = f"http://{ip}:{int(port)}"
+    aufgabe.text = f"Frage bei {box} nach …"
+    try:
+        info = _json(f"{basis}/dave/info?t={urllib.parse.quote(schluessel)}", zeit=10)
+    except (OSError, urllib.error.URLError) as e:
+        if isinstance(e, urllib.error.HTTPError):
+            raise
+        raise RuntimeError(f"{box} ist nicht erreichbar. Ist die Party noch offen? Läuft der Gastgeber unter Windows, "
+                           "muss er die LAN-Party einmal in der Windows-Firewall freigeben (Knopf im LAN-Party-Fenster).")
+    r = empfang.start(info["eintrag"], info["teile"], info["gesamt"], ersetzen=ersetzen, von=box)
+    if not r.get("token"):
+        return {"frage": "vorhanden"}
+    token = r["token"]
+    empfang.stand["lan"] = True
+    try:
+        verbindung = http.client.HTTPConnection(ip, int(port), timeout=120)
+        try:
+            verbindung.request("GET", f"/dave/paket?t={urllib.parse.quote(schluessel)}")
+            antwort = verbindung.getresponse()
+            if antwort.status != 200:
+                raise RuntimeError(json.loads(antwort.read() or b"{}").get("fehler") or f"Fehler {antwort.status}")
+            laenge = int(antwort.getheader("Content-Length") or 0)
+
+            def stand():
+                s = empfang.stand or {}
+                aufgabe.prozent = min(99, s.get("fertig", 0) * 100 // max(info["gesamt"], 1))
+                aufgabe.text = f"Hole „{info['eintrag']['name']}“ von {box} … {s.get('fertig', 0) // 1_000_000} von {info['gesamt'] // 1_000_000} MB"
+
+            class Mitzaehlen:            # liest die Antwort und aktualisiert dabei die Anzeige
+                def read(self, n=-1):
+                    b = antwort.read(n)
+                    stand()
+                    return b
+
+                def readline(self, n=-1):
+                    return antwort.readline(n)
+            empfang.paket(token, laenge, Mitzaehlen())
+        except (OSError, http.client.HTTPException):
+            raise RuntimeError(f"Die Verbindung zu {box} ist abgebrochen.")
+        finally:
+            verbindung.close()
+        aufgabe.text = "Lege das Spiel ab …"
+        empfang.fertig(token)
+        token = None
+        return {"ok": True, "id": info["eintrag"]["id"]}
+    finally:
+        if token:
+            empfang.abbrechen(token)

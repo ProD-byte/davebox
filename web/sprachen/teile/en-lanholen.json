@@ -1,0 +1,50 @@
+{
+  "texte": {
+    "Spiel vom Gastgeber holen": "Get game from host",
+    "⬇ Holen & mitspielen": "⬇ Get & join",
+    "⬇ Fassung vom Gastgeber holen": "⬇ Get the host's version",
+    "Lege das Spiel ab …": "Saving the game …",
+    "Diese Party ist nicht mehr offen.": "This party isn't open anymore.",
+    "Der Gastgeber bietet das Spiel nicht zum Holen an.": "The host doesn't offer this game for download.",
+    "Die Windows-Firewall lässt LAN-Partys noch nicht durch – andere Dave Boxen sehen dich dann nicht und können keine Spiele bei dir holen. Einmal freigeben (nur fürs Heimnetz):": "The Windows firewall doesn't let LAN parties through yet – other Dave Boxes can't see you or get games from you. Allow it once (home network only):",
+    "Freigeben": "Allow",
+    "Bitte bei Windows bestätigen …": "Please confirm in Windows …",
+    "Die Freigabe wurde nicht erlaubt.": "The permission was not granted.",
+    "Die Freigabe hat nicht geklappt (Windows-Abfrage abgelehnt?).": "Allowing it didn't work (Windows prompt declined?).",
+    "Nur in der Windows-App.": "Only in the Windows app."
+  },
+  "muster": [
+    [
+      "Ich hole „(.+)“ von (.+) – danach geht's gleich los …",
+      "Getting “$1” from $2 – the game starts right after …"
+    ],
+    [
+      "„(.+)“ ist schon in deiner Dave Box\\. Durch die Fassung von (.+) ersetzen\\? Spielstände, die nur bei dir liegen, gehen dabei verloren\\.",
+      "“$1” is already in your Dave Box. Replace it with the version from $2? Savegames that only exist on your box will be lost."
+    ],
+    [
+      "Dein „(.+)“ ist nicht dieselbe Fassung wie bei (.+) \\(andere Version oder anderer Patch\\)\\. Im Netz finden sich verschiedene Fassungen meist nicht oder laufen auseinander\\. Am besten holst du dir die Fassung von (.+) – deine eigene wird dabei ersetzt, Spielstände, die nur bei dir liegen, können verloren gehen\\.",
+      "Your “$1” is not the same version as on $2 (different version or patch). Different versions usually can't find each other on the network or run out of sync. Best get the version from $3 – yours will be replaced, savegames that only exist on your box may be lost."
+    ],
+    [
+      "Das Spiel fehlt dir – die Dave Box holt es von (.+) und startet es dann\\.",
+      "You don't have this game – the Dave Box gets it from $1 and then starts it."
+    ],
+    [
+      "Frage bei (.+) nach …",
+      "Asking $1 …"
+    ],
+    [
+      "Hole „(.+)“ von (.+) … (\\d+) von (\\d+) MB",
+      "Getting “$1” from $2 … $3 of $4 MB"
+    ],
+    [
+      "Die Verbindung zu (.+) ist abgebrochen\\.",
+      "The connection to $1 was lost."
+    ],
+    [
+      "(.+) ist nicht erreichbar\\. Ist die Party noch offen\\? Läuft der Gastgeber unter Windows, muss er die LAN-Party einmal in der Windows-Firewall freigeben \\(Knopf im LAN-Party-Fenster\\)\\.",
+      "$1 can't be reached. Is the party still open? If the host runs Windows, it has to allow the LAN party in the Windows firewall once (button in the LAN party window)."
+    ]
+  ]
+}

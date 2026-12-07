@@ -74,6 +74,7 @@ const empfangErledigt = new Set();
 
 function empfangAnzeigen(e) {
   let f = $('.fenster[data-id="empfang"]');
+  if (e && e.lan) e = null;          // LAN-Party: das holende Fenster zeigt den Fortschritt schon selbst
   if (!e || empfangErledigt.has(e.id)) {
     if (f && empfangOffen && (!e || e.id !== empfangOffen)) { f._schliessen(); empfangOffen = null; }
     return;

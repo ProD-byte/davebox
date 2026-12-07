@@ -130,6 +130,7 @@ class Spielstarter:
         l = self.laeuft
         self.laeuft = None
         LAN.schliessen()
+        FREIGABE.stoppen()
         if l:
             jetzt = time.time()
             dauer = jetzt - l.get("seit", jetzt) - l.get("pause_summe", 0) - \
@@ -1379,6 +1380,67 @@ KOPPLUNG = None if ATTRAPPE else koppeln.Kopplung()
 FERN = fernsteuern.Fernsteuerung(DATEN) if sys.platform == "win32" else None
 # Spiele 1:1 von der Windows-App auf eine Dave Box uebertragen (Empfang laeuft auf jeder Box)
 EMPFANG = uebertragen.Empfang(DATEN, lade_spiele, speichere_spiele, lambda: STARTER.status())
+# LAN-Party: das eroeffnete Spiel koennen andere Boxen holen, wenn es ihnen fehlt (nur solange die Party offen ist)
+FREIGABE = uebertragen.Freigabe(DATEN)
+FREIGABE_PORT = int(os.environ.get("DAVEBOX_FREIGABE_PORT") or uebertragen.FREIGABE_PORT)
+
+
+def lan_holen(ip, port, schluessel, box, ersetzen=False):
+    """Fehlendes (oder anderes) Spiel vom LAN-Gastgeber holen (Hintergrund-Aufgabe) – danach mitspielen."""
+    if not lan.ip_gueltig(ip or "") or not schluessel:
+        raise RuntimeError("Der Gastgeber bietet das Spiel nicht zum Holen an.")
+    return Aufgabe("Spiel vom Gastgeber holen",
+                   lambda a: uebertragen.holen(EMPFANG, ip, int(port), str(schluessel), box or ip, a, ersetzen)).als_dict()
+
+
+# Windows-Firewall: ohne Freigabe kommen Rundruf, IPX und das Holen bei der Windows-App nicht an.
+FIREWALL_REGEL = "Dave Box LAN-Party"
+
+
+def firewall_frei():
+    """True = Regel da, False = fehlt, None = kein Windows (dort gibt es nichts freizugeben)."""
+    if sys.platform != "win32" or ENTWICKLUNG:
+        return None
+    if _FIREWALL.get("zeit", 0) > time.time() - 30:
+        return _FIREWALL["frei"]
+    try:
+        r = subprocess.run(["netsh", "advfirewall", "firewall", "show", "rule", f"name={FIREWALL_REGEL}"],
+                           capture_output=True, timeout=10, creationflags=0x08000000)
+        frei = r.returncode == 0
+    except Exception:
+        frei = None
+    _FIREWALL.update(zeit=time.time(), frei=frei)
+    return frei
+
+
+_FIREWALL = {}
+
+
+def firewall_freigeben():
+    """Regeln anlegen (fragt einmal per Windows-Abfrage nach Admin-Rechten). Nur Heimnetz (LocalSubnet).
+    Raeumt dabei Sperr-Regeln weg, die Windows anlegt, wenn man die Firewall-Abfrage fuer Python/DOSBox wegklickt."""
+    if sys.platform != "win32":
+        raise RuntimeError("Nur in der Windows-App.")
+    import ctypes
+    befehle = [f'netsh advfirewall firewall delete rule name="{FIREWALL_REGEL}"']
+    for prog in {sys.executable, str(Path(sys.executable).with_name("python.exe")),
+                 str(Path(sys.executable).with_name("pythonw.exe")), dosbox_programm() or ""}:
+        if prog and Path(prog).exists():
+            befehle.append(f'netsh advfirewall firewall delete rule name=all dir=in program="{prog}"')
+    befehle += [
+        f'netsh advfirewall firewall add rule name="{FIREWALL_REGEL}" dir=in action=allow protocol=UDP '
+        f'localport={lan.IPX_PORT},{lan.RUF_PORT} remoteip=LocalSubnet profile=any',
+        f'netsh advfirewall firewall add rule name="{FIREWALL_REGEL}" dir=in action=allow protocol=TCP '
+        f'localport={uebertragen.FREIGABE_PORT} remoteip=LocalSubnet profile=any']
+    r = ctypes.windll.shell32.ShellExecuteW(None, "runas", "cmd.exe", "/c " + " & ".join(befehle), None, 0)
+    if r <= 32:
+        raise RuntimeError("Die Freigabe wurde nicht erlaubt.")
+    for _ in range(60):
+        time.sleep(0.5)
+        _FIREWALL.clear()
+        if firewall_frei():
+            return {"ok": True}
+    raise RuntimeError("Die Freigabe hat nicht geklappt (Windows-Abfrage abgelehnt?).")
 
 
 def spiel_uebertragen(sid, adresse, ersetzen=False):
@@ -1470,7 +1532,12 @@ def lan_eroeffnen(sid):
     if eintrag.get("engine") == "scummvm":
         raise RuntimeError("ScummVM-Spiele haben keinen Netzwerk-Modus.")
     STARTER.starte(eintrag, eintrag["start"], lan_rolle={"rolle": "server", "port": lan.IPX_PORT})
-    LAN.eroeffnen(eintrag, spiel_fassung(eintrag))
+    try:
+        holen = FREIGABE.starten(eintrag, FREIGABE_PORT, "127.0.0.1" if ENTWICKLUNG else "0.0.0.0")
+    except Exception as e:
+        print("LAN-Freigabe:", e, file=sys.stderr)
+        holen = None
+    LAN.eroeffnen(eintrag, spiel_fassung(eintrag), holen)
     return STARTER.laeuft
 
 
@@ -4932,7 +4999,7 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/api/einstellungen":
                 return self.antwort(einstellungen())
             if url.path == "/api/lan":
-                return self.antwort(LAN.liste(lade_spiele(), spiel_fassung))
+                return self.antwort({**LAN.liste(lade_spiele(), spiel_fassung), "firewall": firewall_frei()})
             if url.path == "/api/fern":
                 if not FERN:
                     return self.antwort({"fehler": "Fernsteuern gibt es nur in der Windows-App."}, 400)
@@ -5105,6 +5172,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.antwort(KOPPLUNG.antworten(daten.get("id"), bool(daten.get("zulassen"))))
             if url.path == "/api/lan/eroeffnen":
                 return self.antwort(lan_eroeffnen(daten.get("id")))
+            if url.path == "/api/lan/holen":
+                return self.antwort(lan_holen(daten.get("ip"), daten.get("port"), daten.get("t"), daten.get("box"),
+                                              bool(daten.get("ersetzen"))))
+            if url.path == "/api/lan/firewall":
+                return self.antwort(firewall_freigeben())
             if url.path == "/api/lan/mitspielen":
                 return self.antwort(lan_mitspielen(daten.get("id"), daten.get("ip"), daten.get("port"), daten.get("box")))
             if url.path == "/api/lautstaerke":
