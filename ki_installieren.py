@@ -57,7 +57,7 @@ def postfach():
     if os.environ.get("DAVEBOX_KI_POSTFACH"):
         return Path(os.environ["DAVEBOX_KI_POSTFACH"])
     p = SRV.DATEN / "ki_postfach"
-    return p if SRV.ATTRAPPE and p.is_dir() else None
+    return p if SRV.ENTWICKLUNG and p.is_dir() else None
 
 
 class Stopp(Exception):
@@ -466,7 +466,7 @@ class KiInstallation:
             st = SRV.ki_status()
             demo = not st.get("aktiv")
             fach = demo and postfach()
-            if demo and not SRV.ATTRAPPE:
+            if demo and not SRV.ENTWICKLUNG:
                 raise RuntimeError("Die Dave Box ist bei keiner KI angemeldet (Einstellungen → KI-Helfer).")
             self._stopp.clear()
             self.bild = None

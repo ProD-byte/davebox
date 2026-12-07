@@ -42,7 +42,13 @@ import pause
 
 HIER = Path(__file__).resolve().parent
 WEB = HIER / "web"
-ATTRAPPE = os.environ.get("DAVEBOX_ATTRAPPE") == "1" or sys.platform == "win32"
+# Desktop-Programm (installierte Dave Box unter Windows/Linux, gestartet von davebox_start.py):
+# Spiele laufen echt im Vollbild, KI echt – aber WLAN, Bluetooth, Bildschirm, Ausschalten usw.
+# gehoeren dem Betriebssystem und bleiben Attrappe bzw. ausgeblendet.
+DESKTOP = os.environ.get("DAVEBOX_DESKTOP") == "1"
+ATTRAPPE = DESKTOP or os.environ.get("DAVEBOX_ATTRAPPE") == "1" or sys.platform == "win32"
+ENTWICKLUNG = ATTRAPPE and not DESKTOP     # Entwicklungs-PC: Probe-Antworten statt KI, Spiele im Fenster
+VOLLBILD = not ENTWICKLUNG
 
 # Datenordner: auf dem Pi /home/dave/davebox, am PC der Ordner dev/
 DATEN = Path(os.environ.get("DAVEBOX_DATEN", HIER / "dev" if ATTRAPPE else "/home/dave/davebox"))
@@ -59,7 +65,7 @@ DISKETTEN = DATEN / "disketten"
 LAUFWERKE = DATEN / "laufwerke"       # je neues Spiel ein eigenes C:
 ARBEIT = DATEN / "arbeit"
 INSTALLQ = DATEN / "installquellen"   # Installationsdateien, beim Installieren als A: eingelegt
-EINGANG = Path(os.environ.get("DAVEBOX_EINGANG", HIER.parent / "Spiele" if ATTRAPPE else DATEN / "eingang"))
+EINGANG = Path(os.environ.get("DAVEBOX_EINGANG", HIER.parent / "Spiele" if ENTWICKLUNG else DATEN / "eingang"))
 ICONS = DATEN / "icons"
 SCUMMVM_SPIELE = DATEN / "scummvm"     # je ScummVM-Spiel ein Ordner (z.B. Löwenzahn)
 SPIELSTAENDE = DATEN / "spielstaende"
@@ -387,7 +393,7 @@ class Spielstarter:
         spielstand = SPIELSTAENDE / eintrag["id"]
         spielstand.mkdir(parents=True, exist_ok=True)
         befehl = [prog, f"--config={scummvm_ini()}", f"--path={ordner}", f"--savepath={spielstand}",
-                  "--no-fullscreen" if ATTRAPPE else "--fullscreen", "--joystick=0",
+                  "--fullscreen" if VOLLBILD else "--no-fullscreen", "--joystick=0",
                   eintrag["scummvm_id"].split(":")[-1]]
         with self.sperre:
             self.laeuft = {"id": eintrag.get("id"), "name": eintrag.get("name"), "seit": time.time(), "modus": "spiel"}
@@ -460,6 +466,13 @@ def scummvm_name(titel):
     return re.sub(r"\s*\([^)]*\)\s*$", "", titel).strip() or titel
 
 
+def _namen_passen(a, b):
+    """Haben zwei Spielnamen ein gemeinsames Wort (ab 4 Buchstaben)?"""
+    wa = {w for w in re.findall(r"\w+", a.lower()) if len(w) >= 4}
+    wb = {w for w in re.findall(r"\w+", b.lower()) if len(w) >= 4}
+    return bool(wa & wb)
+
+
 def scummvm_pruefen(r, ordner, a):
     """Ergaenzt das Pruefergebnis, wenn ScummVM das Spiel kennt.
     Gefragt wird bei JEDER Quelle – Ordner, Archiv, CD, Disketten –, denn ScummVM spielt viele
@@ -500,6 +513,14 @@ def scummvm_pruefen(r, ordner, a):
         if not sv:
             shutil.rmtree(quelle_sv, ignore_errors=True)
     if not sv:
+        return
+    if sv["unbekannt"] and r.get("start") and not _namen_passen(scummvm_name(sv["titel"]), r.get("name") or ""):
+        # unsichere Erkennung, die nicht zum Spiel passt (z. B. Duke Nukem II -> „Origin Systems
+        # Product Catalog“): lieber DOSBox mit dem gefundenen Startprogramm
+        print(f"ScummVM-Vermutung „{sv['titel']}“ passt nicht zu „{r.get('name')}“ – bleibe bei DOSBox",
+              file=sys.stderr, flush=True)
+        if quelle_sv and quelle_sv != Path(r["dateien_ordner"] or ""):
+            shutil.rmtree(quelle_sv, ignore_errors=True)
         return
     sv["ordner"] = str(quelle_sv)
     r["scummvm"] = sv
@@ -978,7 +999,7 @@ def baue_dosbox_conf(eintrag, befehl, mounts_extra=None, nach_ende=None, schirm=
         zyklen = "max"
     zeilen = [
         # Am PC im Fenster (zum Zuschauen), auf der Dave Box im Vollbild
-        "[sdl]", f"fullscreen={'false' if ATTRAPPE else 'true'}", "window_size=1024x768",
+        "[sdl]", f"fullscreen={'true' if VOLLBILD else 'false'}", "window_size=1024x768",
         "[render]", f"shader={ROEHRE.get(eintrag.get('roehre') or einstellungen()['roehre'], 'crt-auto')}",
         # Touchscreen: Finger zeigt direkt auf die Stelle (seamless), sonst Maus einfangen
         "[mouse]", f"mouse_capture={'seamless' if ANZEIGE.touch_da() else 'onclick'}",
@@ -1173,7 +1194,10 @@ def _probe_lauf(s):
     ordner = absturz.schirm_ordner(DATEN / "schirm_probe")
     soundkarte_angleichen(s)
     pfad = DATEN / "probe.conf"
-    pfad.write_text(baue_dosbox_conf(s, s["start"], schirm=ordner), encoding="utf-8")
+    # unsichtbar heisst: nie Vollbild – DOSBox bricht mit fullscreen=true unter SDL "dummy" sofort ab
+    # ("Error putting the mouse into relative mode")
+    conf = baue_dosbox_conf(s, s["start"], schirm=ordner).replace("fullscreen=true", "fullscreen=false", 1)
+    pfad.write_text(conf, encoding="utf-8")
     # kein Fenster, kein Ton: SDL-Treiber "dummy"
     umgebung = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
     beginn = time.time()
@@ -1242,8 +1266,8 @@ def startprobe(sid, aufgabe=None):
 
 STARTER = Spielstarter()
 ki_installieren.einrichten(sys.modules[__name__])
-LAN = lan.LanParty(nur_lokal=ATTRAPPE)
-FREUNDE = freunde.FreundeNetz(ATTRAPPE)
+LAN = lan.LanParty(nur_lokal=ENTWICKLUNG)
+FREUNDE = freunde.FreundeNetz(ENTWICKLUNG)
 LAN.weitere_ziele = FREUNDE.rundruf_ziele
 LAN.ist_freunde = FREUNDE.ist_freunde_ip
 
@@ -1368,6 +1392,8 @@ def windows_einrichten_starten(qid, relativ):
 
 def usb_sticks():
     """Liste eingesteckter USB-Datentraeger: [{geraet, name, pfad, groesse}]."""
+    if DESKTOP:
+        return desktop_laufwerke()
     if ATTRAPPE:
         stick = DATEN / "usb-stick"
         if (DATEN / "usb-stick.ein").exists() and stick.exists():
@@ -1393,6 +1419,51 @@ def usb_sticks():
 
     durchlaufe(daten.get("blockdevices", []), False)
     return ergebnis
+
+
+def desktop_laufwerke():
+    """Desktop-Programm: Wechseldatentraeger und CD/DVD-Laufwerke, die das System schon eingehaengt hat."""
+    erg = []
+
+    def groesse(pfad):
+        try:
+            return f"{shutil.disk_usage(pfad).total / 1e9:.0f} GB"
+        except OSError:
+            return ""
+    if sys.platform == "win32":
+        import ctypes
+        k = ctypes.windll.kernel32
+        k.SetErrorMode(0x0001 | 0x8000)          # kein „Bitte Datentraeger einlegen“-Fenster
+        maske = k.GetLogicalDrives()
+        for i in range(26):
+            if not maske >> i & 1:
+                continue
+            b = chr(65 + i)
+            wurzel = f"{b}:\\"
+            if k.GetDriveTypeW(wurzel) not in (2, 5):     # 2 = Wechseldatentraeger, 5 = CD/DVD
+                continue
+            name = ctypes.create_unicode_buffer(261)
+            if not k.GetVolumeInformationW(wurzel, name, 261, None, None, None, None, 0):
+                continue                                 # kein Medium eingelegt
+            erg.append({"geraet": b.lower(), "name": name.value or f"{b}:", "pfad": wurzel, "groesse": groesse(wurzel)})
+        return erg
+    nutzer = os.environ.get("USER") or ""
+    wurzeln = [Path("/media") / nutzer, Path("/run/media") / nutzer, Path("/media")]
+    gesehen = set()
+    for w in wurzeln:
+        try:
+            kinder = sorted(w.iterdir())
+        except OSError:
+            continue
+        for p in kinder:
+            try:
+                if not p.is_dir() or not os.path.ismount(p) or p.resolve() == Path("/") or p in gesehen:
+                    continue
+            except OSError:
+                continue
+            gesehen.add(p)
+            erg.append({"geraet": re.sub(r"[^\w.-]", "_", p.name), "name": p.name, "pfad": str(p), "groesse": groesse(p)})
+    return erg
 
 
 def einhaengen(name):
@@ -1431,6 +1502,8 @@ def quellen():
     liste = []
     if EINGANG.exists():
         liste.append({"id": "eingang", "name": "Eingang", "pfad": str(EINGANG), "art": "eingang"})
+    if DESKTOP and (Path.home() / "Downloads").is_dir():
+        liste.append({"id": "downloads", "name": "Downloads", "pfad": str(Path.home() / "Downloads"), "art": "eingang"})
     for st in usb_sticks():
         liste.append({"id": "usb:" + st["geraet"], "name": st["name"], "pfad": st["pfad"], "art": "usb",
                       "groesse": st["groesse"]})
@@ -1761,7 +1834,7 @@ def ki_status():
     st["aktiv"] = wahl if bereit.get(wahl) else next((a for a in ("claude", "openai", "gemini") if bereit[a]), None)
     st["angemeldet"] = st["da"] = bool(st["aktiv"])
     st["aktiv_name"] = {"claude": "Claude"}.get(st["aktiv"]) or (st["andere"].get(st["aktiv"]) or {}).get("name")
-    if not st["da"] and ATTRAPPE:
+    if not st["da"] and ENTWICKLUNG:
         st.update({"da": True, "demo": True})     # am PC: Probe-Antwort aus den Regeln zeigen
     return st
 
@@ -1806,7 +1879,7 @@ def ki_anfrage(system, text, schema, bilder=None, effort=None):
         return ki_helfer.anfrage(system, text, schema, bilder=bilder, effort=effort or "medium")
     if aktiv:
         return ki_andere.anfrage(aktiv, system, text, schema, bilder=bilder)
-    if ATTRAPPE:
+    if ENTWICKLUNG:
         return None
     raise RuntimeError("Die Dave Box ist bei keiner KI angemeldet (Einstellungen → KI-Helfer).")
 
@@ -1858,7 +1931,7 @@ def ki_starten(daten):
             return ki_helfer.fragen(r, spiele, ordner_auf_c, daten.get("frage") or "")
         if aktiv:
             return ki_andere.fragen(aktiv, r, spiele, ordner_auf_c, daten.get("frage") or "")
-        if not ATTRAPPE:
+        if not ENTWICKLUNG:
             raise RuntimeError("Die Dave Box ist bei keiner KI angemeldet (Einstellungen → KI-Helfer).")
         time.sleep(1.5)
         av = r.get("addon_von")
@@ -4089,6 +4162,14 @@ def system_aktion(aktion):
     befehle = {"neustart": ["sudo", "systemctl", "reboot"], "aus": ["sudo", "systemctl", "poweroff"]}
     if aktion not in befehle:
         raise RuntimeError("Unbekannte Aktion.")
+    if DESKTOP:
+        # Desktop-Programm: „Ausschalten“ beendet die Dave Box, „Neu starten“ nur den Server.
+        # davebox_start.py schliesst dann das Fenster bzw. startet den Server neu (Rueckgabe 3).
+        def ende():
+            time.sleep(0.6)
+            os._exit(0 if aktion == "aus" else 3)
+        threading.Thread(target=ende, daemon=True).start()
+        return
     if not ATTRAPPE:
         subprocess.Popen(befehle[aktion])
 
@@ -4229,8 +4310,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.antwort({"laeuft": STARTER.status(), "meldung": STARTER.meldung_abholen(),
                                      "absturz": STARTER.absturz_abholen(),
                                      "auswurf": STARTER.auswurf_abholen(), "usb": usb_sticks(), "frei": freier_platz(),
-                                     "lautstaerke": Lautstaerke.lesen(), "attrappe": SIMULIERT,
-                                     "wlan": WLAN.status(), "bt": BT.status(), "downloads": Aufgabe.downloads(),
+                                     "lautstaerke": Lautstaerke.lesen(), "attrappe": SIMULIERT, "desktop": DESKTOP,
+                                     "wlan": {"da": False} if DESKTOP else WLAN.status(),
+                                     "bt": {"da": False} if DESKTOP else BT.status(), "downloads": Aufgabe.downloads(),
                                      "ki_install": ki_installieren.KI.zustand(),
                                      "musik_hier": musik_hier(q.get("seite"), q.get("eingabe"))})
             if url.path == "/api/ki-installieren/bild":

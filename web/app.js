@@ -355,9 +355,24 @@ function rahmenAn() {
 function skalieren() {
   const r = rahmenAn();
   document.documentElement.classList.toggle("rahmen", r);
-  const G = r ? GEHAEUSE : { seite: 0, oben: 0, unten: 0 };
-  const W = 1280 + 2 * G.seite, H = 720 + G.oben + G.unten;
+  let G = r ? GEHAEUSE : { seite: 0, oben: 0, unten: 0 };
+  let W = 1280 + 2 * G.seite, H = 720 + G.oben + G.unten;
   const f = Math.min(innerWidth / W, innerHeight / H);
+  if (r) {
+    // Gehaeuse fuellt den ganzen Bildschirm (16:9, 4:3 ...): der uebrige Platz wird breiterer bzw.
+    // hoeherer Rand statt schwarzer Balken; die Roehre selbst bleibt 1280x720 in der Mitte.
+    const mehrB = Math.max(0, innerWidth / f - W) / 2, mehrH = Math.max(0, innerHeight / f - H) / 2;
+    G = { seite: G.seite + mehrB, oben: G.oben + mehrH, unten: G.unten + mehrH };
+    W = 1280 + 2 * G.seite; H = 720 + G.oben + G.unten;
+    const g = $("#gehaeuse");
+    if (g) {
+      g.style.width = W + "px"; g.style.height = H + "px";
+      g.style.borderRadius = "0";           // fuellt den Bildschirm: keine runden Ecken mit Dunkel dahinter
+      g.style.setProperty("--g-seite", G.seite + "px");
+      g.style.setProperty("--g-oben", G.oben + "px");
+      g.style.setProperty("--g-unten", G.unten + "px");
+    }
+  }
   const x0 = (innerWidth - W * f) / 2, y0 = (innerHeight - H * f) / 2;
   const setze = (e, x, y) => {
     if (!e) return;
@@ -792,6 +807,16 @@ async function coverFuerAlle() {
   } catch (e) { f._schliessen(); meldung("Cover suchen", e.message, true); }
 }
 
+/* Installiertes Windows-Programm (Desktop-Modus): Rechner aus- oder neu starten gibt es nicht,
+   „Ausschalten“ beendet nur die Dave Box. */
+function desktopModus() {
+  const neu = $('#dave-menue button[data-aktion="neustart"]');
+  if (neu) neu.classList.add("versteckt");
+  const aus = $('#dave-menue button[data-aktion="aus"] b');
+  if (aus) aus.textContent = "Dave Box beenden";
+  MENUE_AKTIONEN.aus = () => frage("Beenden", "Soll die Dave Box beendet werden?", "Beenden", () => systemAktion("aus"));
+}
+
 async function systemAktion(a) {
   try {
     await api("/api/system", { aktion: a });
@@ -1172,6 +1197,8 @@ async function statusHolen() {
   let st;
   try { st = await api(`/api/status?seite=${SEITEN_ID}&eingabe=${letzteEingabe}`); } catch (e) { return; }
   zustand.attrappe = st.attrappe;
+  if (st.desktop && !zustand.desktop) desktopModus();
+  zustand.desktop = !!st.desktop;
   zustand.musikHier = st.musik_hier !== false;
   if (!$(".fenster[data-id=ton]")) { zustand.lautstaerke = st.lautstaerke; tonSymbol(); }
   if (typeof netzLeiste === "function") netzLeiste(st);

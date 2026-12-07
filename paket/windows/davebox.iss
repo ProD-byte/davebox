@@ -1,0 +1,81 @@
+; Dave Box – Windows-Installer (Inno Setup 6)
+; Wird von paket/windows/bauen.py aufgerufen:
+;   ISCC.exe /DQuelle=<vorbereiteter Ordner> /DVersion=2026.12.07 /DCommit=abc1234 davebox.iss
+; Installiert pro Benutzer (ohne Admin) nach %LOCALAPPDATA%\Programs\DaveBox.
+; Benutzerdaten liegen in %LOCALAPPDATA%\DaveBox und bleiben beim Deinstallieren erhalten.
+
+#ifndef Quelle
+  #error "Bitte ueber bauen.py aufrufen (/DQuelle=...)"
+#endif
+#ifndef Version
+  #define Version "0.0.0"
+#endif
+#ifndef Commit
+  #define Commit "lokal"
+#endif
+
+[Setup]
+AppId={{CD26B17A-E49A-4C0A-AC55-B7D07BAFFC54}
+AppName=Dave Box
+AppVersion={#Version}
+AppVerName=Dave Box {#Version}
+VersionInfoVersion={#Version}
+VersionInfoProductTextVersion={#Version}+{#Commit}
+AppPublisher=Dave Box (Open Source)
+AppPublisherURL=https://github.com/ProD-byte/davebox
+AppSupportURL=https://github.com/ProD-byte/davebox
+DefaultDirName={autopf}\DaveBox
+DefaultGroupName=Dave Box
+DisableProgramGroupPage=yes
+PrivilegesRequired=lowest
+PrivilegesRequiredOverridesAllowed=dialog
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+MinVersion=10.0
+LicenseFile={#Quelle}\app\LICENSE
+OutputBaseFilename=DaveBox-Setup-{#Version}
+SetupIconFile={#Quelle}\davebox.ico
+UninstallDisplayIcon={app}\davebox.ico
+UninstallDisplayName=Dave Box
+Compression=lzma2/max
+SolidCompression=yes
+LZMAUseSeparateProcess=yes
+WizardStyle=modern
+CloseApplications=yes
+RestartApplications=no
+
+[Languages]
+Name: "de"; MessagesFile: "compiler:Languages\German.isl"
+Name: "en"; MessagesFile: "compiler:Default.isl"
+
+[CustomMessages]
+de.Desktop=Symbol auf dem Desktop anlegen
+en.Desktop=Create a desktop icon
+de.ImFenster=Dave Box (im Fenster)
+en.ImFenster=Dave Box (windowed)
+de.Starten=Dave Box jetzt starten
+en.Starten=Start Dave Box now
+de.Daten=Datenordner (Spiele, Spielstände)
+en.Daten=Data folder (games, saves)
+
+[Tasks]
+Name: "desktop"; Description: "{cm:Desktop}"
+
+[Files]
+Source: "{#Quelle}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[Icons]
+Name: "{group}\Dave Box"; Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\app\davebox_start.py"""; WorkingDir: "{app}\app"; IconFilename: "{app}\davebox.ico"; Comment: "DOS-Spiele wie auf der Dave Box"
+Name: "{group}\{cm:ImFenster}"; Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\app\davebox_start.py"" --fenster"; WorkingDir: "{app}\app"; IconFilename: "{app}\davebox.ico"
+Name: "{group}\{cm:Daten}"; Filename: "{localappdata}\DaveBox"
+Name: "{autodesktop}\Dave Box"; Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\app\davebox_start.py"""; WorkingDir: "{app}\app"; IconFilename: "{app}\davebox.ico"; Tasks: desktop
+
+[Dirs]
+Name: "{localappdata}\DaveBox"; Flags: uninsneveruninstall
+
+[Run]
+Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\app\davebox_start.py"""; WorkingDir: "{app}\app"; Description: "{cm:Starten}"; Flags: postinstall nowait skipifsilent
+
+[UninstallDelete]
+Type: filesandordirs; Name: "{app}\app"
+Type: filesandordirs; Name: "{app}\python"

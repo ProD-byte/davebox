@@ -73,6 +73,8 @@ function einstellungenFenster() {
     $("span", b).textContent = text;
     b.style.animationDelay = (i * 50) + "ms";
     b.onclick = () => { klang.klick(); f._schliessen(); aktion(); };
+    // installiertes Desktop-Programm: Bildschirm, Funk, SSH und Updates regelt das Betriebssystem bzw. der Installer
+    if (zustand.desktop && ["anzeige", "wlan", "bt", "fernwartung", "update", "erst"].includes(sym)) b.classList.add("versteckt");
     d.appendChild(b);
   });
   // kleine Zustandszeilen unter WLAN / Bluetooth / Lautstaerke
