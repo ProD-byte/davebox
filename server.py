@@ -4950,8 +4950,118 @@ def loesung_holen(sid, nochmal=False):
             print(f"Keine Komplettlösung gefunden: {s['name']}", flush=True)
             return None
         _loesung_merken(sid, datei=ergebnis[0], quelle=ergebnis[1])
+        if loesung_braucht_uebersetzung(next((x for x in lade_spiele() if x["id"] == sid), {})):
+            threading.Thread(target=loesung_uebersetzen, args=(sid,), daemon=True).start()
         print(f"Komplettlösung für {s['name']}: {ergebnis[0]}", flush=True)
         return ergebnis[0]
+
+
+# ---- Fremdsprachige Komplettloesung in die Sprache der Box uebersetzen (KI-Helfer, sonst Offline-Uebersetzer)
+UEBERSETZ_SPERRE = threading.Lock()
+UEBERSETZ_STUECK = 5000          # Zeichen je KI-Anfrage
+UEBERSETZ_MAX = 400_000          # laengere Texte (ganze Buecher) nicht uebersetzen
+SYSTEM_LOESUNG = """Du übersetzt die Komplettlösung eines alten Computerspiels ins Deutsche.
+Regeln:
+- Vollständig und genau übersetzen, nichts weglassen, nichts zusammenfassen, nichts dazuerfinden.
+- Spielnamen, Orts- und Figurennamen, Befehle zum Eintippen und Codes bleiben wie im Original.
+- Verben aus Point-and-Click-Spielen natürlich übersetzen (Use = Benutze, Pick up = Nimm, Talk to = Rede mit,
+  Look at = Schau an, Open = Öffne, Give = Gib, Push = Drücke, Pull = Ziehe), außer es sind feste Befehle eines Textparsers.
+- Zeilenumbrüche, Leerzeilen, Aufzählungen und Überschriften-Zeilen genau so beibehalten.
+- Antworte nur mit dem übersetzten Text im Feld "text"."""
+SCHEMA_LOESUNG = {"type": "object", "properties": {"text": {"type": "string"}},
+                  "required": ["text"], "additionalProperties": False}
+
+
+def loesung_braucht_uebersetzung(s):
+    l = s.get("loesung") or {}
+    return bool(sprache() == "de" and l.get("datei") and "(Englisch)" in l["datei"] and not l.get("uebersetzt")
+                and Path(l["datei"]).suffix.lower() in (".txt", ".htm", ".html"))
+
+
+def _loesung_text(pfad):
+    """Text einer Loesungs-Datei (TXT oder HTML) mit Zeilenumbruechen."""
+    if pfad.suffix.lower() == ".txt":
+        return handbuch.text_lesen(pfad)
+    roh = pfad.read_text(encoding="utf-8", errors="replace")
+    roh = re.sub(r"(?is)<(head|script|style)[^>]*>.*?</\1>", "", roh)
+    roh = re.sub(r'(?is)<p class="quelle">.*?</p>', "", roh)
+    roh = re.sub(r"(?i)<br\s*/?>|</p>|</h\d>|</li>|</tr>|</div>", "\n", roh)
+    roh = re.sub(r"(?i)<h\d[^>]*>", "\n\n", roh)
+    import html as h
+    return re.sub(r"\n{3,}", "\n\n", h.unescape(re.sub(r"<[^>]+>", "", roh))).strip()
+
+
+def _stuecke(text, groesse):
+    """Text an Absatzgrenzen in Stuecke von hoechstens `groesse` Zeichen teilen."""
+    stuecke, jetzt = [], ""
+    for absatz in re.split(r"(\n\s*\n)", text):
+        while len(absatz) > groesse:                       # Riesen-Absatz: an Zeilen bzw. hart teilen
+            schnitt = absatz.rfind("\n", 0, groesse)
+            schnitt = schnitt if schnitt > groesse // 2 else groesse
+            if jetzt:
+                stuecke.append(jetzt)
+                jetzt = ""
+            stuecke.append(absatz[:schnitt])
+            absatz = absatz[schnitt:]
+        if len(jetzt) + len(absatz) > groesse and jetzt:
+            stuecke.append(jetzt)
+            jetzt = ""
+        jetzt += absatz
+    if jetzt.strip():
+        stuecke.append(jetzt)
+    return [x for x in stuecke if x.strip()]
+
+
+def loesung_uebersetzen(sid):
+    """Englische Komplettloesung ins Deutsche uebersetzen und zusaetzlich ablegen -> Dateiname oder None.
+    Ohne KI-Helfer und ohne Offline-Uebersetzer bleibt es beim Original (spaeter noch einmal, s. loesungen_nachholen)."""
+    with UEBERSETZ_SPERRE:
+        s = next((x for x in lade_spiele() if x["id"] == sid), None)
+        if not s or not loesung_braucht_uebersetzung(s):
+            return None
+        quelle = HANDBUECHER / sid / s["loesung"]["datei"]
+        if not quelle.exists():
+            return None
+        text = _loesung_text(quelle)
+        if len(text) < 300 or len(text) > UEBERSETZ_MAX:
+            return None
+        mit_ki = ki_status()["aktiv"] is not None
+        offline = uebersetzer_bereit("en", "de")
+        if not mit_ki and not offline:
+            print(f"Komplettlösung {s['name']}: keine KI und kein Übersetzer – bleibt vorerst englisch", flush=True)
+            return None
+        teile = []
+        try:
+            for i, stueck in enumerate(_stuecke(text, UEBERSETZ_STUECK)):
+                if mit_ki:
+                    v = ki_anfrage(SYSTEM_LOESUNG, f"Spiel: {s['name']}\n\nText:\n{stueck}", SCHEMA_LOESUNG, effort="low")
+                    if v is None:                                  # am PC ohne KI (Probe)
+                        return None
+                    teile.append(v["text"])
+                else:
+                    teile.append(uebersetzen(stueck, "en", "de", namen=[s["name"]]) or stueck)
+        except Exception as e:
+            print(f"Komplettlösung {s['name']} übersetzen:", e, flush=True)
+            return None                                            # z. B. kein Netz: beim naechsten Start noch einmal
+        titel = re.sub(r"^Komplettlösung \(Englisch\) – ", "", Path(s["loesung"]["datei"]).stem)
+        name = f"Komplettlösung (Deutsch, übersetzt) – {titel}.html"
+        import html as h
+        hinweis = (f"<p><i>Automatisch aus dem Englischen übersetzt ({'KI-Helfer' if mit_ki else 'Offline-Übersetzer'}). "
+                   f"Das Original liegt daneben als „{h.escape(quelle.name)}“.</i></p>\n")
+        seite = loesungen._seite(h.escape(f"{s['name']} – Komplettlösung"),
+                                 hinweis + loesungen._text_als_html("\n\n".join(teile)),
+                                 "übersetzt aus", s["loesung"].get("quelle") or quelle.name)
+        (HANDBUECHER / sid / name).write_text(seite, encoding="utf-8")
+        spiele = lade_spiele()
+        for x in spiele:
+            if x["id"] == sid and x.get("loesung"):
+                x["loesung"]["uebersetzt"] = name
+                namen = handbuch.eintraege(HANDBUECHER / sid)
+                if namen:                                          # die deutsche Fassung zuerst
+                    x["handbuecher"] = sorted(namen, key=lambda n: n != name)
+        speichere_spiele(spiele)
+        print(f"Komplettlösung für {s['name']} übersetzt: {name}", flush=True)
+        return name
 
 
 def _loesung_archiv(sid, fund):
@@ -5005,6 +5115,12 @@ def loesungen_nachholen():
                 continue
             _loesung_versuchen(s["id"])
             time.sleep(3)                     # die Quellen nicht bedraengen
+    for s in lade_spiele():                   # englische Loesungen nachtraeglich uebersetzen
+        if loesungen.ist_adventure(s) and loesung_braucht_uebersetzung(s):
+            try:
+                loesung_uebersetzen(s["id"])
+            except Exception as e:
+                print("Komplettlösung übersetzen:", e, flush=True)
 
 
 def cover_alle_starten():

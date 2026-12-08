@@ -14,13 +14,17 @@ gibt es nur eine Attrappe zum Ausprobieren der Oberflaeche.
 """
 import ipaddress
 import json
+import os
 import re
 import time
 import urllib.request
 from pathlib import Path
 
 API = "http://127.0.0.1:9993"
-SCHLUESSEL = [Path("/var/lib/zerotier-one/authtoken.secret"), Path.home() / ".zeroTierOneAuthToken"]
+SCHLUESSEL = [Path("/var/lib/zerotier-one/authtoken.secret"), Path.home() / ".zeroTierOneAuthToken",
+              # Windows: die ZeroTier-App legt eine Kopie fuer den Benutzer an; das Original braucht Admin-Rechte
+              Path(os.environ.get("LOCALAPPDATA", "")) / "ZeroTier" / "authtoken.secret",
+              Path(os.environ.get("ProgramData", "C:/ProgramData")) / "ZeroTier" / "One" / "authtoken.secret"]
 
 
 def id_gueltig(text):

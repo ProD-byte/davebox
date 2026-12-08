@@ -64,6 +64,10 @@ beides bekommt der Assistent automatisch dazu.
   Archive.org (in der Sprache der Box, sonst englisch). Für schon vorhandene Adventures holt sie das beim Start im
   Hintergrund nach; findet sie nichts, sucht sie nach 30 Tagen noch einmal. Die Lösung steht beim Handbuch des
   Spiels als „Komplettlösung (Deutsch) – …“ – auch im Spiel über Pause & Handbuch (Pause-Taste oder F11).
+  Gibt es nur eine englische Lösung (Text/HTML), übersetzt die Box sie selbst ins Deutsche – mit dem KI-Helfer
+  (oder dem Offline-Übersetzer, falls installiert) – und legt sie als „Komplettlösung (Deutsch, übersetzt) – …“
+  vor das englische Original. Ohne KI bleibt es erst englisch; die Box versucht es beim nächsten Start wieder.
+  Gescannte PDF-Hefte kann sie nicht übersetzen.
   Nicht für jedes Spiel gibt es eine; dann ehrlich sagen und gern selbst mit Tipps helfen, ohne gleich alles zu
   verraten.
 
@@ -80,6 +84,10 @@ beides bekommt der Assistent automatisch dazu.
   freigeben (Knopf im Schicken- bzw. LAN-Party-Fenster, Windows fragt nach Admin-Rechten – das bestätigt der Nutzer).
 - Auf Dave Box übertragen (nur Windows-App): schickt ein Spiel direkt auf den gekoppelten Pi, ohne Rückfrage dort.
 - LAN-Party: Fehlt einem Mitspieler das Spiel (oder hat er eine andere Fassung), holt seine Box es sich beim Gastgeber.
+- Freunde-Netz (übers Internet, Einstellungen → Freunde-Netz): Technik ist ZeroTier. Auf dem Pi ist es eingebaut;
+  in der Windows-App muss ZeroTier One (zerotier.com/download) auf dem PC installiert sein. Einer legt auf
+  my.zerotier.com ein Netz an, alle tragen die 16-stellige Netz-ID in der Dave Box ein, der Ersteller setzt dort bei
+  jeder Box den Haken „Auth“. Danach finden sich die Boxen in der LAN-Party wie zu Hause.
 
 ## Raspberry Pi einrichten (SD-Karte)
 
