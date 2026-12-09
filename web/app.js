@@ -911,7 +911,9 @@ function zeigeLaeuft(l, hinweise) {
   $("#laeuft").classList.remove("versteckt");
   if (typeof laufwerkAktualisieren === "function") laufwerkAktualisieren(l);
   const a = $("#leiste-aufgabe"); a.innerHTML = "";
-  const b = document.createElement("button"); b.className = "knopf gedrueckt kein-tr"; b.textContent = "▶ " + l.name;
+  const b = document.createElement("button"); b.className = "knopf gedrueckt kein-tr";
+  b.appendChild(Object.assign(document.createElement("span"), { className: "le-text", textContent: "▶ " + l.name }));
+  if (typeof leisteSpielKnopf === "function") leisteSpielKnopf(b, l);
   a.appendChild(b);
 }
 
@@ -955,8 +957,10 @@ function zeigePause(l) {
   hb.onclick = () => { if (s) handbuchZeigen(s); };
   if (l.tastatur && typeof spielTastatur === "function") spielTastatur(l);   // Gamepad Select + X im Spiel
   const a = $("#leiste-aufgabe"); a.innerHTML = "";
-  const b = document.createElement("button"); b.className = "knopf kein-tr"; b.textContent = "⏸ " + l.name;
+  const b = document.createElement("button"); b.className = "knopf kein-tr";
+  b.appendChild(Object.assign(document.createElement("span"), { className: "le-text", textContent: "⏸ " + l.name }));
   b.onclick = () => weiterspielen();
+  if (typeof leisteSpielKnopf === "function") leisteSpielKnopf(b, l);
   a.appendChild(b);
 }
 
