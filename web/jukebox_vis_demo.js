@@ -38,7 +38,8 @@
   /* ---------------------------------------------------------------- Klang und Ablauf (einmal pro Bild) */
   const S = { letzt: -9, zeit: -1, t: 0, bass: 0, mittel: 0.15, schlag: 0, neu: false, hoch: 0,
     baender: new Float32Array(6), intro: 0, szene: 0, szT: 0, logo: null, logoNr: 0, blitz: 0,
-    camX: 60, camY: 60, camH: 120, winkel: 0, bahnS: 0, vy: 0, baum: 0 };
+    camX: 60, camY: 60, camH: 120, winkel: 0, bahnS: 0, vy: 0, baum: 0,
+    spitzen: new Float32Array(6).fill(0.2), mittelB: new Float32Array(6), anzahl: 0, flussLog: 0, vorher: null, fluss: 0, flussH: 0, seit: 9, kick: 0, funkeln: 0, hiNeu: false, dreh: 0, farbe: 0 };
   const BAENDER = [[0, 0.01], [0.01, 0.03], [0.03, 0.07], [0.07, 0.15], [0.15, 0.3], [0.3, 0.6]];
   const INTRO = 5, LOGO_DAUER = 3.3;
 
@@ -51,28 +52,56 @@
     if (S.zeit === jbVis.t) return;
     if (jbVis.t - S.letzt > 0.6 || jbVis.t < S.letzt) { S.intro = 0; S.szene = 0; S.szT = 0; S.logo = null; S.logoNr = 0; }
     S.letzt = S.zeit = jbVis.t; S.t += dt;
-    const bass = jbEnergie(0, 0.025);
-    S.bass += (bass - S.bass) * Math.min(1, dt * 12);
-    S.mittel += (bass - S.mittel) * Math.min(1, dt * 1.5);
-    S.neu = false;
-    if (bass > 0.3 && bass > S.mittel * 1.18 && S.schlag < 0.35) { S.schlag = 1; S.neu = true; }
+    // Genaue Klanganalyse: jedes Band regelt seinen Pegel selbst nach (leise Stuecke schlagen genauso aus),
+    // schneller Anstieg, kurzes Abklingen; Schlaege erkennt der spektrale Fluss (ploetzlicher Energiezuwachs).
+    const f = jbVis.freq;
+    let fluss = 0, flussHoch = 0;
+    if (f) {
+      if (!S.vorher || S.vorher.length !== f.length) S.vorher = new Uint8Array(f.length);
+      const vb = S.vorher, nb = Math.max(2, Math.floor(f.length * 0.03)), h0 = Math.floor(f.length * 0.2), h1 = Math.floor(f.length * 0.5);
+      for (let i = 0; i < nb; i++) { const d = f[i] - vb[i]; if (d > 0) fluss += d; }
+      for (let i = h0; i < h1; i++) { const d = f[i] - vb[i]; if (d > 0) flussHoch += d; }
+      fluss /= nb * 255; flussHoch /= (h1 - h0) * 255;
+      vb.set(f);
+    }
+    for (let k = 0; k < 6; k++) {
+      const roh = jbEnergie(BAENDER[k][0], BAENDER[k][1]);
+      S.spitzen[k] = Math.max(roh, S.spitzen[k] - dt * 0.12, 0.1);
+      S.mittelB[k] += (roh - S.mittelB[k]) * Math.min(1, dt * 1.2);     // Grundpegel: nur was darueber geht, zaehlt
+      const boden = S.mittelB[k] * 0.92;
+      const n = Math.min(1, Math.pow(Math.max(0, roh - boden) / Math.max(0.04, S.spitzen[k] - boden), 1.2));
+      S.baender[k] = n > S.baender[k] ? n : Math.max(n, S.baender[k] - dt * 4);
+    }
+    const bass = Math.max(S.baender[0], S.baender[1]), hoch = (S.baender[4] + S.baender[5]) / 2;
+    S.bass = bass > S.bass ? bass : Math.max(bass, S.bass - dt * 3.5);
+    S.hoch = hoch > S.hoch ? hoch : Math.max(hoch, S.hoch - dt * 5);
+    S.flussLog = fluss;
+    S.fluss += (fluss - S.fluss) * Math.min(1, dt * 2.5);
+    S.flussH += (flussHoch - S.flussH) * Math.min(1, dt * 2.5);
+    S.seit += dt;
+    S.neu = false; S.hiNeu = false;
+    if (fluss > S.fluss * 1.5 + 0.012 && S.bass > 0.35 && S.seit > 0.16) { S.schlag = 1; S.kick = 1; S.neu = true; S.seit = 0; S.anzahl++; }
+    if (flussHoch > S.flussH * 1.6 + 0.008 && S.hoch > 0.3) { S.hiNeu = true; S.funkeln = 1; }
     S.schlag = Math.max(0, S.schlag - dt * 3.2);
-    S.hoch += (jbEnergie(0.2, 0.55) - S.hoch) * Math.min(1, dt * 8);
-    for (let k = 0; k < 6; k++) S.baender[k] += (jbEnergie(BAENDER[k][0], BAENDER[k][1]) - S.baender[k]) * Math.min(1, dt * 10);
+    S.kick = Math.max(0, S.kick - dt * 6);
+    S.funkeln = Math.max(0, S.funkeln - dt * 8);
+    S.dreh += dt * (0.5 + S.bass * 2.5 + S.kick * 3);                // Drehtempo folgt der Musik
+    S.farbe += dt * (30 + S.bass * 260 + S.kick * 300);
     // Ablauf: Textmodus-Start, dann Szenen; gewechselt wird auf einem Bassschlag (spaetestens nach 14 s)
     if (S.intro < INTRO) { S.intro += dt; if (S.intro >= INTRO) wechsel(0); }
     else { const sz = SZENEN[S.szene]; S.szT += dt; if ((S.szT > (sz.min || 9) && S.neu) || S.szT > (sz.max || 14)) wechsel(S.szene + 1); }
-    S.baum = Math.min(1, S.baum + dt * (0.035 + S.bass * 0.05) + (S.neu ? 0.012 : 0));   // Lebensbaum waechst im Takt
+    S.baum = Math.min(1, S.baum + dt * (0.02 + S.bass * 0.04) + (S.neu ? 0.022 : 0));   // Lebensbaum waechst im Takt
     if (S.logo && (S.logo.t += dt) > LOGO_DAUER) S.logo = null;
     S.blitz = Math.max(0, S.blitz - dt * 2.6);
-    if (S.neu) S.blitz = Math.max(S.blitz, 0.16);
+    if (S.neu) S.blitz = Math.max(S.blitz, 0.25);
+    if (S.hiNeu) S.blitz = Math.max(S.blitz, 0.07);
     // Kamera der Voxel-Landschaft
     S.winkel = Math.sin(S.t * 0.11) * 1.3 + S.t * 0.05;
-    const v = 28 + S.bass * 70;
+    const v = 18 + S.bass * 110 + S.kick * 60;
     S.camX += Math.cos(S.winkel) * v * dt; S.camY += Math.sin(S.winkel) * v * dt;
     // Achterbahn: oben langsam, unten schnell (wie echt), der Bass schiebt an
     const hoehe = bahn(S.bahnS)[1];
-    S.bahnS += dt * (10 + Math.sqrt(Math.max(0, 44 - hoehe)) * 4.2 + S.bass * 14);
+    S.bahnS += dt * (10 + Math.sqrt(Math.max(0, 44 - hoehe)) * 4.2 + S.bass * 30 + S.kick * 30);
   }
 
   /* ---------------------------------------------------------------- Puffer je Leinwand */
@@ -128,7 +157,7 @@
   function logoZeigen(g, w, h) {
     if (!LOGO) logoBauen();
     const L = LOGO, t = S.logo.t, art = S.logo.art;
-    const s = Math.min(w * 0.84 / L.bild.width, h * 0.62 / L.bild.height) * (1 + S.bass * 0.07);
+    const s = Math.min(w * 0.84 / L.bild.width, h * 0.62 / L.bild.height) * (1 + S.bass * 0.1 + S.kick * 0.18);
     const lw = L.bild.width * s, lh = L.bild.height * s, cx = w / 2, cy = h / 2;
     const raus = Math.max(0, (t - (LOGO_DAUER - 0.5)) / 0.5);      // 0..1 in der letzten halben Sekunde
     g.save();
@@ -141,7 +170,7 @@
       }
     } else if (art === "wackeln") {
       const y0 = cy - lh / 2 + (1 - elastisch(t / 0.8)) * -h + raus * raus * h * 1.2;
-      const amp = (5 + S.bass * 16 + S.schlag * 10) * w / 320, streifen = Math.max(2, Math.round(h / 100));
+      const amp = (4 + S.bass * 20 + S.kick * 22) * w / 320, streifen = Math.max(2, Math.round(h / 100));
       for (let y = 0; y < lh; y += streifen) {
         const dx = Math.sin(y * 0.09 + S.t * 7) * amp;
         g.drawImage(L.bild, 0, y / s, L.bild.width, streifen / s, cx - lw / 2 + dx, y0 + y, lw, streifen);
@@ -169,10 +198,10 @@
   function copper(P) {
     const { pw, ph, pix } = P;
     for (let y = 0; y < ph; y++) { const c = rgb(0, 2, 14 + 34 * y / ph); pix.fill(c, y * pw, (y + 1) * pw); }
-    const reihe = BALKEN.map((f, i) => ({ f, i, a: S.t * 1.4 + i * 0.62 })).sort((a, b) => Math.cos(a.a) - Math.cos(b.a));
+    const reihe = BALKEN.map((f, i) => ({ f, i, a: S.dreh * 1.6 + i * 0.62 })).sort((a, b) => Math.cos(a.a) - Math.cos(b.a));
     for (const b of reihe) {                                          // hinten zuerst – wirkt wie ein Zylinder
-      const yc = ph / 2 + Math.sin(b.a) * ph * 0.34 * (0.75 + S.bass * 0.4);
-      const hh = ph * (0.05 + 0.02 * Math.cos(b.a)) * (1 + S.baender[b.i % 6] * 0.5);
+      const yc = ph / 2 + Math.sin(b.a) * ph * 0.34 * (0.5 + S.bass * 0.6 + S.kick * 0.3);
+      const hh = ph * (0.05 + 0.02 * Math.cos(b.a)) * (0.5 + S.baender[b.i % 6] * 1.8);
       for (let y = Math.max(0, Math.floor(yc - hh)); y < Math.min(ph, Math.ceil(yc + hh)); y++) {
         const k = 1 - Math.abs(y + 0.5 - yc) / hh;
         if (k <= 0) continue;
@@ -197,8 +226,8 @@
       P.lauf = { fs, c, tw };
     }
     const L = P.lauf;
-    P.scroll = (P.scroll + dt * w * 0.32 * (1 + S.bass * 0.7)) % L.tw;
-    const scheibe = 4, amp = h * 0.2 * (0.55 + S.bass * 0.7);
+    P.scroll = (P.scroll + dt * w * 0.32 * (0.8 + S.bass * 1.2 + S.kick)) % L.tw;
+    const scheibe = 4, amp = h * 0.2 * (0.35 + S.bass * 0.9 + S.kick * 0.5);
     g.imageSmoothingEnabled = false;
     for (let sx = 0; sx < w; sx += scheibe) {
       const src = Math.floor(P.scroll + sx) % L.tw;
@@ -212,7 +241,7 @@
     const { pw, ph, pix } = P;
     pix.fill(rgb(2, 4, 16));
     if (!P.sterne) P.sterne = Array.from({ length: 140 }, () => ({ x: Math.random() * 2 - 1, y: Math.random() * 2 - 1, z: Math.random() }));
-    const v = dt * (0.25 + S.bass * 1.2);
+    const v = dt * (0.15 + S.bass * 1.6 + S.kick * 2.5);
     for (const s of P.sterne) {
       s.z -= v;
       if (s.z <= 0.02) { s.z = 1; s.x = Math.random() * 2 - 1; s.y = Math.random() * 2 - 1; }
@@ -227,15 +256,15 @@
   const FLAECHEN = [[0, 1, 2, 3, 0, 0, -1], [5, 4, 7, 6, 0, 0, 1], [4, 0, 3, 7, -1, 0, 0], [1, 5, 6, 2, 1, 0, 0], [4, 5, 1, 0, 0, -1, 0], [3, 2, 6, 7, 0, 1, 0]];
 
   function glenz(P) {
-    const { pw, ph, pctx: x } = P, t = S.t;
-    const spitze = 0.2 + S.bass * 0.75 + S.schlag * 0.35;
+    const { pw, ph, pctx: x } = P, t = S.dreh;
+    const spitze = 0.1 + S.bass * 1.2 + S.kick * 0.7;
     const ax = t * 0.7, ay = t * 0.93 + S.bass * 0.5, az = t * 0.31;
     const dreh = ([px, py, pz]) => {
       let y1 = py * Math.cos(ax) - pz * Math.sin(ax), z1 = py * Math.sin(ax) + pz * Math.cos(ax);
       let x2 = px * Math.cos(ay) + z1 * Math.sin(ay), z2 = -px * Math.sin(ay) + z1 * Math.cos(ay);
       return [x2 * Math.cos(az) - y1 * Math.sin(az), x2 * Math.sin(az) + y1 * Math.cos(az), z2];
     };
-    const sk = Math.min(pw, ph * 1.6) * 0.15 * (1 + S.bass * 0.1);
+    const sk = Math.min(pw, ph * 1.6) * 0.15 * (1 + S.bass * 0.15 + S.kick * 0.2);
     const proj = ([px, py, pz]) => { const f = 4.5 / (4.5 + pz); return [pw / 2 + px * sk * f, ph / 2 + py * sk * f, pz]; };
     const ecken = WUERFEL.map(dreh), dreiecke = [];
     for (const [a, b, c, d, nx, ny, nz] of FLAECHEN) {
@@ -252,7 +281,7 @@
     for (const d of mitZ) {
       const f = d.i % 2 ? GELB : ROT, l = 0.35 + 0.65 * d.licht;
       x.globalAlpha = 0.55;
-      x.fillStyle = `rgb(${kl(f[0] * l + 40 * S.schlag)},${kl(f[1] * l + 40 * S.schlag)},${kl(f[2] * l + 60 * S.schlag)})`;
+      x.fillStyle = `rgb(${kl(f[0] * l + 90 * S.kick)},${kl(f[1] * l + 90 * S.kick)},${kl(f[2] * l + 120 * S.kick)})`;
       x.beginPath(); x.moveTo(d.p[0][0], d.p[0][1]); x.lineTo(d.p[1][0], d.p[1][1]); x.lineTo(d.p[2][0], d.p[2][1]); x.closePath(); x.fill();
     }
     x.restore();
@@ -275,10 +304,10 @@
   function rotozoom(P) {
     if (!KACHEL) kachelBauen();
     const { pw, ph, pix } = P, t = S.t;
-    const zoom = Math.max(0.3, (1.15 + 0.85 * Math.sin(t * 0.37)) * (1 - S.bass * 0.3));
-    const a = t * 0.45 + Math.sin(t * 0.2) * 1.5, ca = Math.cos(a) * zoom, sa = Math.sin(a) * zoom;
+    const zoom = Math.max(0.3, (1.15 + 0.85 * Math.sin(t * 0.37)) * (1 - S.bass * 0.45 - S.kick * 0.3));
+    const a = S.dreh * 0.6 + Math.sin(t * 0.2) * 1.5, ca = Math.cos(a) * zoom, sa = Math.sin(a) * zoom;
     const ox = t * 22, oy = t * 13, cx = pw / 2, cy = ph / 2;
-    const hell = S.schlag > 0.5;
+    const hell = S.kick > 0.35;
     for (let y = 0; y < ph; y++) {
       let u = (0 - cx) * ca - (y - cy) * sa + ox, v = (0 - cx) * sa + (y - cy) * ca + oy;
       const o = y * pw;
@@ -296,7 +325,7 @@
     const { pw, ph, pix } = P, t = S.t;
     const ax = pw / 2 + Math.sin(t * 0.7) * pw * 0.3, ay = ph / 2 + Math.cos(t * 0.9) * ph * 0.3;
     const bx = pw / 2 + Math.sin(t * 0.53 + 2) * pw * 0.3, by = ph / 2 + Math.cos(t * 0.61 + 1) * ph * 0.3;
-    const ring = 0.42 * 100 / Math.max(45, ph) * (1 + S.bass * 0.4);
+    const ring = 0.42 * 100 / Math.max(45, ph) * (1 + S.bass * 0.7 + S.kick * 0.5);
     const c0 = rgb(8, 14, 40), c1 = rgb(22, 40, 90);
     for (let y = 0; y < ph; y++) {
       const o = y * pw, dya = (y - ay) ** 2, dyb = (y - by) ** 2;
@@ -305,10 +334,10 @@
         pix[o + x] = ((d1 | 0) ^ (d2 | 0)) & 1 ? c1 : c0;
       }
     }
-    const R = pw * 0.11 * (1 + S.bass * 0.35), xs = new Float32Array(4);
+    const R = pw * 0.11 * (0.8 + S.bass * 0.7 + S.kick * 0.4), xs = new Float32Array(4);
     for (let y = 0; y < ph; y++) {
       const yn = y / ph;
-      const a = t * 1.3 + Math.sin(yn * 3 + t * 1.1) * (1.1 + S.bass * 2.6);
+      const a = S.dreh * 1.6 + Math.sin(yn * 3 + t * 1.1) * (0.8 + S.bass * 3.5 + S.kick * 2);
       const mx = pw / 2 + Math.sin(yn * 2.2 + t * 0.8) * pw * 0.14;
       for (let k = 0; k < 4; k++) xs[k] = mx + Math.sin(a + k * Math.PI / 2) * R;
       const o = y * pw;
@@ -361,9 +390,9 @@
     }
     const kipp = Math.round(ph * 0.5 + S.vy * ph * 0.35);              // Himmel kippt mit
     for (let y = 0; y < ph; y++) pix.fill(P.vhimmel[Math.max(0, Math.min(ph * 2 - 1, y + kipp))], y * pw, (y + 1) * pw);
-    const hm = 0.45 * (1 + S.bass * 0.3);
+    const hm = 0.45 * (1 + S.bass * 0.6 + S.kick * 0.3);
     const boden = H[((S.camY & 255) << 8) | (S.camX & 255)] * hm;
-    const ziel = Math.max(boden + 30, 95 + Math.sin(S.t * 0.45) * 45) + S.schlag * 10;   // Sturzflug durch die Taeler
+    const ziel = Math.max(boden + 30, 95 + Math.sin(S.t * 0.45) * 45) + S.kick * 25;   // Sturzflug durch die Taeler
     const alt = S.camH;
     S.camH += (ziel - S.camH) * 0.06;
     S.vy += ((S.camH - alt) - S.vy) * 0.2;
@@ -390,10 +419,10 @@
   function metaballs(P) {
     const { pw, ph, pix } = P, t = S.t, kugeln = [];
     for (let i = 0; i < 5; i++) {
-      const r = ph * (0.075 + S.baender[i] * 0.09);
+      const r = ph * (0.05 + S.baender[i] * 0.16);
       kugeln.push(pw / 2 + Math.sin(t * (0.5 + i * 0.17) + i * 1.3) * pw * 0.36, ph / 2 + Math.cos(t * (0.63 + i * 0.11) + i) * ph * 0.34, r * r);
     }
-    const dreh = (t * 70 + S.bass * 120) | 0, bg = rgb(4, 2, 18);
+    const dreh = S.farbe | 0, bg = rgb(4, 2, 18);
     for (let y = 0; y < ph; y++) {
       const o = y * pw;
       for (let x = 0; x < pw; x++) {
@@ -412,9 +441,9 @@
   function shadebobs(P) {
     const { pw, ph, pix } = P, qw = Math.ceil(pw / 2), qh = Math.ceil(ph / 2);
     if (!P.bob || P.bob.length !== qw * qh) P.bob = new Uint8Array(qw * qh);
-    const b = P.bob, t = S.t;
+    const b = P.bob, t = S.dreh * 1.3;
     for (let i = 0; i < b.length; i++) b[i] = b[i] > 4 ? b[i] - 4 : 0;
-    const r = Math.max(3, Math.round(qh * 0.22)), staerke = 6 + S.bass * 14;
+    const r = Math.max(3, Math.round(qh * 0.22)), staerke = 3 + S.bass * 24 + S.kick * 20;
     for (let n = 0; n < 6; n++) {
       const bx = Math.round(qw * (0.5 + 0.5 * Math.sin(t * (0.9 + n * 0.23) + n * 2))), by = Math.round(qh * (0.5 + 0.5 * Math.cos(t * (1.1 + n * 0.19) + n)));
       for (let y = -r; y <= r; y++) {
@@ -456,10 +485,11 @@
         if (xx > 0 && yy > 0 && xx < pw - 1 && yy < ph - 1 && x * x + y * y <= r * r) a[yy * pw + xx] = st;
       }
     };
-    if (S.neu) tropfen((Math.random() * pw) | 0, (Math.random() * ph) | 0, 700, 3);
+    if (S.neu) tropfen((Math.random() * pw) | 0, (Math.random() * ph) | 0, 950, 3);
+    if (S.hiNeu) tropfen((Math.random() * pw) | 0, (Math.random() * ph) | 0, 320, 1);
     if (Math.random() < 0.05) tropfen((Math.random() * pw) | 0, (Math.random() * ph) | 0, 220, 2);
     const t = S.t;                                                      // ein „Boot“ zieht Kreise, kraeftiger im Bass
-    tropfen((pw / 2 + Math.sin(t * 0.8) * pw * 0.4) | 0, (ph / 2 + Math.sin(t * 1.3) * ph * 0.35) | 0, 35 + S.bass * 110, 2);
+    tropfen((pw / 2 + Math.sin(t * 0.8) * pw * 0.4) | 0, (ph / 2 + Math.sin(t * 1.3) * ph * 0.35) | 0, 20 + S.bass * 200, 2);
     for (let y = 1; y < ph - 1; y++) for (let x = 1, i = y * pw + 1; x < pw - 1; x++, i++) {
       const v = ((a[i - 1] + a[i + 1] + a[i - pw] + a[i + pw]) >> 1) - b[i];
       b[i] = v - (v >> 4);
@@ -534,7 +564,7 @@
       if (z < 0.4) return null;
       return [cx + (ax * r[0] + ay * r[1] + az * r[2]) / z * fl, cy - (ax * up[0] + ay * up[1] + az * up[2]) / z * fl, z];
     };
-    const glanz = 0.6 + 0.4 * S.schlag + 0.3 * S.bass;
+    const glanz = 0.45 + 0.8 * S.kick + 0.4 * S.bass;
     let links = null, rechts = null;
     x.save(); x.lineCap = "round";
     for (let d = 160; d >= 1; d -= 2) {
@@ -561,7 +591,7 @@
 
   function wagen(g, w, h) {                                          // Bug des Wagens unten im Bild, mit Logo
     if (!LOGO) logoBauen();
-    const wh = h * 0.16, ob = h - wh, ruck = Math.sin(S.t * 23) * S.bass * h * 0.006;
+    const wh = h * 0.16, ob = h - wh, ruck = Math.sin(S.t * 23) * (S.bass * 0.006 + S.kick * 0.02) * h;
     g.save(); g.translate(0, ruck);
     g.fillStyle = "#6b1a10"; g.beginPath(); g.moveTo(w * 0.08, h + 2); g.lineTo(w * 0.2, ob); g.lineTo(w * 0.8, ob); g.lineTo(w * 0.92, h + 2); g.fill();
     g.fillStyle = "#e2462b"; g.beginPath(); g.moveTo(w * 0.12, h + 2); g.lineTo(w * 0.22, ob + wh * 0.18); g.lineTo(w * 0.78, ob + wh * 0.18); g.lineTo(w * 0.88, h + 2); g.fill();
@@ -587,7 +617,7 @@
       pix.fill(c, y * pw, (y + 1) * pw);
     }
     if (!P.himmelSterne) P.himmelSterne = Array.from({ length: 50 }, (_, i) => [zufall(i) * pw | 0, zufall(i + 99) * boden * 0.8 | 0, zufall(i + 7)]);
-    for (const [sx, sy, k] of P.himmelSterne) { const v = kl(80 + 175 * k * (0.5 + 0.5 * Math.sin(S.t * 2 + k * 9)) * (0.6 + S.hoch)); pix[sy * pw + sx] = rgb(v, v, kl(v + 30)); }
+    for (const [sx, sy, k] of P.himmelSterne) { const v = kl(80 + 175 * k * (0.5 + 0.5 * Math.sin(S.t * 2 + k * 9)) * (0.4 + S.hoch * 1.2 + S.funkeln)); pix[sy * pw + sx] = rgb(v, v, kl(v + 30)); }
     P.pctx.putImageData(P.bild, 0, 0);
 
     const g = S.baum, sk = ph / 100, cx = pw / 2;
@@ -604,7 +634,7 @@
     // Aeste
     const wachs = Math.max(0, (g - 0.04) / 0.96) * BAUM_TIEFE;
     const segs = Array.from({ length: BAUM_TIEFE }, () => []), spitzen = [];
-    const wiegen = 0.04 + S.bass * 0.12;
+    const wiegen = 0.02 + S.bass * 0.22 + S.kick * 0.12;
     const zweig = (x0, y0, w, len, tiefe, id) => {
       const lv = Math.min(1, wachs - tiefe);
       if (lv <= 0) return;
@@ -633,7 +663,7 @@
     }
     // Blueten an den Spitzen, pulsieren mit den Hoehen
     if (g > 0.78) {
-      const bl = Math.min(1, (g - 0.78) / 0.15), r = Math.max(0.8, (1.1 + S.hoch * 1.6 + S.schlag * 0.8) * bl * sk);
+      const bl = Math.min(1, (g - 0.78) / 0.15), r = Math.max(0.8, (0.9 + S.hoch * 2 + S.kick * 1.4) * bl * sk);
       for (let f = 0; f < BLUETEN.length; f++) {
         x.fillStyle = BLUETEN[f]; x.beginPath();
         for (let i = 0; i < spitzen.length; i += 3) if ((spitzen[i + 2] & 3) === f) { x.moveTo(spitzen[i] + r, spitzen[i + 1]); x.arc(spitzen[i], spitzen[i + 1], r, 0, Math.PI * 2); }
@@ -712,7 +742,9 @@
       sz.pixel(P, dt);
       if (!sz.fertig) P.pctx.putImageData(P.bild, 0, 0);
       if (sz.vektor) sz.vektor(P);
-      g.drawImage(P.puffer, 0, 0, w, h);
+      const z = 1 + S.kick * 0.1 + S.bass * 0.025;                 // Stoss im Takt: Bild springt kurz heran und wackelt
+      const rx = (Math.random() - 0.5) * S.kick * w * 0.035, ry = (Math.random() - 0.5) * S.kick * h * 0.035;
+      g.drawImage(P.puffer, (w - w * z) / 2 + rx, (h - h * z) / 2 + ry, w * z, h * z);
       if (sz.oben) sz.oben(g, w, h, P, dt);
       if (S.logo) logoZeigen(g, w, h);
       if (S.blitz > 0.01) { g.fillStyle = `rgba(255,255,255,${Math.min(1, S.blitz)})`; g.fillRect(0, 0, w, h); }
@@ -721,6 +753,7 @@
   }
 
   /** Zum Testen: Szene direkt waehlen (nr 0..9), ohne Textmodus-Start */
+  window.jbDemoZustand = () => S;                                    // zum Testen: Klangwerte ansehen
   window.jbDemoSzene = (nr, baumStand) => { S.intro = INTRO; wechsel(nr); if (baumStand != null) S.baum = baumStand; };
 
   if (typeof jbVisAnmelden === "function")
