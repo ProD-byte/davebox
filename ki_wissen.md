@@ -39,6 +39,8 @@ beides bekommt der Assistent automatisch dazu.
   Der Player spielt weiter, wenn das Fenster zu ist; der Lauftext in der Taskleiste zeigt Album und Titel
   (antippen öffnet den Player). Startet ein Spiel, hält er an; währenddessen schweigt die Hintergrundmusik.
   khinsider.com geht nicht (sperrt Programme mit einer Bot-Prüfung).
+  Visualisierung im Player wie beim DOS-Player Cubic Player: Spektrum-Balken, Oszilloskop, Plasma, Feuer.
+  Antippen der Anzeige wechselt die Ansicht, ⛶ zeigt sie im Vollbild (antippen oder Taste: zurück, ◀ ▶: andere Ansicht).
 - Einstellungen: Lautstärke (auch „leise Musik im Menü“ und Musik-Auswahl), Bildschirm (Drehung, Touch kalibrieren), Röhren-Look
   (scharf / Röhre / kräftig, Monitor-Gehäuse), WLAN, Bluetooth (Gamepads, Kopfhörer), Freunde-Netz (übers
   Internet mit Freunden spielen), Fernwartung (SSH), Cover suchen (für alle Spiele), Sprache (Deutsch/Englisch),

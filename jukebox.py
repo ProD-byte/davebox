@@ -228,3 +228,65 @@ def archiv_album(hole, aid):
             "quelle": f"https://archive.org/details/{aid}",
             "spuren": [{"name": re.sub(r"^\s*\d{1,3}\s*[-_.)]?\s*", "", str(f.get("title") or "")).strip() or _name(f["name"]),
                         "url": f"https://archive.org/download/{q(aid)}/{q(f['name'])}"} for f in wahl[:300]]}
+
+
+# ---------------------------------------------------------------- Internet-Musik durchreichen
+# Der Browser gibt die Klangdaten fuer die Visualisierung (Web Audio) nur frei, wenn die Musik von der
+# eigenen Seite kommt oder der fremde Server es erlaubt (CORS). Deshalb laufen Zophar- und Archive-Stuecke
+# ueber den Dave-Box-Server. Nur diese Seiten, nur https – kein offener Proxy.
+STROM_ERLAUBT = re.compile(r"^(fi\.zophar\.net|www\.zophar\.net|archive\.org|[a-z0-9-]+\.(us\.|ca\.|eu\.)?archive\.org)$")
+
+
+def strom_erlaubt(url):
+    from urllib.parse import urlsplit
+    try:
+        u = urlsplit(url)
+    except ValueError:
+        return False
+    return u.scheme == "https" and bool(STROM_ERLAUBT.match(u.hostname or ""))
+
+
+def strom_url(url):
+    return "/api/jukebox/strom?url=" + quote(url, safe="")
+
+
+def strom(handler, url, kennung="DaveBox-Musik"):
+    """Stueck von einer erlaubten Seite holen und mit Range an den Browser weitergeben."""
+    import urllib.error
+    import urllib.request
+    if not strom_erlaubt(url):
+        handler.send_response(403)
+        handler.end_headers()
+        return
+    kopf = {"User-Agent": kennung}
+    if handler.headers.get("Range"):
+        kopf["Range"] = handler.headers["Range"]
+    try:
+        r = urllib.request.urlopen(urllib.request.Request(url, headers=kopf), timeout=30)
+    except urllib.error.HTTPError as e:
+        r = e
+    except Exception:
+        handler.send_response(502)
+        handler.end_headers()
+        return
+    try:
+        if not strom_erlaubt(r.geturl()):           # Weiterleitung woandershin: nicht mitmachen
+            handler.send_response(403)
+            handler.end_headers()
+            return
+        handler.send_response(r.status)
+        for k in ("Content-Type", "Content-Length", "Content-Range", "Accept-Ranges"):
+            if r.headers.get(k):
+                handler.send_header(k, r.headers[k])
+        handler.end_headers()
+        if handler.command == "HEAD":
+            return
+        while True:
+            stueck = r.read(64 * 1024)
+            if not stueck:
+                break
+            handler.wfile.write(stueck)
+    except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, TimeoutError, OSError):
+        pass
+    finally:
+        r.close()

@@ -4631,11 +4631,19 @@ def jukebox_alben(quelle, suche=""):
     raise ValueError("Unbekannte Quelle.")
 
 
+def _jukebox_durchreichen(a):
+    """Internet-Stuecke ueber den eigenen Server abspielen (sonst hat die Visualisierung keine Klangdaten)."""
+    for sp in a.get("spuren", []):
+        if jukebox.strom_erlaubt(sp.get("url", "")):
+            sp["url"] = jukebox.strom_url(sp["url"])
+    return a
+
+
 def jukebox_album(quelle, aid):
     if quelle == "internet":
-        return jukebox.internet_album(_hole, COVER, aid)
+        return _jukebox_durchreichen(dict(jukebox.internet_album(_hole, COVER, aid)))
     if quelle == "archiv":
-        return jukebox.archiv_album(_hole, aid)
+        return _jukebox_durchreichen(jukebox.archiv_album(_hole, aid))
     if quelle == "eigen":
         a = jukebox.eigenes_album(MUSIK_ORDNER, aid)
         a["spuren"] = [{"name": x["name"], "url": jukebox.datei_url("eigen", aid, x["rel"])} for x in a["spuren"]]
@@ -5930,6 +5938,8 @@ class Handler(BaseHTTPRequestHandler):
                 if not pfad:
                     return self.antwort({"fehler": "Datei nicht gefunden."}, 404)
                 return jukebox.senden(self, pfad)
+            if url.path == "/api/jukebox/strom":
+                return jukebox.strom(self, q.get("url", ""))
             if url.path == "/api/radio/titel":
                 return self.antwort(radio_titel.titel(q.get("sender", "")))
             if url.path == "/api/spielinfo/mehr":

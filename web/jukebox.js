@@ -4,7 +4,8 @@
    - Meine Spiele: CD-Audiospuren der CD-Abbilder und Musikdateien in installierten Spielen
    - Eigene Musik: Ordner <Daten>/musik (Unterordner = Alben)
    Spielt weiter, wenn das Fenster zu ist (Lauftext in der Taskleiste); startet ein Spiel, haelt er an.
-   Waehrenddessen schweigt die Hintergrundmusik. */
+   Waehrenddessen schweigt die Hintergrundmusik. Visualisierungen (Spektrum, Oszilloskop, Plasma, Feuer,
+   auch im Vollbild): web/jukebox_vis.js. */
 "use strict";
 
 const jukebox = { audio: null, album: null, nr: -1, quelle: "internet" };
@@ -67,6 +68,7 @@ function jukeboxAudio() {
   a.preload = "auto";
   a.addEventListener("ended", () => jukeboxSpiele(jukebox.nr + 1, true));
   a.addEventListener("error", () => { if (jukebox.album && a.src) setTimeout(() => jukeboxSpiele(jukebox.nr + 1, true), 1500); });
+  a.addEventListener("play", () => { if (typeof jbVisVerbinden === "function") jbVisVerbinden(a); });
   ["play", "pause"].forEach(e => a.addEventListener(e, () => { if (typeof musikAnpassen === "function") musikAnpassen(); }));
   // startet ein Spiel, haelt die Musik an
   setInterval(() => { if (zustand.laeuft && !a.paused) a.pause(); }, 1000);
@@ -83,6 +85,7 @@ function jukeboxSpiele(i, weiter) {
   const a = jukeboxAudio();
   a.volume = Math.min(1, 0.8 * (typeof musikFaktor === "function" ? Math.min(1.25, musikFaktor()) : 1));
   a.src = al.spuren[i].url;
+  if (typeof jbVisVerbinden === "function") jbVisVerbinden(a);     // noch im Tipp: Web Audio darf starten
   a.play().catch(() => { /* Browser will erst eine Eingabe – der Knopf startet dann */ });
   jukeboxAnzeigen();
 }
@@ -114,6 +117,8 @@ async function jukeboxFenster() {
         <input class="jb-leiste" type="range" min="0" max="1000" value="0">
         <span class="jb-zeit">0:00 / –:––</span>
       </div>
+      <div class="jb-vis" title="Antippen: andere Ansicht"><span class="jb-vis-name kein-tr"></span>
+        <button class="knopf jb-voll" title="Vollbild">⛶</button></div>
       <div class="jb-spuren"></div>
       <div class="jb-quelle kein-tr"></div>
     </div></div>`);
@@ -198,6 +203,15 @@ async function jukeboxFenster() {
     }
   };
   const a = jukeboxAudio();
+  const vis = $(".jb-vis", d);
+  if (typeof jbVisLeinwand === "function") {
+    const c = jbVisLeinwand(320, 90);
+    c._wechsel = () => { $(".jb-vis-name", d).textContent = jbVisAnsichtName(); };
+    c._wechsel();
+    vis.prepend(c);
+    vis.onclick = e => { if (e.target.closest(".jb-voll")) return; klang.klick(); jbVisWechseln(1); };
+    $(".jb-voll", vis).onclick = () => { klang.klick(); jbVisVollbild(); };
+  } else vis.remove();
   const tick = () => jukeboxAnzeigen();
   a.addEventListener("timeupdate", tick); a.addEventListener("play", tick); a.addEventListener("pause", tick);
 
