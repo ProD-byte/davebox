@@ -42,6 +42,12 @@ beides bekommt der Assistent automatisch dazu.
   Visualisierung im Player (wie im DOS-Player Cubic Player und in Demos): Spektrum, Plasma, Feuer, Tunnel, Sternenfeld
   und die eigene Ansicht „Synthwave“ (80er-Neon: gestreifte Sonne, Berge aus dem Spektrum, Neon-Gitter, das im Bass pumpt,
   funkelnde Sterne bei hellen Tönen, Röhrenmonitor-Zeilen).
+  „Dave-Box-Demo“ ist eine ganze DOS-Demo als Visualisierung: erst bootet der Textmodus (C:\DAVEBOX>demo.exe), dann
+  wechseln im Takt (auf einem Bassschlag, mit Blitz) Copper-Balken mit Sinus-Laufschrift, eine Achterbahn-Fahrt in
+  Ich-Sicht (Steilkurven, Schraubenrollen, vorne der Wagen mit Logo), ein Glenz-Stern, Rotozoomer, Twister vor Moiré,
+  Sturzflug über eine Voxel-Landschaft, Metaballs, Shadebobs im Kaleidoskop, Wasserwellen über dem Logo und ein
+  Lebensbaum, der vom Keim zum blühenden Baum wächst (Schub bei jedem Bassschlag). Dazwischen kommt das Dave-Box-Logo
+  herein (Zoom, Wackeln oder Pixel-Explosion), unten läuft immer eine Spektrum-Leiste mit.
   Der Knopf „☰ Name ▾“ links oben in der Anzeige öffnet die Liste zum Wählen. Antippen der Anzeige oder ⛶ = Vollbild;
   dort ☰ oben rechts (oder Pfeil hoch/runter) = Liste, ◀ ▶ = nächste Ansicht, antippen oder andere Taste = zurück.
 - Taskleiste wie bei Windows: Unten steht alles, was offen ist – jedes Fenster, „DOS-Musik“ (solange der Player offen
