@@ -714,34 +714,10 @@
       if (sz.vektor) sz.vektor(P);
       g.drawImage(P.puffer, 0, 0, w, h);
       if (sz.oben) sz.oben(g, w, h, P, dt);
-      spektrum(g, w, h, c);
       if (S.logo) logoZeigen(g, w, h);
       if (S.blitz > 0.01) { g.fillStyle = `rgba(255,255,255,${Math.min(1, S.blitz)})`; g.fillRect(0, 0, w, h); }
     }
     g.drawImage(P.zeilen, 0, 0);
-  }
-
-  /** Spektrum-Leiste unten – damit es in jeder Szene sichtbar die Musik zeigt */
-  function spektrum(g, w, h, c) {
-    const f = jbVis.freq;
-    if (!f) return;
-    const n = 32, bw = w / n, hmax = h * 0.13;
-    if (!c._dmSp) c._dmSp = new Float32Array(n);
-    const sp = c._dmSp;
-    g.save();
-    for (let i = 0; i < n; i++) {
-      const a = Math.floor(2 * Math.pow(f.length / 4, i / n)), b = Math.max(a + 1, Math.floor(2 * Math.pow(f.length / 4, (i + 1) / n)));
-      let v = 0;
-      for (let k = a; k < b; k++) v = Math.max(v, f[k]);
-      v = Math.max(0, (v / 255 - 0.2) / 0.8);
-      sp[i] = Math.max(v, sp[i] - 0.05);
-      const hh = Math.round(sp[i] * hmax);
-      if (hh < 1) continue;
-      g.globalAlpha = 0.85;
-      g.fillStyle = "#e2462b"; g.fillRect(Math.round(i * bw) + 1, h - hh, Math.ceil(bw) - 2, hh);
-      g.fillStyle = "#ffd23f"; g.fillRect(Math.round(i * bw) + 1, h - hh, Math.ceil(bw) - 2, Math.max(1, Math.round(hh * 0.45)));
-    }
-    g.restore();
   }
 
   /** Zum Testen: Szene direkt waehlen (nr 0..9), ohne Textmodus-Start */
