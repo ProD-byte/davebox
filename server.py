@@ -43,6 +43,7 @@ import scummvm_frei
 import mya
 import diablo
 import classicreload
+import radio_titel
 import soundtrack
 import koppeln
 import fernsteuern
@@ -5807,6 +5808,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.antwort(BT.geraete(q.get("suchen") == "1"))
             if url.path == "/api/spielinfo":
                 return self.antwort(spiel_info(q.get("id", ""), neu=q.get("neu") == "1"))
+            if url.path == "/api/radio/titel":
+                return self.antwort(radio_titel.titel(q.get("sender", "")))
             if url.path == "/api/spielinfo/mehr":
                 return self.antwort(mehr_info(q.get("id", "")))
             if url.path == "/api/quellen":

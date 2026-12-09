@@ -1415,3 +1415,13 @@ body.erst-modus #schreibtisch, body.erst-modus #leiste { visibility: hidden; }
 .musik-quelle { display: flex; align-items: center; gap: 12px; font-size: 20px; margin-top: 12px; }
 .musik-quelle select { flex: 1; font-size: 19px; padding: 5px 8px; }
 .musik-radio-info { font-size: 15px; color: #6f6a5e; margin-top: 6px; min-height: 18px; }
+
+/* Taskleiste: Lauftext des Internetradios (wie das Display einer alten Stereoanlage) */
+#radio-lauf { width: 380px; max-width: 30vw; height: 48px; padding: 0; overflow: hidden; position: relative; flex-shrink: 1;
+  background: #10160f; border: 3px solid; border-color: var(--grau-dunkel) var(--grau-hell) var(--grau-hell) var(--grau-dunkel);
+  box-shadow: inset 0 0 12px rgba(0,0,0,.8); cursor: pointer; }
+#radio-lauf .radio-band { position: absolute; top: 50%; left: 0; white-space: nowrap; transform: translate(var(--lauf-start, 380px), -50%);
+  font: 700 20px/1 "DejaVu Sans Mono", Consolas, monospace; color: #ffb52e; text-shadow: 0 0 6px rgba(255,170,40,.7);
+  animation: radio-lauf 20s linear infinite; }
+@keyframes radio-lauf { from { transform: translate(var(--lauf-start, 380px), -50%); } to { transform: translate(var(--lauf-ende, -100%), -50%); } }
+#radio-lauf:hover { box-shadow: inset 0 0 12px rgba(0,0,0,.8), 0 0 0 2px var(--orange); }

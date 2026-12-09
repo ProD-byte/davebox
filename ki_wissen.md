@@ -28,6 +28,8 @@ beides bekommt der Assistent automatisch dazu.
   (SLAY Radio, Nectarine, CVGM, Kohina, Rainwave Chiptune). Unter Lautstärke → „Musik“ kann man einen
   Lieblingssender fest wählen oder die eingebauten Chiptunes. Ohne Internet (oder wenn der Sender nicht
   erreichbar ist) spielt automatisch die eingebaute Musik. In Spielen und Videos schweigt die Musik.
+  Läuft ein Sender, zeigt unten in der Taskleiste ein Lauftext den Sender und das laufende Stück;
+  antippen öffnet die Lautstärke mit der Senderwahl.
 - Einstellungen: Lautstärke (auch „leise Musik im Menü“ und Musik-Auswahl), Bildschirm (Drehung, Touch kalibrieren), Röhren-Look
   (scharf / Röhre / kräftig, Monitor-Gehäuse), WLAN, Bluetooth (Gamepads, Kopfhörer), Freunde-Netz (übers
   Internet mit Freunden spielen), Fernwartung (SSH), Cover suchen (für alle Spiele), Sprache (Deutsch/Englisch),

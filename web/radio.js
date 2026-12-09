@@ -101,3 +101,46 @@ const radio = (() => {
 
   return { an, aus, gestoert, aufloesen, laeuft: () => !!audio && !audio.paused, sender: () => sender_(sender) };
 })();
+
+
+/* ---------- Lauftext in der Taskleiste: Sender und (wenn der Sender es verraet) das laufende Stueck ---------- */
+const radioLauf = (() => {
+  let titel = "", fuer = "", holtSeit = 0, text = "";
+
+  async function holen(k) {
+    holtSeit = Date.now();
+    try { titel = (await api("/api/radio/titel?sender=" + encodeURIComponent(k))).titel || ""; }
+    catch (e) { titel = ""; }
+    fuer = k;
+  }
+
+  function zeigen() {
+    const b = $("#radio-lauf");
+    if (!b) return;
+    const s = radio.laeuft() && radio.sender();
+    b.classList.toggle("versteckt", !s);
+    if (!s) return;
+    if (fuer !== s.k) { titel = ""; fuer = s.k; holtSeit = 0; }
+    if (Date.now() - holtSeit > 20000) holen(s.k);
+    const neu = `📻 ${s.name}` + (titel ? `  ·  ♪ ${titel}` : `  ·  ${s.info}`);
+    if (neu === text) return;
+    text = neu;
+    const band = $(".radio-band", b);
+    band.textContent = neu;
+    // gleichmaessiges Tempo (~70 Pixel/s), egal wie lang der Text ist
+    requestAnimationFrame(() => {
+      const weg = band.scrollWidth + b.clientWidth;
+      band.style.setProperty("--lauf-start", b.clientWidth + "px");
+      band.style.setProperty("--lauf-ende", -band.scrollWidth + "px");
+      band.style.animation = "none"; void band.offsetWidth; band.style.animation = "";   // von vorn
+      band.style.animationDuration = Math.max(6, weg / 70) + "s";
+    });
+  }
+
+  setInterval(zeigen, 1000);
+  document.addEventListener("DOMContentLoaded", () => {
+    const b = $("#radio-lauf");
+    if (b) b.onclick = () => { klang.klick(); tonFenster(); };
+  });
+  return { zeigen };
+})();
