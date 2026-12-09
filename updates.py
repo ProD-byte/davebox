@@ -252,7 +252,9 @@ class Updates:
                 try:
                     if time.time() - letzte_pruefung > PRUEF_ABSTAND and not beschaeftigt():
                         letzte_pruefung = time.time()
-                        self.pruefen()
+                        if self.pruefen().get("fehler"):
+                            # z. B. WLAN nach dem Start noch nicht da: in 2 Minuten nochmal, nicht erst in 6 Stunden
+                            letzte_pruefung = time.time() - PRUEF_ABSTAND + 120
                     if auto_versuch and self.auto() and self.gemerkt().get("neu"):
                         auto_versuch()
                     if time.time() - letztes_nr > WARTE_ABSTAND:

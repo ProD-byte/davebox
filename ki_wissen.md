@@ -158,6 +158,7 @@ Speicher-Trick (LOADFIX), Gamepad-Belegung, CDs/Disketten, „💿 CD austausche
 - Version und Updates: Dave-Menü → „Über Dave Box“ zeigt den installierten Stand (Datum und Kennung) und ob es die
   neueste Version ist – auf dem Pi und in der Windows-App. Auf dem Pi zeigt Einstellungen → Updates zusätzlich, was
   neu ist. Updates kommen von selbst, sobald kein Spiel und kein Download läuft; danach startet die Oberfläche neu.
+  Die Box sucht nach jedem Start nach Updates (ist das Netz noch nicht da, alle 2 Minuten erneut), danach alle 6 Stunden.
 - Läuft nicht: Windows-95/98/XP-Spiele und alles mit DirectX – das ehrlich sagen.
 
 ## Die KI selbst
