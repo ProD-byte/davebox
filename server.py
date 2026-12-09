@@ -42,6 +42,7 @@ import handbuch
 import scummvm_frei
 import mya
 import diablo
+import classicreload
 import soundtrack
 import koppeln
 import fernsteuern
@@ -4236,7 +4237,7 @@ def _fakten_satz(name, info, lang):
     return f"„{name}“ ist {was}{von}{wann}."
 
 
-INFO_STAND = 2          # hoeher setzen, wenn info.json neue Felder bekommt (dann wird neu geholt)
+INFO_STAND = 3          # hoeher setzen, wenn info.json neue Felder bekommt (dann wird neu geholt)
 
 
 def youtube_video(link):
@@ -4377,6 +4378,36 @@ def _spiel_info(sid, neu=False):
             except Exception:
                 continue
 
+    # ClassicReload: Bildschirmfoto (wenn LaunchBox keine 4 hat), fehlende Fakten, englischer Text fuer unten
+    cr = None
+    try:
+        seiten = classicreload.sitemap(_hole, COVER / "classicreload.json")
+        cr_name = classicreload.finden([s["name"], *namen_varianten(s["name"])], seiten)
+        if cr_name:
+            cr = classicreload.seite(_hole, cr_name)
+            if cr["plattform"] and not any(p in ("DOS", "Windows 3.x") for p in cr["plattform"]):
+                cr = None
+            elif cr and info["jahr"] and cr["jahr"] and abs(int(info["jahr"]) - int(cr["jahr"])) > 1:
+                cr = None                            # anderes Spiel gleichen Namens (Hugo 3 ≠ Hugo III 1992)
+    except Exception:
+        cr = None
+    if cr:
+        info["jahr"] = info["jahr"] or cr["jahr"]
+        if not k:                                    # LaunchBox kennt das Spiel nicht: alte Bilder weg
+            shutil.rmtree(ordner, ignore_errors=True)
+        if cr["bild"] and len(info["bilder"]) < 4:
+            try:
+                from PIL import Image
+                import io
+                ordner.mkdir(parents=True, exist_ok=True)
+                with Image.open(io.BytesIO(_hole(cr["bild"], timeout=20))) as b:
+                    b = b.convert("RGB")
+                    b.thumbnail((640, 640))
+                    b.save(ordner / "classicreload.jpg", "JPEG", quality=86)
+                info["bilder"].append(f"/icons/info/{quote(sid)}/classicreload.jpg")
+            except Exception:
+                pass
+
     # Video (YouTube-Link von LaunchBox): nur, wenn YouTube das Einbetten erlaubt; Vorschaubild lokal
     try:
         v = youtube_video(video_link)
@@ -4418,6 +4449,8 @@ def _spiel_info(sid, neu=False):
     if not info["text"] and archiv_text and archiv_lang == lang:
         info.update(text=_kurz(archiv_text), text_quelle="Archive.org",
                     text_url=f"https://archive.org/details/{quote(s['archiv_id'])}")
+    if not info["text"] and cr and cr["text"] and lang == "en":
+        info.update(text=_kurz(cr["text"]), text_quelle="ClassicReload", text_url=cr["url"])
     # 2. Gibt es ihn wirklich nicht in dieser Sprache: einen anderen Text uebersetzen
     if not info["text"]:
         fremd = []
@@ -4433,6 +4466,8 @@ def _spiel_info(sid, neu=False):
                     break
         if archiv_text and archiv_lang and archiv_lang != lang:
             fremd.append((archiv_text, archiv_lang, "Archive.org", f"https://archive.org/details/{quote(s['archiv_id'])}"))
+        if cr and cr["text"] and lang != "en":
+            fremd.append((cr["text"], "en", "ClassicReload", cr["url"]))
         if ueberblick_en and lang != "en":
             fremd.append((ueberblick_en, "en", "LaunchBox", f"{LAUNCHBOX}/games/details/{k[0]}" if k else None))
         for text, von, quelle, url in fremd:

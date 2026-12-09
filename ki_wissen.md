@@ -10,6 +10,8 @@ beides bekommt der Assistent automatisch dazu.
 - Der Schreibtisch zeigt die Spiele als Kacheln (8 pro Seite, blättern mit den Pfeilen, Mausrad, LB/RB).
   Oben Filter nach Art (Alle, Neu, Action, Strategie …) und „Weiterspielen“ (zuletzt gespielt).
   Einmal antippen = markieren, noch einmal = Info („Rückseite der Packung“ mit Beschreibung, Cover, Videos, Technik).
+  Die Info holt Bildschirmfotos von LaunchBox und ClassicReload, den Text von Wikipedia (sonst Archive.org,
+  ClassicReload oder LaunchBox, notfalls maschinell übersetzt), Videos von YouTube.
   Rechtsklick bzw. lange drücken auf eine Kachel: Spielen, Setup, Handbuch, Soundtrack, Download-Seite,
   LAN-Party eröffnen, An andere Dave Box schicken, Auf Dave Box übertragen (nur Windows-App), Info, Bearbeiten,
   Entfernen.
