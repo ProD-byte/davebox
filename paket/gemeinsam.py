@@ -8,13 +8,14 @@ import fnmatch
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 PAKET = Path(__file__).resolve().parent
 QUELLE = PAKET.parent                     # das Repo davebox/
 
 # Python-Pakete, die der Server nachlaedt (ki_helfer: anthropic, Bilder: Pillow)
-PYTHON_PAKETE = ["anthropic", "pillow", "certifi"]
+PYTHON_PAKETE = ["anthropic", "pillow", "certifi", "ctranslate2", "sentencepiece"]   # KI-Helfer, Bilder, Offline-Uebersetzer
 
 # nie ins Paket, auch wenn es im Ordner liegt
 SPERRE = ["dev", "Spiele", "status", "website", "werkzeuge", "paket", ".git", "__pycache__", "*.pyc",
@@ -65,6 +66,9 @@ def app_kopieren(ziel, plattform):
         "  DOSBox Staging (GPL-2.0+): https://github.com/dosbox-staging/dosbox-staging\n"
         "  ScummVM (GPL-3.0+):        https://github.com/scummvm/scummvm\n"
         "  7-Zip (LGPL/BSD):          https://www.7-zip.org/\n"
+        "  DevilutionX (Sustainable Use License, nicht-kommerziell): https://github.com/diasurgical/devilutionX\n"
+        "  Argos-Translate-Modelle (OPUS-MT, CC BY 4.0): https://github.com/argosopentech/argos-translate\n"
+        "  CTranslate2 (MIT), SentencePiece (Apache-2.0)\n"
         "  Python (PSF):              https://www.python.org/\n", encoding="utf-8")
     pruefen(ziel)
     return ziel
@@ -87,3 +91,65 @@ def pruefen(ziel):
                 schlecht.append(p)
     if schlecht:
         raise SystemExit("Persoenliches im Paket gefunden – Abbruch:\n  " + "\n  ".join(map(str, schlecht)))
+
+
+# ---- Mitgebracht ab dem ersten Start (ausser Spielen soll nichts erst nachgeladen werden) ----
+# Offline-Uebersetzer: freie Argos-Translate-Modelle (OPUS-MT, CTranslate2), Pruefsummen fest
+UEBERSETZER_MODELLE = {
+    "en-de": ("https://argos-net.com/v1/translate-en_de-1_3.argosmodel",
+              "6cd847f0c06c9c66013e6b0932e07fd54a6d90894659c02bf6c5247b72fb25b1"),
+    "de-en": ("https://argos-net.com/v1/translate-de_en-1_3.argosmodel",
+              "becc2b0011f8249fcb89be9ecb75ba0d876b1fab93c28ee6ff0420936897d637"),
+}
+
+
+def _laden_geprueft(url, sha, cache):
+    import hashlib
+    import urllib.request
+    cache = Path(cache)
+    cache.mkdir(parents=True, exist_ok=True)
+    datei = cache / url.rsplit("/", 1)[1]
+    if not datei.exists() or hashlib.sha256(datei.read_bytes()).hexdigest() != sha:
+        print("  lade", url)
+        req = urllib.request.Request(url, headers={"User-Agent": "DaveBox-Paketbau"})
+        with urllib.request.urlopen(req, timeout=600) as r:
+            datei.write_bytes(r.read())
+        if hashlib.sha256(datei.read_bytes()).hexdigest() != sha:
+            datei.unlink()
+            raise SystemExit(f"Pruefsumme falsch: {url}")
+    return datei
+
+
+def uebersetzer_beilegen(app, cache):
+    """Modelle nach <app>/uebersetzer/<von>-<nach>/ (nur model/, sentencepiece.model, metadata.json)."""
+    import zipfile
+    for paar, (url, sha) in UEBERSETZER_MODELLE.items():
+        ziel = Path(app) / "uebersetzer" / paar
+        shutil.rmtree(ziel, ignore_errors=True)
+        with zipfile.ZipFile(_laden_geprueft(url, sha, cache)) as z:
+            for n in z.namelist():
+                rest = n.split("/", 1)[1] if "/" in n else ""
+                if not rest or n.endswith("/") or not (rest.startswith("model/") or rest in ("sentencepiece.model", "metadata.json")):
+                    continue
+                (ziel / rest).parent.mkdir(parents=True, exist_ok=True)
+                (ziel / rest).write_bytes(z.read(n))
+
+
+def devilutionx_beilegen(app, cache):
+    """Windows: DevilutionX (Diablo/Hellfire mit Original-Daten) nach <app>/devilutionx/."""
+    import zipfile
+    sys.path.insert(0, str(QUELLE))
+    import diablo
+    ziel = Path(app) / "devilutionx"
+    shutil.rmtree(ziel, ignore_errors=True)
+    with zipfile.ZipFile(_laden_geprueft(diablo.WIN_URL, diablo.WIN_SHA256, cache)) as z:
+        z.extractall(ziel)
+    # Zip mit Unterordner? -> flach machen
+    exe = next(ziel.rglob("devilutionx.exe"))
+    if exe.parent != ziel:
+        unter = exe.parent
+        for x in list(unter.iterdir()):
+            shutil.move(str(x), str(ziel / (x.name + ".neu" if x.name == unter.name else x.name)))
+        unter.rmdir()
+        for x in ziel.glob("*.neu"):
+            x.rename(ziel / x.stem)

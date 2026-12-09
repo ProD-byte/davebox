@@ -4,8 +4,9 @@
 
 Ablauf:
  1. eingebettetes Python 3.12 (python.org, amd64) entpacken und fuer app/ einrichten
- 2. anthropic + Pillow (+ certifi) als Windows-Wheels hineinlegen (pip --target, keine Kompilierung)
- 3. Server, web/, DOSBox Staging (dosbox/windows), ScummVM (scummvm/windows), 7-Zip dazu
+ 2. anthropic, Pillow, certifi, ctranslate2, sentencepiece als Windows-Wheels hineinlegen (pip --target, keine Kompilierung)
+ 3. Server, web/, DOSBox Staging (dosbox/windows), ScummVM (scummvm/windows), 7-Zip,
+    DevilutionX und der Offline-Uebersetzer (Argos-Modelle en<->de) dazu
  4. Symbol zeichnen, Inno Setup (ISCC.exe) aufrufen -> DaveBox-Setup-<version>.exe
 
 Version: steht im Repo eine Datei VERSION („1.0.00 Beta“), gilt diese Nummer (Dateiname
@@ -100,6 +101,8 @@ def main():
     python_einrichten(stamm / "python", arbeit.parent / "dl")
     print("2/4 Programm")
     gemeinsam.app_kopieren(stamm / "app", "windows")
+    gemeinsam.uebersetzer_beilegen(stamm / "app", arbeit.parent / "dl")       # Offline-Uebersetzer en<->de
+    gemeinsam.devilutionx_beilegen(stamm / "app", arbeit.parent / "dl")      # Diablo / Hellfire
     if not (stamm / "app" / "dosbox" / "windows" / "dosbox.exe").exists():
         raise SystemExit("dosbox/windows/dosbox.exe fehlt (DOSBox Staging >= 0.83 mit Webserver hineinlegen)")
     subprocess.run([str(stamm / "python" / "python.exe"), "-m", "compileall", "-q", "-j", "0", str(stamm / "app"),

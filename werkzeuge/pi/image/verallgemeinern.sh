@@ -8,7 +8,7 @@
 # Entfernt alles Persoenliche: WLAN-Profile (auch die Kopien von Imager/cloud-init/netplan),
 # SSH-Schluessel und Host-Keys, Kennwort des Benutzers, KI-Zugaenge, Spiele und Daten, Protokolle,
 # Verlauf, Browser-Daten, machine-id. Behalten wird alles Gebaute: Pakete, DOSBox Staging, Code,
-# Python-Pakete (pylibs).
+# Python-Pakete (pylibs) und der Offline-Uebersetzer (uebersetzer).
 # Beim ersten Start der neuen Karte: Dateisystem auf Kartengroesse, neue SSH-Host-Keys und
 # machine-id, dann zeigt die Oberflaeche die Ersteinrichtung (Sprache, Netz, Herunterladen …).
 set -u
@@ -38,8 +38,8 @@ sudo -u "$BENUTZER" git -C "$CODE" fetch --quiet origin main \
 echo "  Code: Zweig $(sudo -u "$BENUTZER" git -C "$CODE" rev-parse --abbrev-ref HEAD), $(sudo -u "$BENUTZER" git -C "$CODE" log -1 --format='%h %s')"
 [ -z "$(sudo -u "$BENUTZER" git -C "$CODE" status --porcelain --untracked-files=no)" ] || echo "!!! $CODE hat lokale Aenderungen"
 
-say "Daten leeren (nur pylibs bleibt), Ersteinrichtung scharf schalten"
-find "$DATEN" -mindepth 1 -maxdepth 1 ! -name pylibs -exec rm -rf {} +
+say "Daten leeren (pylibs und uebersetzer bleiben), Ersteinrichtung scharf schalten"
+find "$DATEN" -mindepth 1 -maxdepth 1 ! -name pylibs ! -name uebersetzer -exec rm -rf {} +
 printf '{"fertig": false}\n' > "$DATEN/ersteinrichtung.json"
 chown -R "$BENUTZER:$BENUTZER" "$DATEN"
 

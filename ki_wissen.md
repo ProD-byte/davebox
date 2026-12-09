@@ -14,6 +14,8 @@ beides bekommt der Assistent automatisch dazu.
   ClassicReload oder LaunchBox, notfalls maschinell übersetzt), Videos von YouTube.
   Gibt es einen ausführlichen Artikel (ClassicReload), steht im Info-Fenster der Knopf „📰 Mehr Infos“: eine
   weitere Seite mit dem ganzen Artikel, beim ersten Öffnen automatisch in die Sprache der Box übersetzt.
+  Der Offline-Übersetzer (Englisch↔Deutsch, kostenlos, ohne Internet) ist von Anfang an dabei – genau wie
+  der KI-Helfer (nur der Zugang fehlt) und DevilutionX für Diablo. Nachgeladen werden nur Spiele.
   Rechtsklick bzw. lange drücken auf eine Kachel: Spielen, Setup, Handbuch, Soundtrack, Download-Seite,
   LAN-Party eröffnen, An andere Dave Box schicken, Auf Dave Box übertragen (nur Windows-App), Info, Bearbeiten,
   Entfernen.

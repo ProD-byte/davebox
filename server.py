@@ -4159,6 +4159,15 @@ def _archiv_beschreibung(aid):
 # Offline mit CTranslate2 + SentencePiece und einem freien Argos-Translate-Modell je Sprachpaar
 # (Ordner uebersetzer/<von>-<nach>/ mit model/ und sentencepiece.model). Kein Konto, nichts verlaesst die Box.
 UEBERSETZER = DATEN / "uebersetzer"
+UEBERSETZER_MIT = HIER / "uebersetzer"      # im Windows-Paket mitgeliefert (Programmordner, nur lesen)
+
+
+def _uebersetzer_ordner(von, nach):
+    for basis in (UEBERSETZER, UEBERSETZER_MIT):
+        o = basis / f"{von}-{nach}"
+        if (o / "model").is_dir() and (o / "sentencepiece.model").exists():
+            return o
+    return None
 
 
 def uebersetzer_bereit(von, nach):
@@ -4167,8 +4176,7 @@ def uebersetzer_bereit(von, nach):
         import sentencepiece  # noqa: F401
     except Exception:
         return False
-    o = UEBERSETZER / f"{von}-{nach}"
-    return (o / "model").is_dir() and (o / "sentencepiece.model").exists()
+    return _uebersetzer_ordner(von, nach) is not None
 
 
 _UEBERSETZER_CACHE = {}
@@ -4196,7 +4204,7 @@ def uebersetzen(text, von, nach, namen=()):
 def _uebersetzen_roh(text, von, nach):
     import ctranslate2
     import sentencepiece
-    o = UEBERSETZER / f"{von}-{nach}"
+    o = _uebersetzer_ordner(von, nach)
     if o not in _UEBERSETZER_CACHE:
         _UEBERSETZER_CACHE[o] = (ctranslate2.Translator(str(o / "model"), device="cpu"),
                                  sentencepiece.SentencePieceProcessor(model_file=str(o / "sentencepiece.model")))

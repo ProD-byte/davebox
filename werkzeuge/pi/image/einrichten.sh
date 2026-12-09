@@ -244,9 +244,11 @@ if [ "${DAVEBOX_OHNE_DOSBOX:-0}" != "1" ]; then
 fi
 
 # ---------------------------------------------------------------- Python-Zusatz (KI-Helfer)
-say "Python-Pakete fuer den KI-Helfer (anthropic)"
-als_benutzer python3 -m pip install --quiet --upgrade --target "$DATEN/pylibs" --break-system-packages anthropic \
-  || warn "anthropic liess sich nicht installieren – Claude-Helfer nur eingeschraenkt."
+say "Python-Pakete fuer KI-Helfer und Offline-Uebersetzer (anthropic, ctranslate2, sentencepiece)"
+als_benutzer python3 -m pip install --quiet --upgrade --target "$DATEN/pylibs" --break-system-packages \
+  anthropic ctranslate2 sentencepiece \
+  || warn "Python-Pakete liessen sich nicht installieren – das Nachruesten (Schritt 0003) versucht es noch einmal."
+# Die Uebersetzer-Modelle (Englisch<->Deutsch) holt Nachruest-Schritt 0003 weiter unten.
 
 # ---------------------------------------------------------------- Sitzung: Autologin -> labwc -> Kiosk
 say "Autostart: Anmeldung, labwc, Server, Oberflaeche"

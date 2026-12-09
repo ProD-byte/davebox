@@ -35,16 +35,20 @@ EIGENE = ("devilutionx.mpq", "fonts.mpq")    # gehoeren zum Programm, nicht zu d
 def programm(daten, suchen):
     """Pfad zu DevilutionX oder None. suchen(name) = programm_suchen des Servers."""
     if sys.platform == "win32":
-        exe = Path(daten) / "programme" / "devilutionx" / "devilutionx.exe"
-        return str(exe) if exe.exists() else None
+        for exe in (Path(__file__).resolve().parent / "devilutionx" / "devilutionx.exe",   # mitgeliefert
+                    Path(daten) / "programme" / "devilutionx" / "devilutionx.exe"):       # nachgeladen
+            if exe.exists():
+                return str(exe)
+        return None
     return suchen("devilutionx")
 
 
 def herunterladen(daten, a=None):
     """Windows: DevilutionX von GitHub holen (nur das offizielle Paket, Pruefsumme fest)."""
     ziel = Path(daten) / "programme" / "devilutionx"
-    if (ziel / "devilutionx.exe").exists():
-        return str(ziel / "devilutionx.exe")
+    schon = programm(daten, lambda n: None) if sys.platform == "win32" else None
+    if schon:
+        return schon
     if sys.platform != "win32":
         raise RuntimeError("DevilutionX fehlt in dieser Dave Box. Ein Update der Box richtet es ein "
                            "(Einstellungen → Updates).")
