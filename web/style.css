@@ -1398,3 +1398,14 @@ body.erst-modus #schreibtisch, body.erst-modus #leiste { visibility: hidden; }
 .mehr-info h3 { margin: 18px 0 6px; font-size: 21px; }
 .mehr-info p { margin: 0 0 10px; }
 .mehr-info .mehr-punkt { padding-left: 14px; }
+
+/* Dave-Menue kompakter (es kamen viele Eintraege dazu) – und passt es trotzdem nicht auf den
+   Bildschirm, wird die Liste scrollbar statt oben abgeschnitten */
+#dave-menue { max-height: calc(100vh - 96px); }
+#dave-menue .menue-eintraege { overflow-y: auto; overflow-x: hidden; min-height: 0; padding: 4px 6px 2px; }
+.menue-rechts { min-height: 0; }
+#dave-menue .menue-eintraege button { padding: 4px 14px; gap: 12px; flex-shrink: 0; }
+#dave-menue .menue-eintraege .sym { width: 36px; height: 36px; flex-shrink: 0; }
+#dave-menue .m-text b { font-size: 21px; }
+#dave-menue .m-text small { font-size: 13.5px; margin-top: 1px; }
+#dave-menue hr { margin: 3px 8px; flex-shrink: 0; }

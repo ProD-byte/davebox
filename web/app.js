@@ -703,7 +703,7 @@ function menueSchliessen() {
   $("#dave-knopf").classList.remove("gedrueckt");
 }
 
-const MENUE_SYMBOLE = { neu: "plus", archiv: "welt", alle: "spiele", usb: "usb", einstellungen: "zahnrad",
+const MENUE_SYMBOLE = { neu: "plus", archiv: "welt", alle: "spiele", usb: "usb", sdkarte: "diskette", einstellungen: "zahnrad",
                         ueber: "info", neustart: "neu", aus: "aus" };
 function menueSymbole() {
   $$("#dave-menue button").forEach(b => {
@@ -1329,7 +1329,7 @@ function bewege(dx, dy) {
   const menue = [$("#dave-menue"), $("#kontext")].find(m => !m.classList.contains("versteckt"));
   if (menue) {
     const bs = $$("button", menue); let i = bs.findIndex(b => b.classList.contains("fokus"));
-    if (dy) { i = (i + dy + bs.length) % bs.length; bs.forEach(b => b.classList.remove("fokus")); bs[i].classList.add("fokus"); klang.wahl(); }
+    if (dy) { i = (i + dy + bs.length) % bs.length; bs.forEach(b => b.classList.remove("fokus")); bs[i].classList.add("fokus"); bs[i].scrollIntoView({ block: "nearest" }); klang.wahl(); }
     return;
   }
   const f = vordersteFenster();
