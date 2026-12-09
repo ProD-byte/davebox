@@ -160,11 +160,21 @@ def fenster_bild(pid):
     """Windows: Bild vom Spielfenster holen, auch wenn es hinter der Oberflaeche liegt
     (PrintWindow mit PW_RENDERFULLCONTENT) -> PNG-Bytes oder None. So muss DOSBox fuer die
     Fotos der KI nicht nach vorn springen."""
+    bild = fenster_pil(pid)
+    if bild is None:
+        return None
+    import io
+    aus = io.BytesIO()
+    bild.save(aus, "PNG")
+    return aus.getvalue()
+
+
+def fenster_pil(pid):
+    """wie fenster_bild, aber als PIL-Bild (fuer den Zuschau-Strom) oder None."""
     if sys.platform != "win32" or not pid:
         return None
     try:
         import ctypes
-        import io
         from ctypes import wintypes
         from PIL import Image
         user32, fenster = _fenster_windows(pid)
@@ -205,9 +215,7 @@ def fenster_bild(pid):
         bild = Image.frombuffer("RGB", (b, hoch), puffer.raw, "raw", "BGRX", 0, 1)
         if bild.getextrema() == ((0, 0), (0, 0), (0, 0)):
             return None                                      # nichts erwischt (Grafik nicht greifbar)
-        aus = io.BytesIO()
-        bild.save(aus, "PNG")
-        return aus.getvalue()
+        return bild.copy()                                   # frombuffer haengt am ctypes-Puffer
     except Exception:
         return None
 

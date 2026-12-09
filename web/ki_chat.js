@@ -25,7 +25,7 @@ const KIC_FENSTER = {
   einstellungen: () => einstellungenFenster(), wlan: () => wlanFenster(), bluetooth: () => btFenster(),
   archiv: () => archivFenster(), hinzufuegen: () => dateiFenster(), lautstaerke: () => tonFenster(),
   updates: () => updateFenster(), bildschirm: () => anzeigeFenster(), sprache: () => spracheFenster(),
-  ki_helfer: () => kiFenster(), lan: () => lanFenster(), freunde: () => freundeFenster(),
+  ki_helfer: () => kiFenster(), lan: () => lanFenster(), freunde: () => freundeFenster(), zuschauen: () => zuschauFenster(),
   demoszene: () => MENUE_AKTIONEN.demoszene(), ueber: () => MENUE_AKTIONEN.ueber(),
 };
 const KIC_NUR_BOX = ["wlan", "bluetooth", "bildschirm", "updates"];

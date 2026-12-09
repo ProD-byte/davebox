@@ -51,6 +51,7 @@ import fernsteuern
 import uebertragen
 import loesungen
 import updates
+import zuschauen
 from notausgang import Notausgang
 from padmaus import PadMaus
 import pause
@@ -1460,6 +1461,19 @@ FREIGABE = uebertragen.Freigabe(DATEN)
 FREIGABE_PORT = int(os.environ.get("DAVEBOX_FREIGABE_PORT") or uebertragen.FREIGABE_PORT)
 
 
+def _zuschau_spiel():
+    """(Name, Prozess-Nr., pausiert) des laufenden Spiels fuer den Zuschau-Strom – ohne Sperre, nur lesen."""
+    l, p = STARTER.laeuft, STARTER.prozess
+    if not l:
+        return None
+    return (l.get("name") or "", p.pid if p is not None else None, bool(l.get("pausiert")))
+
+
+# Freunde schauen live zu (nur Bild, nur das Spiel, Link mit Geheimcode; am Entwicklungs-PC nur lokal)
+ZUSCHAUEN = zuschauen.Zuschauen(_zuschau_spiel, "127.0.0.1" if ENTWICKLUNG else "0.0.0.0",
+                                int(os.environ.get("DAVEBOX_ZUSCHAU_PORT") or zuschauen.PORT), FREUNDE.ist_freunde_ip)
+
+
 def lan_holen(ip, port, schluessel, box, ersetzen=False):
     """Fehlendes (oder anderes) Spiel vom LAN-Gastgeber holen (Hintergrund-Aufgabe) – danach mitspielen."""
     if not lan.ip_gueltig(ip or "") or not schluessel:
@@ -1481,7 +1495,7 @@ def firewall_frei():
     try:
         r = subprocess.run(["netsh", "advfirewall", "firewall", "show", "rule", f"name={FIREWALL_REGEL}"],
                            capture_output=True, timeout=10, creationflags=0x08000000)
-        frei = r.returncode == 0
+        frei = r.returncode == 0 and str(zuschauen.PORT) in r.stdout.decode("utf-8", "replace")
     except Exception:
         frei = None
     _FIREWALL.update(zeit=time.time(), frei=frei)
@@ -1506,7 +1520,7 @@ def firewall_freigeben():
         f'netsh advfirewall firewall add rule name="{FIREWALL_REGEL}" dir=in action=allow protocol=UDP '
         f'localport={lan.IPX_PORT},{lan.RUF_PORT} remoteip=LocalSubnet profile=any',
         f'netsh advfirewall firewall add rule name="{FIREWALL_REGEL}" dir=in action=allow protocol=TCP '
-        f'localport={uebertragen.FREIGABE_PORT} remoteip=LocalSubnet profile=any']
+        f'localport={uebertragen.FREIGABE_PORT},{zuschauen.PORT} remoteip=LocalSubnet profile=any']
     r = ctypes.windll.shell32.ShellExecuteW(None, "runas", "cmd.exe", "/c " + " & ".join(befehle), None, 0)
     if r <= 32:
         raise RuntimeError("Die Freigabe wurde nicht erlaubt.")
@@ -5981,6 +5995,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.antwort(FERN.suchen() if q.get("suchen") == "1" else {"verbunden": FERN.zustand()})
             if url.path == "/api/freunde":
                 return self.antwort(FREUNDE.status())
+            if url.path == "/api/zuschauen":
+                return self.antwort({**ZUSCHAUEN.status(), "firewall": firewall_frei()})
             if url.path == "/api/anzeige":
                 return self.antwort(ANZEIGE.status(q.get("neu") == "1"))
             if url.path == "/api/ersteinrichtung":
@@ -6134,6 +6150,17 @@ class Handler(BaseHTTPRequestHandler):
                 return self.antwort(update_einspielen())
             if url.path == "/api/update/aktion":
                 return self.antwort(update_aktion(daten))
+            if url.path == "/api/zuschauen":
+                if daten.get("aktion") == "an":
+                    try:
+                        ZUSCHAUEN.an()
+                    except OSError:
+                        raise RuntimeError("Der Zuschau-Dienst ließ sich nicht starten (Port belegt?).")
+                elif daten.get("aktion") == "aus":
+                    ZUSCHAUEN.aus()
+                else:
+                    raise RuntimeError("Unbekannte Aktion.")
+                return self.antwort({**ZUSCHAUEN.status(), "firewall": firewall_frei()})
             if url.path == "/api/freunde":
                 if daten.get("aktion") == "beitreten":
                     return self.antwort(FREUNDE.beitreten(daten.get("id")))

@@ -23,7 +23,7 @@ beides bekommt der Assistent automatisch dazu.
   rechts USB-Stick, Diskette, CD (nur wenn gebraucht), Bluetooth, WLAN, Lautstärke, Uhr.
 - Dave-Menü: Alle Spiele, Spiel hinzufügen (USB-Stick oder Ordner), Spiele aus dem Internet (Quellen links:
   ScummVM-Freeware, DOS-Spiele von Archive.org, DOS-Abandonware von MyAbandonware, Demoszene, überall auf
-  Archive.org; findet MyAbandonware nichts, sucht die Box automatisch auf Archive.org weiter), Demoszene, LAN-Party, USB-Stick öffnen, Einstellungen, Über Dave Box, Neu starten, Ausschalten.
+  Archive.org; findet MyAbandonware nichts, sucht die Box automatisch auf Archive.org weiter), Demoszene, DOS-Musik, LAN-Party, Freunde schauen zu, USB-Stick öffnen, Einstellungen, Über Dave Box, Neu starten, Ausschalten.
 - Musik auf dem Schreibtisch: Standard ist ein zufälliger Retro-Internetradiosender, bei jedem Start ein anderer
   (SLAY Radio, Nectarine, CVGM, Kohina, Rainwave Chiptune). Unter Lautstärke → „Musik“ kann man einen
   Lieblingssender fest wählen oder die eingebauten Chiptunes. Ohne Internet (oder wenn der Sender nicht
@@ -50,6 +50,12 @@ beides bekommt der Assistent automatisch dazu.
   herein (Zoom, Wackeln oder Pixel-Explosion). Die Effekte selbst zeigen die Musik (Bass, Höhen, Frequenzbänder).
   Der Knopf „☰ Name ▾“ links oben in der Anzeige öffnet die Liste zum Wählen. Antippen der Anzeige oder ⛶ = Vollbild;
   dort ☰ oben rechts (oder Pfeil hoch/runter) = Liste, ◀ ▶ = nächste Ansicht, antippen oder andere Taste = zurück.
+- Freunde schauen zu (Dave-Menü → „Freunde schauen zu“): Einschalten, Link an Freunde schicken; sie öffnen ihn im
+  Browser (PC, Handy, Tablet) und sehen das laufende Spiel live – nur das Bild, ohne Ton, bedienen können sie nichts.
+  Gezeigt wird nur das Spiel, nie der Rest der Box; ohne Spiel oder in der Pause sehen sie eine Warte-Tafel.
+  Geht im selben Heimnetz und übers Freunde-Netz, nicht aus dem offenen Internet. Der Link enthält einen Geheimcode,
+  der sich bei jedem Einschalten ändert. Solange Zuschauen an ist, steht oben rechts ein rotes LIVE-Schild (mit der
+  Zahl der Zuschauer). Windows-App: beim ersten Mal die Firewall einmal freigeben (Knopf im Fenster).
 - Taskleiste wie bei Windows: Unten steht alles, was offen ist – jedes Fenster, „DOS-Musik“ (solange der Player offen
   ist oder Musik läuft) und das laufende/pausierte Spiel. Antippen holt es nach vorne, das ✕ daneben beendet es
   (Fenster schließen, Musik aus, Spiel beenden nach Rückfrage).

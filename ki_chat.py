@@ -25,7 +25,7 @@ FENSTER = {
     "einstellungen": "die Einstellungen", "wlan": "die WLAN-Einstellungen", "bluetooth": "die Bluetooth-Einstellungen",
     "archiv": "„Spiele aus dem Internet“", "hinzufuegen": "„Spiel hinzufügen“", "lautstaerke": "die Lautstärke",
     "updates": "die Updates", "bildschirm": "die Bildschirm-Einstellungen", "sprache": "die Sprach-Einstellung",
-    "ki_helfer": "die KI-Helfer-Einstellungen", "lan": "die LAN-Party", "freunde": "das Freunde-Netz",
+    "ki_helfer": "die KI-Helfer-Einstellungen", "lan": "die LAN-Party", "freunde": "das Freunde-Netz", "zuschauen": "„Freunde schauen zu“",
     "demoszene": "die Demoszene", "ueber": "„Über Dave Box“",
 }
 WLAN = {"an": "WLAN einschalten", "aus": "WLAN ausschalten", "trennen": "die WLAN-Verbindung trennen"}
