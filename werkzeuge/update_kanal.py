@@ -12,6 +12,7 @@ Hat test eine hoehere Nummer als main, setzt "freigeben" zusaetzlich den Release
 """
 import argparse
 import json
+import os
 import subprocess
 import sys
 import time
@@ -64,6 +65,8 @@ def main():
     ap.add_argument("was", choices=["test", "status", "freigeben"])
     ap.add_argument("--box", default="davebox", help="SSH-Ziel der Test-Box (Standard: davebox)")
     ap.add_argument("--ohne-box", action="store_true", help="Box nicht fragen (nur wenn sie wirklich nicht erreichbar ist)")
+    ap.add_argument("--ohne-installer", action="store_true",
+                    help="Windows-Installer nach der Freigabe nicht neu bauen/hochladen")
     a = ap.parse_args()
 
     git("fetch", "--quiet", "origin")
@@ -139,6 +142,36 @@ def main():
         git("tag", "-a", tag, test, "-m", f"Dave Box {neu_nr}")
         git("push", "--quiet", "origin", f"refs/tags/{tag}")
         print(f"Release-Tag {tag} gesetzt (Image und Windows-App tragen diese Nummer).")
+    if not a.ohne_installer:
+        installer_erneuern(test)
+
+
+def installer_erneuern(stand):
+    """Der Download auf daveslab.de soll immer den freigegebenen Stand haben: Installer aus genau diesem
+    Stand bauen und unter der festen Adresse hochladen (werkzeuge/windows_hochladen.py). Gebaut wird in
+    einem eigenen Arbeitsbaum, damit Aenderungen anderer im Ordner nicht hineinrutschen."""
+    import tempfile
+    print("Windows-Installer wird aus dem freigegebenen Stand gebaut (dauert ein paar Minuten) …")
+    baum = Path(tempfile.mkdtemp(prefix="davebox-frei-", dir=r"D:\Projekte\_temp"))
+    try:
+        git("worktree", "add", "--detach", "--quiet", str(baum / "davebox"), stand)
+        for prog in ("dosbox", "scummvm", "7zip"):     # fremde Programme stehen nicht im Repo: verknuepfen
+            if (REPO / prog).is_dir():
+                import _winapi
+                _winapi.CreateJunction(str(REPO / prog), str(baum / "davebox" / prog))
+        r = subprocess.run([sys.executable, str(baum / "davebox" / "paket" / "windows" / "bauen.py"),
+                            "--ausgabe", str(REPO.parent / "davebox-pakete")], cwd=str(baum / "davebox"))
+        if r.returncode:
+            sys.exit("Installer-Bau fehlgeschlagen – Boxen sind trotzdem freigegeben. Nachholen: bauen.py + windows_hochladen.py")
+        subprocess.run([sys.executable, str(REPO / "werkzeuge" / "windows_hochladen.py")], check=True)
+    finally:
+        for prog in ("dosbox", "scummvm", "7zip"):     # zuerst NUR die Verknuepfungen loesen, nie deren Inhalt
+            v = baum / "davebox" / prog
+            if v.is_junction():
+                os.rmdir(v)
+        git("worktree", "remove", "--force", str(baum / "davebox"), pruefen=False)
+        import shutil
+        shutil.rmtree(baum, ignore_errors=True)
 
 
 if __name__ == "__main__":
