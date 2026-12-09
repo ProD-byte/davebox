@@ -5578,8 +5578,28 @@ def update_status(pruefen=True):
     return st
 
 
+UPDATE_LAEUFT = {"seit": 0}               # die Oberflaeche zeigt dann „Neues Update wird installiert …“
+
+
+def _neuigkeiten():
+    """Kurze Neuigkeiten in Alltagssprache (neuigkeiten.json im Programm) -> Liste Texte, neueste zuerst."""
+    try:
+        return [str(x["text"]) for x in json.loads((HIER / "neuigkeiten.json").read_text(encoding="utf-8"))]
+    except Exception:
+        return []
+
+
 def update_einspielen(automatisch=False):
     """Neuen Stand holen und den Server neu starten – nur wenn gerade nichts laeuft."""
+    UPDATE_LAEUFT["seit"] = time.time()
+    try:
+        return _update_einspielen(automatisch)
+    except Exception:
+        UPDATE_LAEUFT["seit"] = 0
+        raise
+
+
+def _update_einspielen(automatisch):
     if ENTWICKLUNG or (ATTRAPPE and not DESKTOP):
         raise RuntimeError("Am PC wird nicht aktualisiert – das ist der Entwicklungsordner.")
     if STARTER.status():
@@ -5587,13 +5607,19 @@ def update_einspielen(automatisch=False):
     if any(not d["fertig"] for d in Aufgabe.downloads()):
         raise RuntimeError("Erst warten, bis die Downloads fertig sind.")
     vorher = VERSION_JETZT
+    alt_neu = set(_neuigkeiten())
+    titel_neu = [c.get("titel", "") for c in (UPDATES.gemerkt().get("neu") or [])]
     nachher = UPDATES.einspielen()       # stoesst danach auch das Nachruesten an
     if not nachher:
+        UPDATE_LAEUFT["seit"] = 0
         return {"ok": True, "neustart": False, "version": _version()}
+    # Was ist neu? Die neuen Eintraege aus neuigkeiten.json; gibt es keine, die Titel der Aenderungen
+    neu = [x for x in _neuigkeiten() if x not in alt_neu][:8] or [x for x in titel_neu if x][:6]
     try:                                 # nach dem Neustart einmal zeigen: „Die Dave Box ist jetzt aktuell“
         (DATEN / "update-meldung.json").write_text(json.dumps(
             {"von": vorher, "nach": nachher.get("commit"), "titel": nachher.get("titel"), "zeit": time.time(),
-             "automatisch": automatisch}, ensure_ascii=False), encoding="utf-8")
+             "automatisch": automatisch, "neu": neu, "nummer": nachher.get("nummer")}, ensure_ascii=False),
+            encoding="utf-8")
     except OSError:
         pass
 
@@ -5868,7 +5894,8 @@ class Handler(BaseHTTPRequestHandler):
                                      "empfang": EMPFANG.status(),
                                      "angebote": angebote_status(),
                                      "musik_hier": musik_hier(q.get("seite"), q.get("eingabe")),
-                                     "version": VERSION_JETZT, "aktualisiert": update_meldung()})
+                                     "version": VERSION_JETZT, "aktualisiert": update_meldung(),
+                                     "update_laeuft": time.time() - UPDATE_LAEUFT["seit"] < 600})
             if url.path == "/api/ki-installieren/bild":
                 bild = ki_installieren.KI.bild
                 if not bild:

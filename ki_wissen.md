@@ -159,6 +159,9 @@ Speicher-Trick (LOADFIX), Gamepad-Belegung, CDs/Disketten, „💿 CD austausche
   neueste Version ist – auf dem Pi und in der Windows-App. Auf dem Pi zeigt Einstellungen → Updates zusätzlich, was
   neu ist. Updates kommen von selbst, sobald kein Spiel und kein Download läuft; danach startet die Oberfläche neu.
   Die Box sucht nach jedem Start nach Updates (ist das Netz noch nicht da, alle 2 Minuten erneut), danach alle 6 Stunden.
+  Während ein Update installiert wird, steht groß „Neues Update wird installiert …“ (nicht ausschalten). Danach
+  zeigt ein Fenster „Neues Update installiert!“ kurz, was neu ist; antippen oder eine Taste schließt es.
+  Die Liste der Neuigkeiten steht in neuigkeiten.json (bei jedem Update neue Zeilen oben eintragen).
 - Läuft nicht: Windows-95/98/XP-Spiele und alles mit DirectX – das ehrlich sagen.
 
 ## Die KI selbst

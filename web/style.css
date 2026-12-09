@@ -1431,3 +1431,22 @@ body.erst-modus #schreibtisch, body.erst-modus #leiste { visibility: hidden; }
 .musik-regler .musik-name { font-size: 20px; font-weight: 700; width: 64px; }
 .musik-regler input { height: 30px; }
 .musik-regler .wert { font-size: 24px; }
+
+/* Update-Ansage: waehrend des Updates und danach "Neues Update installiert" mit Neuigkeiten */
+#update-ansage { position: absolute; inset: 0; z-index: 4000; background: rgba(8,12,24,.72); display: flex;
+  align-items: center; justify-content: center; animation: einblenden .25s ease-out; cursor: pointer; }
+#update-ansage .ua-karte { width: 820px; max-height: 560px; overflow: hidden; background: var(--grau); padding: 26px 36px 22px;
+  border: 3px solid; border-color: var(--grau-hell) var(--schwarz) var(--schwarz) var(--grau-hell); box-shadow: 10px 10px 0 rgba(0,0,0,.5);
+  text-align: center; }
+#update-ansage .ua-symbol { font-size: 64px; line-height: 1; color: var(--orange); }
+#update-ansage .ua-dreh { display: inline-block; animation: ua-dreh 1.2s linear infinite; }
+@keyframes ua-dreh { to { transform: rotate(360deg); } }
+#update-ansage h2 { font-size: 36px; margin: 10px 0 8px; }
+#update-ansage p { font-size: 20px; line-height: 1.4; margin: 6px 0; }
+#update-ansage .ua-version { color: #6f6a5e; font-size: 17px; }
+#update-ansage .ua-neu-titel { font-weight: 800; font-size: 21px; margin: 14px 0 6px; text-align: left; }
+#update-ansage .ua-neu { text-align: left; font-size: 19px; line-height: 1.35; margin: 0; padding-left: 26px; max-height: 300px; overflow: hidden; }
+#update-ansage .ua-neu li { margin: 4px 0; }
+#update-ansage .ua-neu li::marker { content: "★  "; color: var(--orange); }
+#update-ansage .ua-weiter { margin-top: 16px; font-size: 16px; color: #6f6a5e; animation: ua-blinken 1.6s ease-in-out infinite; }
+@keyframes ua-blinken { 50% { opacity: .35; } }

@@ -207,15 +207,53 @@ function updateAutoTeil(d, st) {
   d.appendChild(z);
 }
 
-// nach einem Update (auch einem automatischen) einmal kurz Bescheid sagen
+/** Grosse Ansage ueber allem; schliesst mit Klick, Tipp oder einer Taste (auch Gamepad, das Tasten sendet). */
+function updateAnsage(inhalt, schliessbar) {
+  const alt = $("#update-ansage");
+  if (alt) alt.remove();
+  const o = el(`<div id="update-ansage"><div class="ua-karte"></div></div>`);
+  $(".ua-karte", o).appendChild(inhalt);
+  $("#buehne").appendChild(o);
+  if (schliessbar) {
+    const zu = e => {
+      if (e && e.type === "keydown" && ["Shift", "Control", "Alt", "Meta"].includes(e.key)) return;
+      if (e) { e.preventDefault(); e.stopImmediatePropagation(); }
+      o.remove();
+      removeEventListener("keydown", zu, true);
+      klang.klick && klang.klick();
+    };
+    setTimeout(() => { o.addEventListener("pointerdown", zu); addEventListener("keydown", zu, true); }, 400);
+  }
+  return o;
+}
+
+// Waehrend des Updates: deutlich sagen, was passiert (die Oberflaeche laedt danach von selbst neu)
+let updateLaeuftGezeigt = false;
+function updateLaeuftZeigen() {
+  if (updateLaeuftGezeigt) return;
+  updateLaeuftGezeigt = true;
+  const d = el(`<div><div class="ua-symbol ua-dreh">⟳</div><h2>Neues Update wird installiert …</h2>
+    <p>Die Dave Box holt gerade die neueste Version. Gleich startet die Oberfläche kurz neu –
+    bitte nicht ausschalten. Deine Spiele und Spielstände bleiben, wie sie sind.</p></div>`);
+  updateAnsage(d, false);
+  updateWarten();
+}
+
+// nach einem Update (auch einem automatischen): einmal zeigen, dass es neu ist und was dazugekommen ist
 function updateGemeldet(m) {
   const schluessel = "davebox-update-gemeldet";
   try { if (localStorage.getItem(schluessel) === m.nach) return; localStorage.setItem(schluessel, m.nach); } catch (e) { return; }
-  const text = m.automatisch
-    ? "Die Dave Box hat sich gerade von selbst aktualisiert – so bleiben alle Dave Boxen auf demselben Stand."
-    : "Die Dave Box ist jetzt auf dem neuesten Stand.";
+  const d = el(`<div><div class="ua-symbol">✨</div><h2>Neues Update installiert!</h2>
+    <p class="ua-version kein-tr"></p><div class="ua-neu-titel">Neu dabei:</div><ul class="ua-neu kein-tr"></ul>
+    <p class="ua-weiter">Antippen oder eine Taste drücken zum Schließen</p></div>`);
+  $(".ua-version", d).textContent = (m.nummer ? "Dave Box " + m.nummer : "Neuer Stand") + (m.nach ? "  ·  " + m.nach : "") +
+    (m.automatisch ? "  ·  von selbst aktualisiert" : "");
+  const liste = (m.neu && m.neu.length) ? m.neu : (m.titel ? [m.titel] : []);
+  const ul = $(".ua-neu", d);
+  liste.forEach(x => { const li = document.createElement("li"); li.textContent = x; ul.appendChild(li); });
+  if (!liste.length) { $(".ua-neu-titel", d).remove(); ul.remove(); }
   klang.erfolg && klang.erfolg();
-  meldung("Updates", m.titel ? `${text} Neu: ${m.titel}` : text);
+  updateAnsage(d, true);
 }
 
 // nach dem Update: warten, bis der Server wieder antwortet, dann neu laden

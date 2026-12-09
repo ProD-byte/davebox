@@ -377,7 +377,7 @@ class AppUpdates(Updates):
                     teile = name.split("/")[1:]       # erster Teil: davebox-<sha>/
                     if not teile or not teile[-1] or any(gesperrt(x) for x in teile):
                         continue
-                    if len(teile) == 1 and (teile[0].endswith(".py") or teile[0] in ("ki_wissen.md", "mya_dos.json")):
+                    if len(teile) == 1 and (teile[0].endswith(".py") or teile[0] in ("ki_wissen.md", "mya_dos.json", "neuigkeiten.json")):
                         dateien[teile[0]] = z.read(name)       # ki_wissen.md: Wissen der KI, mya_dos.json: Katalog MyAbandonware
                     elif teile[0] == "web":
                         dateien["/".join(teile)] = z.read(name)

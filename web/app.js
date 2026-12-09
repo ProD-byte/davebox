@@ -1326,6 +1326,7 @@ async function statusHolen() {
     zustand.version = zustand.version || st.version;
   }
   if (st.aktualisiert && typeof updateGemeldet === "function") updateGemeldet(st.aktualisiert);
+  if (st.update_laeuft && typeof updateLaeuftZeigen === "function") updateLaeuftZeigen();
   if (st.laeuft && (!zustand.laeuft || !!st.laeuft.pausiert !== !!zustand.laeuft.pausiert ||
       !!st.laeuft.tastatur !== !!zustand.laeuft.tastatur)) zeigeLaeuft(st.laeuft);
   else if (st.laeuft && zustand.laeuft && typeof laufwerkAktualisieren === "function") { zustand.laeuft = st.laeuft; laufwerkAktualisieren(st.laeuft); }
