@@ -7,21 +7,50 @@
 "use strict";
 
 (function () {
-  const S = { zeit: -1, bass: 0, mittel: 0.15, schlag: 0, hoehen: 0, fahrt: 0, phase: 0 };
+  const S = { zeit: -1, bass: 0, schlag: 0, kick: 0, hoehen: 0, funkeln: 0, fahrt: 0, phase: 0, streifen: 0,
+    baender: new Float32Array(6), spitzen: new Float32Array(6).fill(0.2), mittelB: new Float32Array(6),
+    vorher: null, fluss: 0, flussH: 0, seit: 9, hiNeu: false, bergSpitze: 0.3, bergBoden: 0.1 };
+  const BAENDER = [[0, 0.01], [0.01, 0.03], [0.03, 0.07], [0.07, 0.15], [0.15, 0.3], [0.3, 0.6]];
   const rgb = (r, g, b) => (255 << 24 | (b & 255) << 16 | (g & 255) << 8 | (r & 255)) >>> 0;
   const klemm = v => v < 0 ? 0 : v > 255 ? 255 : v;
 
-  /** Klang einmal pro Bild auswerten (Player und Vollbild teilen sich den Zustand) */
+  /** Klang einmal pro Bild auswerten (Player und Vollbild teilen sich den Zustand).
+      Jedes Band regelt seinen Pegel selbst nach (leise Stuecke schlagen genauso aus), schneller Anstieg,
+      kurzes Abklingen; Schlaege erkennt der spektrale Fluss (ploetzlicher Energiezuwachs im Bass). */
   function klangAuswerten(dt) {
     if (S.zeit === jbVis.t) return;
     S.zeit = jbVis.t;
-    const bass = jbEnergie(0, 0.025);
-    S.bass += (bass - S.bass) * Math.min(1, dt * 12);
-    S.mittel += (bass - S.mittel) * Math.min(1, dt * 1.5);
-    if (bass > 0.3 && bass > S.mittel * 1.18 && S.schlag < 0.35) S.schlag = 1;       // Bassschlag
+    const f = jbVis.freq;
+    let fluss = 0, flussHoch = 0;
+    if (f) {
+      if (!S.vorher || S.vorher.length !== f.length) S.vorher = new Uint8Array(f.length);
+      const vb = S.vorher, nb = Math.max(2, Math.floor(f.length * 0.03)), h0 = Math.floor(f.length * 0.2), h1 = Math.floor(f.length * 0.5);
+      for (let i = 0; i < nb; i++) { const d = f[i] - vb[i]; if (d > 0) fluss += d; }
+      for (let i = h0; i < h1; i++) { const d = f[i] - vb[i]; if (d > 0) flussHoch += d; }
+      fluss /= nb * 255; flussHoch /= (h1 - h0) * 255;
+      vb.set(f);
+    }
+    for (let k = 0; k < 6; k++) {
+      const roh = jbEnergie(BAENDER[k][0], BAENDER[k][1]);
+      S.spitzen[k] = Math.max(roh, S.spitzen[k] - dt * 0.12, 0.1);
+      S.mittelB[k] += (roh - S.mittelB[k]) * Math.min(1, dt * 1.2);
+      const boden = S.mittelB[k] * 0.92;
+      const n = Math.min(1, Math.pow(Math.max(0, roh - boden) / Math.max(0.04, S.spitzen[k] - boden), 1.2));
+      S.baender[k] = n > S.baender[k] ? n : Math.max(n, S.baender[k] - dt * 4);
+    }
+    const bass = Math.max(S.baender[0], S.baender[1]), hoch = (S.baender[4] + S.baender[5]) / 2;
+    S.bass = bass > S.bass ? bass : Math.max(bass, S.bass - dt * 3.5);
+    S.hoehen = hoch > S.hoehen ? hoch : Math.max(hoch, S.hoehen - dt * 5);
+    S.fluss += (fluss - S.fluss) * Math.min(1, dt * 2.5);
+    S.flussH += (flussHoch - S.flussH) * Math.min(1, dt * 2.5);
+    S.seit += dt; S.hiNeu = false;
+    if (fluss > S.fluss * 1.5 + 0.012 && S.bass > 0.35 && S.seit > 0.16) { S.schlag = 1; S.kick = 1; S.seit = 0; }
+    if (flussHoch > S.flussH * 1.6 + 0.008 && S.hoehen > 0.3) { S.hiNeu = true; S.funkeln = 1; }
     S.schlag = Math.max(0, S.schlag - dt * 3.2);
-    S.hoehen += (jbEnergie(0.2, 0.55) - S.hoehen) * Math.min(1, dt * 8);
-    S.fahrt += dt * (1.1 + S.bass * 3.5 + S.schlag * 2.5);
+    S.kick = Math.max(0, S.kick - dt * 6);
+    S.funkeln = Math.max(0, S.funkeln - dt * 8);
+    S.fahrt += dt * (0.7 + S.bass * 5 + S.kick * 6);
+    S.streifen += dt * (0.2 + S.bass * 1.5 + S.kick * 2);
     S.phase += dt;
   }
 
@@ -62,10 +91,11 @@
   function synthwave(g, w, h, dt, c) {
     klangAuswerten(dt);
     const P = vorbereiten(c, w, h), { pw, ph, hy, pix, himmel, berge, roh, gestalt } = P;
-    const f = jbVis.freq, cx = pw / 2, schlag = S.schlag;
+    const f = jbVis.freq, cx = pw / 2, schlag = S.kick;
 
     // --- Berge aus dem Spektrum: aussen Bass, zur Mitte hin Hoehen, die Mitte bleibt frei fuer die Sonne
-    const maxH = hy * 0.5;
+    const maxH = hy * 0.62;
+    let fMax = 0, fSum = 0;                                            // Pegel der Berge selbst nachregeln
     for (let x = 0; x < pw; x++) {
       const d = Math.abs(x + 0.5 - cx) / cx;
       const huelle = d < 0.18 ? 0 : Math.min(1, (d - 0.18) / 0.5);
@@ -73,18 +103,24 @@
       if (f) {
         const i = Math.floor(2 + Math.pow(1 - d, 2.2) * f.length * 0.22);
         v = (f[i] + f[i + 1] + f[i + 2]) / 765;
-        v = Math.max(0, (v - 0.15) / 0.85);
+        fMax = Math.max(fMax, v); fSum += v;
+        v = Math.min(1, Math.max(0, (v - S.bergBoden) / Math.max(0.05, S.bergSpitze - S.bergBoden)));
       }
-      roh[x] = (gestalt[x] * 0.35 + v * 0.9) * huelle * maxH;
+      roh[x] = (gestalt[x] * 0.25 + v * 1.0) * huelle * maxH;
+    }
+    if (S.bergZeit !== jbVis.t) {
+      S.bergZeit = jbVis.t;
+      S.bergSpitze = Math.max(fMax, S.bergSpitze - dt * 0.1, 0.12);
+      S.bergBoden += (fSum / pw * 0.8 - S.bergBoden) * Math.min(1, dt * 1.2);
     }
     for (let x = 0; x < pw; x++) {                                     // etwas glaetten, sonst zackt es zu sehr
       const ziel = (roh[x > 0 ? x - 1 : x] + 2 * roh[x] + roh[x < pw - 1 ? x + 1 : x]) / 4;
-      berge[x] = ziel > berge[x] ? berge[x] + (ziel - berge[x]) * 0.6 : Math.max(ziel, berge[x] - dt * maxH * 1.4);
+      berge[x] = ziel > berge[x] ? berge[x] + (ziel - berge[x]) * 0.85 : Math.max(ziel, berge[x] - dt * maxH * 2.6);
     }
 
     // --- Himmel, Sonne, Berge
-    const r = ph * 0.32 * (1 + S.bass * 0.08 + schlag * 0.05), sy = hy - r * 0.15;
-    const glow = r * 1.9, streifen = S.phase * 0.35;
+    const r = ph * 0.32 * (0.92 + S.bass * 0.16 + schlag * 0.14), sy = hy - r * 0.15;
+    const glow = r * 1.9, streifen = S.streifen;
     for (let y = 0; y < hy; y++) {
       const hm = himmel[y], dy = (y - sy) / r, o = y * pw;
       for (let x = 0; x < pw; x++) {
@@ -96,11 +132,11 @@
           if (!luecke) { R = 255; G = 225 - 190 * t; B = 70 + 90 * t; }
         } else {
           const e = Math.sqrt(dd) * r;
-          if (e < glow) { const k = (1 - e / glow); const k2 = k * k * (0.55 + schlag * 0.4); R += 255 * k2; G += 50 * k2; B += 120 * k2; }
+          if (e < glow) { const k = (1 - e / glow); const k2 = k * k * (0.35 + S.bass * 0.5 + schlag * 0.6); R += 255 * k2; G += 50 * k2; B += 120 * k2; }
         }
         const hoehe = hy - berge[x];
         if (y >= hoehe) {                                              // Berg davor, mit Neonkante
-          if (y < hoehe + 1) { R = 60 + 195 * S.hoehen; G = 220; B = 255; }
+          if (y < hoehe + 1) { R = 60 + 195 * Math.max(S.hoehen, S.funkeln); G = 220; B = 255; }
           else { const t = (y - hoehe) / (berge[x] + 1); R = 40 - 25 * t; G = 6; B = 70 - 30 * t; }
         }
         pix[o + x] = rgb(klemm(R), klemm(G), klemm(B));
@@ -111,13 +147,13 @@
       if (s.y >= hy - berge[s.x]) continue;
       const dx = (s.x - cx) / r, dy = (s.y - sy) / r;
       if (dx * dx + dy * dy < 1.4) continue;
-      const k = s.h * (0.35 + 0.65 * Math.abs(Math.sin(S.phase * (1.5 + s.h * 3) + s.p))) * (0.6 + S.hoehen * 1.2);
+      const k = s.h * (0.35 + 0.65 * Math.abs(Math.sin(S.phase * (1.5 + s.h * 3) + s.p))) * (0.3 + S.hoehen * 1.3 + S.funkeln);
       const v = klemm(255 * k);
       pix[o] = rgb(v, v, klemm(v + 40));
     }
 
     // --- Horizontlinie und Neon-Gitter, das auf einen zufliegt (Linien weich gerechnet, sonst flimmert es)
-    const hell = 0.6 + 0.5 * schlag + 0.25 * S.bass;
+    const hell = 0.45 + 0.9 * schlag + 0.4 * S.bass;
     for (let x = 0; x < pw; x++) pix[hy * pw + x] = rgb(255, klemm(110 + 120 * schlag), 230);
     const tief = ph - hy, K = tief * 1.6, fahrt = S.fahrt, breit = K * 0.3;
     const lR = 255 * hell, lG = (40 + 110 * schlag) * hell, lB = 215 * hell;
@@ -144,9 +180,15 @@
     // --- gross ziehen, Roehrenzeilen drueber
     P.pctx.putImageData(P.bild, 0, 0);
     g.imageSmoothingEnabled = false;
-    g.drawImage(P.puffer, 0, 0, w, h);
+    const z = 1 + S.kick * 0.09 + S.bass * 0.02;                     // Stoss im Takt: Bild springt kurz heran und wackelt
+    const rx = (Math.random() - 0.5) * S.kick * w * 0.03, ry = (Math.random() - 0.5) * S.kick * h * 0.03;
+    g.drawImage(P.puffer, (w - w * z) / 2 + rx, (h - h * z) / 2 + ry, w * z, h * z);
+    const blitz = S.kick * 0.22 + S.funkeln * 0.05;
+    if (blitz > 0.02) { g.fillStyle = `rgba(255,190,240,${blitz})`; g.fillRect(0, 0, w, h); }
     g.drawImage(P.zeilen, 0, 0);
   }
+
+  window.jbSynthZustand = () => S;                                   // zum Testen: Klangwerte ansehen
 
   if (typeof jbVisAnmelden === "function")
     jbVisAnmelden({ id: "synthwave", name: "Synthwave", text: "Neon-Sonne, Berge und Gitter im 80er-Stil", zeichnen: synthwave });
