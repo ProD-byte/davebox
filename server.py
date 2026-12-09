@@ -4407,6 +4407,13 @@ def _spiel_info(sid, neu=False):
                 info["bilder"].append(f"/icons/info/{quote(sid)}/classicreload.jpg")
             except Exception:
                 pass
+        if len(cr.get("artikel") or "") > 300:
+            # ganzer Artikel fuer die Seite "Mehr Infos" (uebersetzt wird erst beim Oeffnen, s. mehr_info)
+            ordner.mkdir(parents=True, exist_ok=True)
+            (ordner / "mehr_quelle.json").write_text(json.dumps(
+                {"titel": cr["titel"], "url": cr["url"], "artikel": cr["artikel"], "sprache": "en"},
+                ensure_ascii=False), encoding="utf-8")
+            info["mehr"] = {"quelle": "ClassicReload", "url": cr["url"]}
 
     # Video (YouTube-Link von LaunchBox): nur, wenn YouTube das Einbetten erlaubt; Vorschaubild lokal
     try:
@@ -4490,6 +4497,68 @@ def _spiel_info(sid, neu=False):
     ordner.mkdir(parents=True, exist_ok=True)
     datei.write_text(json.dumps(info, ensure_ascii=False, indent=1), encoding="utf-8")
     return info
+
+
+SYSTEM_MEHR = """Du übersetzt einen Artikel über ein altes Computerspiel in die Sprache {sprache}.
+Regeln:
+- Vollständig und genau übersetzen, nichts weglassen, nichts zusammenfassen, nichts dazuerfinden.
+- Spielnamen, Firmen- und Personennamen bleiben wie im Original.
+- Zeilen, die mit "## " (Überschrift) oder "• " (Aufzählung) beginnen, behalten dieses Zeichen am Anfang.
+- Leerzeilen zwischen den Absätzen genau so beibehalten.
+- Antworte nur mit dem übersetzten Text im Feld "text"."""
+SPRACH_NAME = {"de": "Deutsch", "en": "Englisch"}
+_MEHR_SPERRE = threading.Lock()
+
+
+def mehr_info(sid):
+    """Seite "Mehr Infos" (ganzer ClassicReload-Artikel), in der Sprache der Box.
+    Fremdsprachig -> beim ersten Oeffnen uebersetzen (KI-Helfer, sonst Offline-Uebersetzer) und ablegen."""
+    s = next((x for x in lade_spiele() if x["id"] == sid), None)
+    if not s:
+        raise RuntimeError("Spiel nicht gefunden.")
+    ordner = INFO / sid
+    quelle = ordner / "mehr_quelle.json"
+    if not quelle.exists():
+        spiel_info(sid)
+    if not quelle.exists():
+        raise RuntimeError("Zu diesem Spiel gibt es keine weiteren Infos.")
+    q = json.loads(quelle.read_text(encoding="utf-8"))
+    lang = sprache()
+    aus = {"titel": q["titel"], "quelle": "ClassicReload", "url": q["url"], "text": q["artikel"], "uebersetzt": None}
+    if q.get("sprache", "en") == lang:
+        return aus
+    fertig = ordner / f"mehr_{lang}.json"
+    with _MEHR_SPERRE:
+        if fertig.exists():
+            return json.loads(fertig.read_text(encoding="utf-8"))
+        # erst der Offline-Uebersetzer (kostenlos), den KI-Helfer nur, wenn der fehlt (kostet Geld)
+        von = q.get("sprache", "en")
+        offline = uebersetzer_bereit(von, lang)
+        mit_ki = not offline and ki_status()["aktiv"] is not None
+        if not offline and not mit_ki:
+            aus["hinweis"] = "Noch nicht übersetzt – dafür braucht die Dave Box den Offline-Übersetzer oder den KI-Helfer."
+            return aus
+        teile = []
+        for stueck in _stuecke(q["artikel"], UEBERSETZ_STUECK):
+            if offline:
+                absaetze = []
+                for absatz in stueck.split("\n\n"):
+                    vorn = next((z for z in ("## ", "• ") if absatz.startswith(z)), "")
+                    absaetze.append(vorn + (uebersetzen(absatz[len(vorn):], von, lang, namen=[s["name"], q["titel"]])
+                                            or absatz[len(vorn):]))
+                teile.append("\n\n".join(absaetze))
+                continue
+            v = ki_anfrage(SYSTEM_MEHR.format(sprache=SPRACH_NAME.get(lang, lang)), f"Spiel: {s['name']}\n\nText:\n{stueck}",
+                           SCHEMA_LOESUNG, effort="low")
+            if v is None:
+                aus["hinweis"] = "Noch nicht übersetzt – der KI-Helfer hat gerade nicht geantwortet."
+                return aus
+            teile.append(v["text"])
+        aus.update(text="\n\n".join(x.strip() for x in teile),
+                   uebersetzt={"de": "automatisch übersetzt"}.get(lang, "machine translation")
+                   + (" (KI-Helfer)" if mit_ki else ""))
+        fertig.write_text(json.dumps(aus, ensure_ascii=False), encoding="utf-8")
+        return aus
 
 
 # Sprachzusaetze aus Archive.org-Titeln ("Warcraft II Deutsch", "Doom (German)", "[DE]") – mit ihnen
@@ -5188,8 +5257,8 @@ def loesung_uebersetzen(sid):
         text = _loesung_text(quelle)
         if len(text) < 300 or len(text) > UEBERSETZ_MAX:
             return None
-        mit_ki = ki_status()["aktiv"] is not None
-        offline = uebersetzer_bereit("en", "de")
+        offline = uebersetzer_bereit("en", "de")          # erst offline (kostenlos), KI nur ohne Offline-Uebersetzer
+        mit_ki = not offline and ki_status()["aktiv"] is not None
         if not mit_ki and not offline:
             print(f"Komplettlösung {s['name']}: keine KI und kein Übersetzer – bleibt vorerst englisch", flush=True)
             return None
@@ -5728,6 +5797,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.antwort(BT.geraete(q.get("suchen") == "1"))
             if url.path == "/api/spielinfo":
                 return self.antwort(spiel_info(q.get("id", ""), neu=q.get("neu") == "1"))
+            if url.path == "/api/spielinfo/mehr":
+                return self.antwort(mehr_info(q.get("id", "")))
             if url.path == "/api/quellen":
                 return self.antwort(quellen())
             if url.path == "/api/dateien":

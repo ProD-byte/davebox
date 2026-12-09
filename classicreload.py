@@ -93,6 +93,16 @@ def seite(hole, name):
                 absatz.append(p)
             if sum(map(len, absatz)) > 1800:
                 break
+    # ganzer Artikel fuer die Seite "Mehr Infos": Ueberschriften ("## "), Aufzaehlungen ("• ") und Absaetze
+    artikel = []
+    if teil:
+        for tag, inhalt in re.findall(r"<(h[1-4]|p|li)\b[^>]*>(.*?)</\1>", teil.group(1), re.S):
+            x = _text(inhalt)
+            if len(x) < 3:
+                continue
+            artikel.append(("## " + x) if tag.startswith("h") else ("• " + x) if tag == "li" else x)
+            if sum(map(len, artikel)) > 12000:
+                break
     absolut = lambda u: (SEITE + u if u.startswith("/") else u) if u else None
     # Cover als Vorschaubild ("styles/thumbnail/") -> Original-Groesse
     c = absolut(cover.group(1)) if cover else None
@@ -101,4 +111,4 @@ def seite(hole, name):
     return {"titel": _text(titel.group(1)) if titel else name, "url": url,
             "plattform": [html.unescape(p).replace("%20", " ") for p in plattform[:1]],
             "jahr": jahr.group(1) if jahr else None, "bild": absolut(bild.group(1)) if bild else None,
-            "cover": c, "text": "\n\n".join(absatz)}
+            "cover": c, "text": "\n\n".join(absatz), "artikel": "\n\n".join(artikel)}

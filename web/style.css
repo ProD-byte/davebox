@@ -1391,3 +1391,10 @@ body.erst-modus #schreibtisch, body.erst-modus #leiste { visibility: hidden; }
 .netz-zuletzt { display: flex; align-items: center; gap: 10px; font-size: 17px; color: #8b8475; }
 .netz-zuletzt .chip { font-size: 19px; font-weight: 700; padding: 8px 16px; background: var(--gelb); color: var(--nacht); border-color: #c99a1a; }
 .netz-zuletzt .chip:hover, .netz-zuletzt .chip:focus { background: #ffe27a; }
+
+/* Info-Fenster: Knopf und Seite "Mehr Infos" */
+.pk-mehr { margin: 0 0 12px; }
+.mehr-info { max-height: 68vh; overflow-y: auto; padding: 4px 10px; line-height: 1.55; font-size: 18px; }
+.mehr-info h3 { margin: 18px 0 6px; font-size: 21px; }
+.mehr-info p { margin: 0 0 10px; }
+.mehr-info .mehr-punkt { padding-left: 14px; }

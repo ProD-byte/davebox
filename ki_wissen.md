@@ -12,6 +12,8 @@ beides bekommt der Assistent automatisch dazu.
   Einmal antippen = markieren, noch einmal = Info („Rückseite der Packung“ mit Beschreibung, Cover, Videos, Technik).
   Die Info holt Bildschirmfotos von LaunchBox und ClassicReload, den Text von Wikipedia (sonst Archive.org,
   ClassicReload oder LaunchBox, notfalls maschinell übersetzt), Videos von YouTube.
+  Gibt es einen ausführlichen Artikel (ClassicReload), steht im Info-Fenster der Knopf „📰 Mehr Infos“: eine
+  weitere Seite mit dem ganzen Artikel, beim ersten Öffnen automatisch in die Sprache der Box übersetzt.
   Rechtsklick bzw. lange drücken auf eine Kachel: Spielen, Setup, Handbuch, Soundtrack, Download-Seite,
   LAN-Party eröffnen, An andere Dave Box schicken, Auf Dave Box übertragen (nur Windows-App), Info, Bearbeiten,
   Entfernen.
@@ -73,8 +75,8 @@ beides bekommt der Assistent automatisch dazu.
   Archive.org (in der Sprache der Box, sonst englisch). Für schon vorhandene Adventures holt sie das beim Start im
   Hintergrund nach; findet sie nichts, sucht sie nach 30 Tagen noch einmal. Die Lösung steht beim Handbuch des
   Spiels als „Komplettlösung (Deutsch) – …“ – auch im Spiel über Pause & Handbuch (Pause-Taste oder F11).
-  Gibt es nur eine englische Lösung (Text/HTML), übersetzt die Box sie selbst ins Deutsche – mit dem KI-Helfer
-  (oder dem Offline-Übersetzer, falls installiert) – und legt sie als „Komplettlösung (Deutsch, übersetzt) – …“
+  Gibt es nur eine englische Lösung (Text/HTML), übersetzt die Box sie selbst ins Deutsche – zuerst mit dem
+  kostenlosen Offline-Übersetzer (den KI-Helfer nur, wenn der fehlt – der kostet Geld) – und legt sie als „Komplettlösung (Deutsch, übersetzt) – …“
   vor das englische Original. Ohne KI bleibt es erst englisch; die Box versucht es beim nächsten Start wieder.
   Gescannte PDF-Hefte kann sie nicht übersetzen.
   Nicht für jedes Spiel gibt es eine; dann ehrlich sagen und gern selbst mit Tipps helfen, ohne gleich alles zu

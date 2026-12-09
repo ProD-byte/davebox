@@ -1086,6 +1086,14 @@ async function spielInfo(s) {
   } else {
     t.innerHTML = '<p class="pk-leer">Zu diesem Spiel habe ich keine Beschreibung gefunden.</p>';
   }
+  if (info && info.mehr) {
+    // weitere Info-Seite (ganzer Artikel, z. B. von ClassicReload) – in der Sprache der Box
+    const m = document.createElement("button"); m.className = "knopf pk-mehr";
+    m.textContent = "📰 Mehr Infos";
+    m.title = "Ausführlicher Artikel (" + info.mehr.quelle + ")";
+    m.onclick = () => { klang.klick(); mehrInfos(s); };
+    $(".pk-quelle", d).after(m);
+  }
   const leiste = $(".pk-bilder", d);
   if (info && info.video) {
     // Video zuerst: Vorschaubild mit Abspiel-Knopf, das Video selbst erst auf Klick (braucht Internet)
@@ -1155,6 +1163,31 @@ function videoAnsehen(video, spielname) {
     spielt = !spielt; zeigen();
   };
   fenster({ titel: spielname + " – Video", inhalt: d, breite: 1000, modal: true, knoepfe: [{ text: "Schließen", haupt: true }] });
+}
+
+/** Seite "Mehr Infos": ganzer Artikel zum Spiel. Fremdsprachig wird er beim ersten Oeffnen
+ *  uebersetzt (KI-Helfer, sonst Offline-Uebersetzer) – das kann etwas dauern. */
+async function mehrInfos(s) {
+  const d = el(`<div class="mehr-info"><p class="pk-laden">Ich hole den Artikel – ist er nur auf Englisch da, übersetze ich ihn. Das kann eine Minute dauern …</p></div>`);
+  const f = fenster({ titel: s.name + " – Mehr Infos", inhalt: d, breite: 1000, modal: true, knoepfe: [{ text: "Schließen", haupt: true }] });
+  let m;
+  try { m = await api("/api/spielinfo/mehr?id=" + encodeURIComponent(s.id)); }
+  catch (e) { d.innerHTML = '<p class="pk-leer"></p>'; $(".pk-leer", d).textContent = e.message; return; }
+  if (!f.isConnected) return;
+  d.innerHTML = "";
+  if (m.hinweis) { const h = document.createElement("p"); h.className = "pk-leer"; h.textContent = m.hinweis; d.appendChild(h); }
+  (m.text || "").split(/\n\s*\n/).forEach(absatz => {
+    absatz = absatz.trim();
+    if (!absatz) return;
+    let e;
+    if (absatz.startsWith("## ")) { e = document.createElement("h3"); e.textContent = absatz.slice(3); }
+    else if (absatz.startsWith("• ")) { e = document.createElement("p"); e.className = "mehr-punkt"; e.textContent = absatz; }
+    else { e = document.createElement("p"); e.textContent = absatz; }
+    d.appendChild(e);
+  });
+  const q = document.createElement("div"); q.className = "pk-quelle";
+  q.textContent = "Text: " + m.quelle + (m.uebersetzt ? ", " + m.uebersetzt : "") + "  ·  " + m.url;
+  d.appendChild(q);
 }
 
 /** Grosses Bild (Bildschirmfoto / Rueckseite), mit Blaettern. */
