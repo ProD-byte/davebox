@@ -40,7 +40,7 @@ function zuschauFenster() {
   const d = el(`<div class="zuschau">
       <div class="lan-kopf"><img class="sym"><div><b>Freunde schauen dir live beim Spielen zu.</b>
         Schalte Zuschauen ein und schick deinen Freunden den Link. Sie öffnen ihn im Browser – am PC, Handy oder Tablet –
-        und sehen dein Spiel live. Bedienen können sie nichts.<span class="lan-tipp"> Zu sehen ist nur das Spiel, nicht der Rest der Box. Der Ton wird nicht übertragen.</span></div></div>
+        und sehen und hören dein Spiel live. Bedienen können sie nichts.<span class="lan-tipp"> Zu sehen und zu hören ist nur das Spiel, nicht der Rest der Box. Den Ton schalten deine Freunde auf ihrer Seite mit „Ton an“ ein.</span></div></div>
       <div class="lan-firewall versteckt"><span>Die Windows-Firewall lässt Zuschauer noch nicht durch. Einmal freigeben (nur fürs Heimnetz):</span><button class="knopf haupt">Freigeben</button></div>
       <div class="zuschau-schalter"><i class="zuschau-lampe"></i><div><b class="zuschau-zustand"></b><small class="zuschau-zahl"></small></div>
         <button class="knopf haupt zuschau-knopf"></button></div>

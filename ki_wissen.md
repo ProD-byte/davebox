@@ -51,7 +51,9 @@ beides bekommt der Assistent automatisch dazu.
   Der Knopf „☰ Name ▾“ links oben in der Anzeige öffnet die Liste zum Wählen. Antippen der Anzeige oder ⛶ = Vollbild;
   dort ☰ oben rechts (oder Pfeil hoch/runter) = Liste, ◀ ▶ = nächste Ansicht, antippen oder andere Taste = zurück.
 - Freunde schauen zu (Dave-Menü → „Freunde schauen zu“): Einschalten, Link an Freunde schicken; sie öffnen ihn im
-  Browser (PC, Handy, Tablet) und sehen das laufende Spiel live – nur das Bild, ohne Ton, bedienen können sie nichts.
+  Browser (PC, Handy, Tablet) und sehen und hören das laufende Spiel live – bedienen können sie nichts. Den Ton schalten die Freunde auf ihrer
+  Seite mit „Ton an“ ein (Browser spielen Ton erst nach einem Klick). Windows schickt nur den Ton des Spiels
+  (nicht Discord, Musik usw.; braucht Windows 11 bzw. Windows 10 ab Build 20348), der Pi den Ton der Box.
   Gezeigt wird nur das Spiel, nie der Rest der Box; ohne Spiel oder in der Pause sehen sie eine Warte-Tafel.
   Geht im selben Heimnetz und übers Freunde-Netz, nicht aus dem offenen Internet. Der Link enthält einen Geheimcode,
   der sich bei jedem Einschalten ändert. Solange Zuschauen an ist, steht oben rechts ein rotes LIVE-Schild (mit der

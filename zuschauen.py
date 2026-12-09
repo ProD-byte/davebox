@@ -2,15 +2,18 @@
 
 Schaltet man „Freunde schauen zu“ ein, oeffnet die Box einen kleinen Zuschau-Dienst (Port 21216).
 Freunde im Heimnetz oder im Freunde-Netz (ZeroTier) oeffnen den Link im Browser und sehen das laufende
-Spiel als Live-Bild (MJPEG, ohne Ton). Bedienen koennen sie nichts.
+Spiel als Live-Bild (MJPEG) mit Ton (rohes PCM, siehe zuschau_ton.py). Bedienen koennen sie nichts.
 
 - Zugang nur mit dem Geheimcode im Link (neu bei jedem Einschalten) und nur aus privaten Netzen
   (Heimnetz, Freunde-Netz) – nie aus dem offenen Internet.
 - Es wird nur das Spiel gezeigt, nie der restliche Bildschirm: Windows fotografiert nur das Spielfenster
   (pause.fenster_pil), der Pi den Bildschirm per grim, waehrend ein Spiel vorn ist. Laeuft kein Spiel
   oder ist es pausiert, sehen die Zuschauer eine Warte-Tafel.
-- Fotografiert wird nur, solange jemand zuschaut.
+- Ton: Windows nimmt nur den Ton des Spiel-Prozesses ab, der Pi den Ton der Box. Gesendet wird nur,
+  waehrend ein Spiel laeuft und nicht pausiert ist.
+- Fotografiert und aufgenommen wird nur, solange jemand zuschaut bzw. zuhoert.
 """
+import collections
 import io
 import ipaddress
 import json
@@ -25,6 +28,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 import pause
+import zuschau_ton
 
 PORT = 21216
 BREITE = 960            # groesser wird das Bild nicht verschickt
@@ -101,6 +105,11 @@ class Zuschauen:
         self.bild, self.bild_nr, self.zustand = None, 0, "warten"
         self._tafeln = {}
         self._fotograf = None
+        self.hoerer = {}               # Verbindungs-Nr -> IP (Ton)
+        self.ton_neu = threading.Condition()
+        self.ton_teile = collections.deque(maxlen=60)
+        self.ton_nr = 0
+        self._tonmann = None
 
     # ------------------------------------------------------------ an / aus
     def an(self):
@@ -125,6 +134,8 @@ class Zuschauen:
             s.server_close()
         with self.neu:
             self.neu.notify_all()          # offene Stroeme beenden sich
+        with self.ton_neu:
+            self.ton_neu.notify_all()
         return self.status()
 
     def status(self):
@@ -134,7 +145,8 @@ class Zuschauen:
             adressen = ["127.0.0.1"]
         return {"an": an, "port": self.port, "code": self.code,
                 "links": [f"http://{a}:{self.port}/?k={self.code}" for a in adressen],
-                "zuschauer": len(set(self.zuschauer.values())), "verbindungen": len(self.zuschauer)}
+                "zuschauer": len(set(self.zuschauer.values())), "verbindungen": len(self.zuschauer),
+                "ton": zuschau_ton.moeglich()}
 
     # ------------------------------------------------------------ Bilder
     def _tafel(self, art, name=""):
@@ -222,6 +234,62 @@ class Zuschauen:
         with self.sperre:
             self.zuschauer.pop(nr, None)
 
+    # ------------------------------------------------------------ Ton
+    def _ton_raus(self, d):
+        with self.ton_neu:
+            self.ton_nr += 1
+            self.ton_teile.append((self.ton_nr, d))
+            self.ton_neu.notify_all()
+
+    def _ton_spiel(self):
+        """Prozess-Nr. des laufenden, nicht pausierten Spiels (Windows) bzw. True (Pi) oder None."""
+        try:
+            s = self.spiel()
+        except Exception:
+            return None
+        if not s or s[2]:
+            return None
+        return s[1] if sys.platform == "win32" else True
+
+    def _ton_holen(self):
+        while self.server and self.hoerer:
+            ziel = self._ton_spiel()
+            if not ziel:
+                time.sleep(0.3)
+                continue
+            letzte = [time.time()]
+
+            def weiter():
+                if not (self.server and self.hoerer):
+                    return False
+                if time.time() - letzte[0] > 0.5:      # Spiel gewechselt, beendet oder pausiert?
+                    letzte[0] = time.time()
+                    return self._ton_spiel() == ziel
+                return True
+            try:
+                if sys.platform == "win32":
+                    zuschau_ton.windows_aufnahme(ziel, weiter, self._ton_raus)
+                else:
+                    zuschau_ton.pi_aufnahme(weiter, self._ton_raus)
+            except Exception as e:
+                print("Zuschauen: Ton-Abgriff klappt nicht:", e, file=sys.stderr)
+                time.sleep(3)
+        self._tonmann = None
+
+    def _hoerer_dazu(self, ip):
+        with self.sperre:
+            self._nr += 1
+            nr = self._nr
+            self.hoerer[nr] = ip
+            if not self._tonmann:
+                self._tonmann = threading.Thread(target=self._ton_holen, daemon=True)
+                self._tonmann.start()
+        return nr
+
+    def _hoerer_weg(self, nr):
+        with self.sperre:
+            self.hoerer.pop(nr, None)
+
 
 class _Handler(BaseHTTPRequestHandler):
     z = None
@@ -258,10 +326,12 @@ class _Handler(BaseHTTPRequestHandler):
             except Exception:
                 pass
             return self._antwort(200, "application/json", json.dumps(
-                {"spiel": s[0] if s else None, "pause": bool(s and s[2]),
+                {"spiel": s[0] if s else None, "pause": bool(s and s[2]), "ton": zuschau_ton.moeglich(),
                  "zuschauer": len(set(z.zuschauer.values()))}).encode())
         if url.path == "/strom":
             return self._strom(ip)
+        if url.path == "/ton":
+            return self._ton(ip)
         self._antwort(404, "text/plain", b"?")
 
     def _strom(self, ip):
@@ -295,6 +365,36 @@ class _Handler(BaseHTTPRequestHandler):
             self.close_connection = True
 
 
+    def _ton(self, ip):
+        z = self.z
+        if len(z.hoerer) >= MAX_ZUSCHAUER or not zuschau_ton.moeglich():
+            return self._antwort(503, "text/plain; charset=utf-8", "Kein Ton.".encode())
+        nr = z._hoerer_dazu(ip)
+        try:
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Ton", f"s16le;{zuschau_ton.RATE};{zuschau_ton.KANAELE}")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            with z.ton_neu:
+                gesehen = z.ton_nr
+            while z.server:
+                with z.ton_neu:
+                    if z.ton_nr == gesehen:
+                        z.ton_neu.wait(1)
+                    neu = [d for n, d in z.ton_teile if n > gesehen]
+                    gesehen = z.ton_nr
+                if neu:
+                    self.wfile.write(b"".join(neu))
+                    self.wfile.flush()
+        except (ConnectionError, OSError):
+            pass
+        finally:
+            z._hoerer_weg(nr)
+            self.close_connection = True
+
+
 SEITE_FALSCH = """<!doctype html><meta charset="utf-8"><title>Dave Box</title>
 <body style="background:#12162a;color:#ccd;font:18px system-ui;display:grid;place-items:center;height:90vh;text-align:center">
 <div><b style="color:#ffd25a;font-size:26px">Dave Box · Live</b><br><br>
@@ -314,16 +414,18 @@ main{flex:1;display:grid;place-items:center;min-height:0;padding:8px}
 img{max-width:100%;max-height:100%;image-rendering:pixelated;box-shadow:0 0 40px #000;background:#000}
 button{background:#2a3260;color:#ccd3f0;border:0;border-radius:6px;padding:6px 10px;font:inherit;cursor:pointer}
 #weg{display:none;text-align:center}
+#ton.an{background:#ffd25a;color:#1b1a17;font-weight:700}
+#ton.wink{animation:w 1.2s infinite}@keyframes w{50%{background:#4a56a0}}
 </style></head><body>
 <header><span class="live">LIVE</span><b>DAVE BOX</b><span id="spiel"></span><span id="zahl"></span>
-<button id="voll">⛶</button></header>
+<button id="ton" class="wink">🔇 Ton an</button><button id="voll">⛶</button></header>
 <main><img id="bild" alt=""><div id="weg"></div></main>
 <script>
 const en = !(navigator.language || "de").toLowerCase().startsWith("de");
 const T = en ? {spielt: "is playing", kein: "No game running", pause: "Paused", zu: n => n == 1 ? "1 watching" : n + " watching",
-  weg: "Connection lost – trying again …"} :
+  weg: "Connection lost – trying again …", tonAn: "🔇 Sound on", tonAus: "🔊 Sound"} :
   {spielt: "läuft", kein: "Gerade läuft kein Spiel", pause: "Pause", zu: n => n == 1 ? "1 schaut zu" : n + " schauen zu",
-  weg: "Verbindung weg – ich versuche es wieder …"};
+  weg: "Verbindung weg – ich versuche es wieder …", tonAn: "🔇 Ton an", tonAus: "🔊 Ton"};
 const k = new URLSearchParams(location.search).get("k") || "";
 const bild = document.getElementById("bild"), weg = document.getElementById("weg");
 function starten() { bild.src = "strom?k=" + encodeURIComponent(k) + "&t=" + Date.now(); }
@@ -335,6 +437,7 @@ async function info() {
     const r = await fetch("info?k=" + encodeURIComponent(k), {cache: "no-store"});
     if (r.status == 403) { location.reload(); return; }
     const i = await r.json();
+    if (i.ton === false) tonKnopf.style.display = "none";
     document.getElementById("spiel").textContent = i.spiel ? (i.pause ? T.pause + ": " : "") + i.spiel : T.kein;
     document.getElementById("zahl").textContent = T.zu(i.zuschauer);
     document.title = (i.spiel ? i.spiel + " · " : "") + "Dave Box · Live";
@@ -342,5 +445,51 @@ async function info() {
   setTimeout(info, 3000);
 }
 info();
+/* Ton: rohes PCM (16 Bit, Stereo) per fetch lesen und mit kleinem Puffer lueckenlos abspielen */
+const tonKnopf = document.getElementById("ton");
+tonKnopf.textContent = T.tonAn;
+let ctx = null, lautst = null, tonAn = false, naechste = 0, rest = new Uint8Array(0), leser = null, rate = 32000, kanaele = 2;
+window.tonPuffer = 0;
+function abspielen(bytes) {
+  const alle = new Uint8Array(rest.length + bytes.length); alle.set(rest); alle.set(bytes, rest.length);
+  const block = 2 * kanaele, n = Math.floor(alle.length / block);
+  rest = alle.slice(n * block);
+  if (!n || !tonAn) return;
+  const daten = new DataView(alle.buffer, 0, n * block);
+  const puffer = ctx.createBuffer(kanaele, n, rate);
+  for (let k = 0; k < kanaele; k++) {
+    const aus = puffer.getChannelData(k);
+    for (let i = 0; i < n; i++) aus[i] = daten.getInt16((i * kanaele + k) * 2, true) / 32768;
+  }
+  const jetzt = ctx.currentTime;
+  if (naechste < jetzt + 0.03 || naechste > jetzt + 0.6) naechste = jetzt + 0.15;   // Luecke oder zu weit hinten: neu ansetzen
+  const q = ctx.createBufferSource(); q.buffer = puffer; q.connect(lautst); q.start(naechste);
+  naechste += puffer.duration;
+  window.tonPuffer++;
+}
+async function tonHolen() {
+  while (tonAn) {
+    try {
+      const r = await fetch("ton?k=" + encodeURIComponent(k) + "&t=" + Date.now(), {cache: "no-store"});
+      if (r.status == 403) { location.reload(); return; }
+      if (!r.ok || !r.body) throw new Error("kein Ton");
+      const art = (r.headers.get("X-Ton") || "").split(";");
+      if (art[1]) rate = +art[1]; if (art[2]) kanaele = +art[2];
+      leser = r.body.getReader(); rest = new Uint8Array(0);
+      for (;;) { const {done, value} = await leser.read(); if (done || !tonAn) break; abspielen(value); }
+    } catch (e) {}
+    leser = null;
+    if (tonAn) await new Promise(r => setTimeout(r, 2000));
+  }
+}
+tonKnopf.onclick = () => {
+  tonKnopf.classList.remove("wink");
+  if (!ctx) { ctx = new (window.AudioContext || window.webkitAudioContext)(); lautst = ctx.createGain(); lautst.connect(ctx.destination); window.tonLautst = lautst; }
+  ctx.resume();
+  tonAn = !tonAn;
+  tonKnopf.classList.toggle("an", tonAn);
+  tonKnopf.textContent = tonAn ? T.tonAus : T.tonAn;
+  if (tonAn) tonHolen(); else if (leser) leser.cancel();
+};
 document.getElementById("voll").onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
 </script></body></html>"""
