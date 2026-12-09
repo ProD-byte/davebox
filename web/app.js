@@ -754,7 +754,7 @@ function kontextMenue(e, s) {
     s.setup ? ["Einstellungen (Setup)", "programm", () => starteSpiel(s, "setup")] : null,
     s.handbuecher && s.handbuecher.length ? ["Handbuch", "datei", () => handbuchZeigen(s)] : null,
     s.soundtrack && typeof soundtrackZeigen === "function" ? ["Soundtrack anhören", "spiele", () => soundtrackZeigen(s)] : null,
-    s.archiv_id ? [istSv(s.archiv_id) ? "Download-Seite (scummvm.org)" : "Download-Seite (Archive.org)", "welt", () => archivDateiWahl({ id: s.archiv_id, titel: s.name }, s)] : null,
+    s.archiv_id ? ["Download-Seite (" + quelleName(s.archiv_id) + ")", "welt", () => archivDateiWahl({ id: s.archiv_id, titel: s.name }, s)] : null,
     s.engine !== "scummvm" && s.genre !== "Demoszene" && typeof lanEroeffnen === "function" ? ["LAN-Party eröffnen", "lan", () => lanEroeffnen(s)] : null,
     zustand.desktop && !s.windows && typeof uebertragenFenster === "function" ? ["Auf Dave Box übertragen", "netz", () => uebertragenFenster(s)] : null,
     !s.windows && s.status !== "installieren" && typeof schickenFenster === "function" ? ["An andere Dave Box schicken", "netz", () => schickenFenster(s)] : null,

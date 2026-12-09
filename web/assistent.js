@@ -153,7 +153,7 @@ async function dateiFenster(quelleId) {
       b.onclick = () => { klang.klick(); quelle = q; pfad = ""; reiter(); oeffne(""); };
       r.appendChild(b);
     });
-    const ia = el(`<button class="reiter-knopf"><img class="art" src="${SYMBOLE.welt}">Archive.org & ScummVM</button>`);
+    const ia = el(`<button class="reiter-knopf"><img class="art" src="${SYMBOLE.welt}">Spiele aus dem Internet</button>`);
     ia.onclick = () => { klang.klick(); f._schliessen(); archivFenster(); };
     r.appendChild(ia);
   }
@@ -763,6 +763,7 @@ function entfernenFrage(s) {
 const QUELLEN = [
   { k: "scummvm", sym: "spiele", t: "Freeware-Spiele", u: "ScummVM · legal" },
   { k: "spiele", sym: "diskette", t: "DOS-Spiele", u: "Archive.org" },
+  { k: "mya", sym: "diskette", t: "DOS-Abandonware", u: "MyAbandonware" },
   { k: "demoszene", sym: "ton", t: "Demoszene", u: "Archive.org" },
   { k: "software", sym: "welt", t: "Überall suchen", u: "ganz Archive.org" },
 ];
@@ -770,6 +771,8 @@ const QUELLEN = [
 const QUELLE_NAME = { ...Object.fromEntries(QUELLEN.map(q => [q.k, q.t])), alle: "DOS-Programme", archiv: "Ganz Archive.org" };
 const DATEI_HINWEIS = { roh: "Rohdaten (KryoFlux) – meist nicht nötig", neben: "Cover/Fotos – kein Spiel", abbild: "Disketten-/CD-Abbilder", zusatz: "Zusatz (Musik/Sprache) – zum Spiel dazu", deutsch: "Deutsch" };
 const istSv = id => String(id || "").startsWith("svfrei-");
+const istMya = id => String(id || "").startsWith("mya-");
+const quelleName = id => istSv(id) ? "scummvm.org" : istMya(id) ? "MyAbandonware" : "Archive.org";
 
 const RECHTSTEXT = "Auf archive.org liegen auch Kopien von Originalspielen. Solche Kopien herunterzuladen ist ohne eigene Lizenz illegal. " +
   "Erlaubt sind z.B. Shareware, Freeware und Demos. Die Dave Box zeigt nur, was archive.org anbietet – was du herunterlädst, verantwortest du selbst.";
@@ -918,8 +921,8 @@ function archivFenster(start) {
     catch (e) { leer("Keine Verbindung: " + e.message, "info"); return; }
     if (text !== letzteSuche) return;
     let umweg = "";
-    // Nichts gefunden: automatisch eine Stufe weiter suchen (DOS -> gesamte Software -> ganz Archive.org)
-    const weiter = { alle: "software", spiele: "software", software: "archiv" };
+    // Nichts gefunden: automatisch eine Stufe weiter suchen (MyAbandonware -> DOS -> gesamte Software -> ganz Archive.org)
+    const weiter = { mya: "spiele", alle: "software", spiele: "software", software: "archiv" };
     while (!erg.treffer.length && !anhaengen && text && weiter[sammlung]) {
       const naechste = weiter[sammlung];
       try { erg = await api(`/api/archiv/suche?text=${encodeURIComponent(text)}&sammlung=${naechste}&seite=1`); } catch (e) { erg = { treffer: [], anzahl: 0 }; }
@@ -969,9 +972,9 @@ function archivFenster(start) {
 async function archivDateiWahl(t, spiel) {
   let info;
   try { info = await api("/api/archiv/dateien?id=" + encodeURIComponent(t.id)); }
-  catch (e) { meldung("Archive.org", e.message, true); return; }
+  catch (e) { meldung(quelleName(t.id), e.message, true); return; }
   if (spiel) return archivSeiteZumSpiel(t, spiel, info);
-  if (!info.dateien.length) { meldung("Archive.org", "In diesem Eintrag gibt es keine Datei, die die Dave Box verwenden kann (ZIP, CD- oder Disketten-Abbild).", true); return; }
+  if (!info.dateien.length) { meldung(quelleName(t.id), "In diesem Eintrag gibt es keine Datei, die die Dave Box verwenden kann (ZIP, CD- oder Disketten-Abbild).", true); return; }
   const d = el(`<div><p style="margin-top:0">${info.dateien.length > 1 ? "Hier gibt es mehrere Dateien. Kreuze an, was du laden willst (auch mehrere)." : "Diese Datei wird geladen:"}</p>
     <div class="liste mehrfach"></div><div class="dl-summe"></div></div>`);
   const l = $(".liste", d), summe = $(".dl-summe", d);
@@ -987,7 +990,7 @@ async function archivDateiWahl(t, spiel) {
   info.dateien.forEach(x => {
     const b = el(`<button><span class="haken"></span><img class="art"><span class="dname"></span><span class="dgroesse"></span></button>`);
     const s = x.name.toLowerCase();
-    $("img", b).src = SYMBOLE[s.endsWith(".zip") || s.endsWith(".7z") || s.endsWith(".rar") ? "archiv" : (s.endsWith(".img") || s.endsWith(".ima")) && x.groesse < 3e6 ? "diskette" : "cd"];
+    $("img", b).src = SYMBOLE[s.endsWith(".zip") || s.endsWith(".7z") || s.endsWith(".rar") || s.endsWith(".mya") ? "archiv" : (s.endsWith(".img") || s.endsWith(".ima")) && x.groesse < 3e6 ? "diskette" : "cd"];
     $(".dname", b).append(Object.assign(document.createElement("span"), { className: "kein-tr", textContent: x.anzeige || x.name })); $(".dgroesse", b).textContent = mb(x.groesse);
     if (DATEI_HINWEIS[x.hinweis]) {
       const h = document.createElement("span"); h.className = "dhinweis " + x.hinweis; h.textContent = DATEI_HINWEIS[x.hinweis];
@@ -1038,10 +1041,11 @@ function archivSeiteZumSpiel(t, spiel, info) {
     ...(info.sonstige || []).map(x => ({ ...x, gruppe: "lesen" })),
     ...info.dateien.map(x => ({ ...x, gruppe: "spiel" })),
   ];
-  const d = el(`<div><p style="margin-top:0">Alles, was es bei <b>archive.org/details/<span class="aid kein-tr"></span></b> zu „<span class="sname kein-tr"></span>“ gibt.
+  const d = el(`<div><p style="margin-top:0">Alles, was es bei <b><span class="aid kein-tr"></span></b> zu „<span class="sname kein-tr"></span>“ gibt.
       Handbücher, Scans, Karten und Texte kommen zum Spiel unter <b>📖 Handbuch</b>.</p>
     <div class="liste mehrfach"></div><div class="dl-summe"></div></div>`);
-  $(".aid", d).textContent = t.id; $(".sname", d).textContent = spiel.name;
+  $(".aid", d).textContent = istMya(t.id) ? "myabandonware.com/game/" + t.id.slice(4) : istSv(t.id) ? "scummvm.org" : "archive.org/details/" + t.id;
+  $(".sname", d).textContent = spiel.name;
   const l = $(".liste", d), summe = $(".dl-summe", d);
   const gewaehlt = new Set();
   const istGross = x => x.groesse > 150e6;
@@ -1057,7 +1061,7 @@ function archivSeiteZumSpiel(t, spiel, info) {
     if (x.gruppe !== letzte) { ueberschrift(x.gruppe === "lesen" ? "Handbücher, Scans & Extras" : "Spieldateien"); letzte = x.gruppe; }
     const b = el(`<button><span class="haken"></span><img class="art"><span class="dname"></span><span class="dgroesse"></span></button>`);
     const s = x.name.toLowerCase();
-    $("img", b).src = SYMBOLE[/\.(zip|7z|rar)$/.test(s) ? "archiv" : /\.(img|ima)$/.test(s) && x.groesse < 3e6 ? "diskette" : /\.(iso|cue|bin|nrg|mdf)$/.test(s) ? "cd" : "datei"];
+    $("img", b).src = SYMBOLE[/\.(zip|7z|rar|mya)$/.test(s) ? "archiv" : /\.(img|ima)$/.test(s) && x.groesse < 3e6 ? "diskette" : /\.(iso|cue|bin|nrg|mdf)$/.test(s) ? "cd" : "datei"];
     $(".dname", b).append(Object.assign(document.createElement("span"), { className: "kein-tr", textContent: x.anzeige || x.name })); $(".dgroesse", b).textContent = mb(x.groesse);
     const hinweis = x.gruppe === "lesen" && istGross(x) ? "sehr groß – lädt lange" : DATEI_HINWEIS[x.hinweis];
     if (hinweis) { const h = document.createElement("span"); h.className = "dhinweis " + (x.hinweis || "neben"); h.textContent = hinweis; $(".dname", b).appendChild(h); }

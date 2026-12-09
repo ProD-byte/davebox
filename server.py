@@ -40,6 +40,7 @@ import ki_installieren
 import ki_chat
 import handbuch
 import scummvm_frei
+import mya
 import soundtrack
 import koppeln
 import fernsteuern
@@ -2849,6 +2850,7 @@ ARCHIV_SAMMLUNGEN = {
     "demoszene": demoszene.SAMMLUNG,
     "archiv": None,     # ganz archive.org, ohne jeden Filter
     "scummvm": None,    # Freeware-Spiele von scummvm.org (eigene Quelle)
+    "mya": None,        # DOS-Spiele von myabandonware.com (eigene Quelle, Katalog mya_dos.json)
 }
 DOWNLOADS = DATEN / "downloads"
 KOPF = {"User-Agent": "DaveBox/0.1 (DOS-Spielkiste)"}
@@ -2904,10 +2906,22 @@ def download_url(aid, name):
     q_aid, name = _teile(aid, name)
     if ist_sv(q_aid):
         return scummvm_frei.url(sv_spiel(q_aid), name)
+    if mya.ist(q_aid):
+        return mya.aufloesen(q_aid, name)[0]
     return f"https://archive.org/download/{quote(q_aid)}/{quote(name)}"
 
 
 def vorschau_holen(aid, gross=False):
+    if mya.ist(aid):
+        u = mya.bild_url(aid, gross)
+        if not u:
+            raise RuntimeError("Kein Bild")
+        try:
+            return _hole(u, timeout=15)
+        except Exception:
+            if not gross:
+                raise
+            return _hole(mya.bild_url(aid), timeout=15)
     if ist_sv(aid):
         spiel = sv_spiel(aid)
         c = cover_suchen(spiel["titel"], "scummvm")
@@ -2931,6 +2945,13 @@ def archiv_suche(text, sammlung, seite):
              "bild": "/api/archiv/bild?id=" + quote(s["id"]),
              "gruppe": "Freeware von scummvm.org" + (" · auch auf Deutsch" if any(d["sprache"] == "de" for d in s["dateien"]) else ""),
              "demo": False, "art": "software", "quelle": "scummvm"} for s in treffer]}
+    if sammlung == "mya":
+        treffer = mya.suche(text)
+        seite = max(1, int(seite or 1))
+        return {"anzahl": len(treffer), "treffer": [
+            {"id": mya.PRAEFIX + s["slug"], "titel": s["titel"], "jahr": s.get("jahr", ""), "downloads": 0,
+             "bild": "/api/archiv/bild?id=" + quote(mya.PRAEFIX + s["slug"]), "gruppe": "MyAbandonware",
+             "demo": False, "art": "software", "quelle": "mya"} for s in treffer[(seite - 1) * 40:seite * 40]]}
     if sammlung not in ARCHIV_SAMMLUNGEN:
         sammlung = "software"
     seite = max(1, int(seite or 1))
@@ -3100,6 +3121,10 @@ def _cue_zusammenfassen(aid, dateien, sonstige):
 
 
 def archiv_dateien(aid):
+    if mya.ist(aid):
+        info = mya.dateien(aid)
+        info["handbuecher"] = handbuecher_finden(info["titel"])
+        return info
     if ist_sv(aid):
         spiel = sv_spiel(aid)
         info = scummvm_frei.dateien(spiel)
@@ -3225,8 +3250,14 @@ def archiv_laden(aid, auswahl, titel=None, handbuecher_wahl=None):
     hb_ordner = ziel_ordner / "_handbuch"
 
     def lade(a, name, ziel, schritt, anzahl):
-        url = download_url(aid, name)
-        name = _teile(aid, name)[1]
+        """-> Pfad der geladenen Datei (bei MyAbandonware steht der Dateiname erst nach der Weiterleitung fest)."""
+        if mya.ist(aid) and "@@" not in name:
+            url, echt = mya.aufloesen(aid, name)
+            ziel = ziel.with_name(echt)
+            name = echt
+        else:
+            url = download_url(aid, name)
+            name = _teile(aid, name)[1]
         # schon angefangen (Server war zwischendurch aus)? -> ab dort weiterladen
         schon = ziel.stat().st_size if ziel.is_file() else 0
         kopf = dict(KOPF, Range=f"bytes={schon}-") if schon else KOPF
@@ -3235,7 +3266,7 @@ def archiv_laden(aid, auswahl, titel=None, handbuecher_wahl=None):
         except urllib.error.HTTPError as e:
             if e.code != 416:          # 416 = Datei ist schon komplett da
                 raise
-            return
+            return ziel
         weiter = schon and antwort.status == 206
         with antwort as r, open(ziel, "ab" if weiter else "wb") as z:
             geladen = schon if weiter else 0
@@ -3250,6 +3281,7 @@ def archiv_laden(aid, auswahl, titel=None, handbuecher_wahl=None):
                 a.prozent = round((schritt + anteil) * 90 / anzahl)
                 a.text = (f"Lade {Path(name).name} herunter" + (f" ({schritt + 1} von {anzahl})" if anzahl > 1 else "")
                           + f" … {geladen // 1_000_000} MB" + (f" von {gesamt // 1_000_000} MB" if gesamt else ""))
+        return ziel
 
     def arbeit(a):
         ziel_ordner.mkdir(parents=True, exist_ok=True)
@@ -3268,7 +3300,7 @@ def archiv_laden(aid, auswahl, titel=None, handbuecher_wahl=None):
         while i < len(namen):
             name = namen[i]
             ziel = ziel_ordner / Path(name).name
-            lade(a, name, ziel, i, len(namen) + len(handbuecher))
+            ziel = lade(a, name, ziel, i, len(namen) + len(handbuecher))
             geladen.append(ziel)
             if name.lower().endswith(".cue"):
                 # zur CUE gehoerende BIN-Dateien nachladen
@@ -3283,7 +3315,7 @@ def archiv_laden(aid, auswahl, titel=None, handbuecher_wahl=None):
             hb_ordner.mkdir(exist_ok=True)
             ziel = hb_ordner / Path(_teile(aid, name)[1]).name
             try:
-                lade(a, name, ziel, len(namen) + j, len(namen) + len(handbuecher))
+                ziel = lade(a, name, ziel, len(namen) + j, len(namen) + len(handbuecher))
                 hb_dateien.append(ziel)
             except Exception:
                 ziel.unlink(missing_ok=True)   # Handbuch ist nett, aber kein Muss
@@ -3350,7 +3382,8 @@ def archiv_laden(aid, auswahl, titel=None, handbuecher_wahl=None):
         ANALYSEN[token] = r
         return r
 
-    aufgabe = Aufgabe("Von scummvm.org laden" if ist_sv(aid) else "Von Archive.org laden", gesamt)
+    aufgabe = Aufgabe("Von scummvm.org laden" if ist_sv(aid) else "Von MyAbandonware laden" if mya.ist(aid)
+                      else "Von Archive.org laden", gesamt)
     aufgabe.download = {"name": titel or aid, "bild": "/api/archiv/bild?id=" + quote(aid)}
     aufgabe.ordner = ziel_ordner
     return aufgabe

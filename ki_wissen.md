@@ -15,8 +15,9 @@ beides bekommt der Assistent automatisch dazu.
   Entfernen.
 - Unten die Leiste: links der Dave-Knopf (Menü), daneben der KI-Knopf (nur mit eingerichteter KI), die laufende Aufgabe;
   rechts USB-Stick, Diskette, CD (nur wenn gebraucht), Bluetooth, WLAN, Lautstärke, Uhr.
-- Dave-Menü: Alle Spiele, Spiel hinzufügen (USB-Stick oder Ordner), Spiele aus dem Internet (Archive.org und
-  ScummVM-Freeware), Demoszene, LAN-Party, USB-Stick öffnen, Einstellungen, Über Dave Box, Neu starten, Ausschalten.
+- Dave-Menü: Alle Spiele, Spiel hinzufügen (USB-Stick oder Ordner), Spiele aus dem Internet (Quellen links:
+  ScummVM-Freeware, DOS-Spiele von Archive.org, DOS-Abandonware von MyAbandonware, Demoszene, überall auf
+  Archive.org; findet MyAbandonware nichts, sucht die Box automatisch auf Archive.org weiter), Demoszene, LAN-Party, USB-Stick öffnen, Einstellungen, Über Dave Box, Neu starten, Ausschalten.
 - Einstellungen: Lautstärke (auch „leise Musik im Menü“), Bildschirm (Drehung, Touch kalibrieren), Röhren-Look
   (scharf / Röhre / kräftig, Monitor-Gehäuse), WLAN, Bluetooth (Gamepads, Kopfhörer), Freunde-Netz (übers
   Internet mit Freunden spielen), Fernwartung (SSH), Cover suchen (für alle Spiele), Sprache (Deutsch/Englisch),
