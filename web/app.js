@@ -755,7 +755,7 @@ function kontextMenue(e, s) {
     s.handbuecher && s.handbuecher.length ? ["Handbuch", "datei", () => handbuchZeigen(s)] : null,
     s.soundtrack && typeof soundtrackZeigen === "function" ? ["Soundtrack anhören", "spiele", () => soundtrackZeigen(s)] : null,
     s.archiv_id ? ["Download-Seite (" + quelleName(s.archiv_id) + ")", "welt", () => archivDateiWahl({ id: s.archiv_id, titel: s.name }, s)] : null,
-    s.engine !== "scummvm" && s.genre !== "Demoszene" && typeof lanEroeffnen === "function" ? ["LAN-Party eröffnen", "lan", () => lanEroeffnen(s)] : null,
+    s.engine !== "scummvm" && s.engine !== "devilutionx" && s.genre !== "Demoszene" && typeof lanEroeffnen === "function" ? ["LAN-Party eröffnen", "lan", () => lanEroeffnen(s)] : null,
     zustand.desktop && !s.windows && typeof uebertragenFenster === "function" ? ["Auf Dave Box übertragen", "netz", () => uebertragenFenster(s)] : null,
     !s.windows && s.status !== "installieren" && typeof schickenFenster === "function" ? ["An andere Dave Box schicken", "netz", () => schickenFenster(s)] : null,
     ["Info", "info", () => spielInfo(s)],
@@ -887,7 +887,8 @@ async function starteSpiel(s, modus) {
     const l = await api("/api/start", { id: s.id, modus });
     klang.start();
     zeigeLaeuft(l && l.id ? l : { id: s.id, name: s.name },
-      s.engine === "scummvm" ? ["Läuft mit ScummVM. Menü im Spiel (Speichern, Laden, Beenden): Strg + F5."] : []);
+      s.engine === "scummvm" ? ["Läuft mit ScummVM. Menü im Spiel (Speichern, Laden, Beenden): Strg + F5."] :
+      s.engine === "devilutionx" ? ["Läuft mit DevilutionX. Menü im Spiel (Speichern, Einstellungen, Beenden): Esc."] : []);
   } catch (e) { meldung("Spiel starten", e.message, true); }
 }
 

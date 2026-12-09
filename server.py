@@ -41,6 +41,7 @@ import ki_chat
 import handbuch
 import scummvm_frei
 import mya
+import diablo
 import soundtrack
 import koppeln
 import fernsteuern
@@ -82,6 +83,7 @@ INSTALLQ = DATEN / "installquellen"   # Installationsdateien, beim Installieren 
 EINGANG = Path(os.environ.get("DAVEBOX_EINGANG", HIER.parent / "Spiele" if ENTWICKLUNG else DATEN / "eingang"))
 ICONS = DATEN / "icons"
 SCUMMVM_SPIELE = DATEN / "scummvm"     # je ScummVM-Spiel ein Ordner (z.B. Löwenzahn)
+DIABLO_SPIELE = DATEN / "devilutionx"  # Spieldaten (MPQ) fuer Diablo/Hellfire, je Spiel ein Ordner
 SPIELSTAENDE = DATEN / "spielstaende"
 WINDOWS_C = DATEN / "windows"        # gemeinsames C: mit Windows 3.11 fuer alle Windows-Spiele
 WINDOWS_QUELLE = INSTALLQ / "_windows"
@@ -342,6 +344,8 @@ class Spielstarter:
                                if l.get("pausiert") else "Es läuft schon ein Spiel.")
         if eintrag.get("engine") == "scummvm":
             return self._starte_scummvm(eintrag)
+        if eintrag.get("engine") == "devilutionx":
+            return self._starte_devilutionx(eintrag)
         if eintrag.get("windows"):
             if not windows_bereit():
                 raise RuntimeError("Für dieses Spiel braucht die Dave Box Windows 3.11. "
@@ -414,6 +418,26 @@ class Spielstarter:
             self.laeuft = {"id": eintrag.get("id"), "name": eintrag.get("name"), "seit": time.time(), "modus": "spiel"}
             log = open(DATEN / "scummvm.log", "w", encoding="utf-8", errors="replace")
             self.prozess = subprocess.Popen(befehl, stdout=log, stderr=subprocess.STDOUT, cwd=str(DATEN))
+        self.notausgang.start()
+
+
+    def _starte_devilutionx(self, eintrag):
+        prog = diablo.programm(DATEN, programm_suchen)
+        if not prog:
+            raise RuntimeError("DevilutionX (spielt Diablo) fehlt noch. Unter Windows lädt die Dave Box es beim "
+                               "Hinzufügen von Diablo; auf dem Pi kommt es mit dem nächsten Update.")
+        ordner = DIABLO_SPIELE / eintrag["d_ordner"]
+        if not ordner.exists():
+            raise RuntimeError("Die Spieldaten fehlen.")
+        spielstand = SPIELSTAENDE / eintrag["id"]
+        spielstand.mkdir(parents=True, exist_ok=True)
+        konfig = diablo.konfig_anlegen(DATEN / "devilutionx-einstellungen", VOLLBILD)
+        befehl = diablo.befehl(prog, ordner, spielstand, konfig, eintrag.get("diablo_art", "diablo"),
+                               einstellungen().get("sprache") or "de")
+        with self.sperre:
+            self.laeuft = {"id": eintrag.get("id"), "name": eintrag.get("name"), "seit": time.time(), "modus": "spiel"}
+            log = open(DATEN / "devilutionx.log", "w", encoding="utf-8", errors="replace")
+            self.prozess = subprocess.Popen(befehl, stdout=log, stderr=subprocess.STDOUT, cwd=str(Path(prog).parent))
         self.notausgang.start()
 
 
@@ -501,6 +525,20 @@ def _namen_passen(a, b):
     wa = {w for w in re.findall(r"\w+", a.lower()) if len(w) >= 4}
     wb = {w for w in re.findall(r"\w+", b.lower()) if len(w) >= 4}
     return bool(wa & wb)
+
+
+def diablo_pruefen(r, a):
+    """Diablo/Hellfire-Spieldaten (MPQ) dabei? Dann spielt DevilutionX statt DOSBox/ScummVM."""
+    a.text = "Suche Diablo-Spieldaten …"
+    try:
+        diablo.pruefen(r)
+    except Exception as e:
+        print("Diablo-Prüfung fehlgeschlagen:", e, file=sys.stderr, flush=True)
+        return
+    if r.get("diablo") and r.get("scummvm"):
+        if r["scummvm"].get("ordner") and Path(r["scummvm"]["ordner"]) != Path(r.get("dateien_ordner") or ""):
+            shutil.rmtree(r["scummvm"]["ordner"], ignore_errors=True)
+        r.pop("scummvm", None)
 
 
 def scummvm_pruefen(r, ordner, a):
@@ -698,7 +736,7 @@ def einstellungen_setzen(daten):
             if not isinstance(f, dict):
                 continue
             text, sml = str(f.get("text") or "").strip()[:80], str(f.get("sammlung") or "")
-            if sml not in ("scummvm", "spiele", "demoszene", "software", "alle", "archiv") or (sml, text.lower()) in gesehen:
+            if sml not in ("scummvm", "spiele", "mya", "demoszene", "software", "alle", "archiv") or (sml, text.lower()) in gesehen:
                 continue
             if not text and sml != "scummvm":
                 continue
@@ -1105,7 +1143,7 @@ def gamepad_belegung(eintrag):
     """Fertige Gamepad-Belegung (z.B. "xbox/duke3d.map") fuer dieses Spiel oder None.
     Im Eintrag abschaltbar mit "gamepad_karte": false, oder fest waehlbar mit "gamepad_karte": "doom"."""
     wahl = eintrag.get("gamepad_karte")
-    if wahl is False or braucht_padmaus(eintrag) or eintrag.get("engine") == "scummvm" or eintrag.get("windows"):
+    if wahl is False or braucht_padmaus(eintrag) or eintrag.get("engine") in ("scummvm", "devilutionx") or eintrag.get("windows"):
         return None
     ordner = _mapper_ordner()
     if not ordner:
@@ -1360,7 +1398,7 @@ def startprobe(sid, aufgabe=None):
         return None
     spiele = lade_spiele()
     s = next((x for x in spiele if x["id"] == sid), None)
-    if not s or s.get("engine") == "scummvm" or s.get("windows") or s.get("status") == "installieren" \
+    if not s or s.get("engine") in ("scummvm", "devilutionx") or s.get("windows") or s.get("status") == "installieren" \
             or not s.get("start") or str(s.get("start", "")).lower().endswith(".bat"):
         return None
     probe = dict(s)
@@ -1510,6 +1548,8 @@ def spiel_schicken(sid, an, ip, box=None):
         raise RuntimeError("Spiel nicht gefunden.")
     if s.get("windows"):
         raise RuntimeError("Spiele für Windows 3.11 lassen sich noch nicht schicken.")
+    if s.get("engine") == "devilutionx":
+        raise RuntimeError("Diablo lässt sich noch nicht schicken.")
     if not an or not lan.ip_gueltig(ip or ""):
         raise RuntimeError("Diese Dave Box ist nicht mehr erreichbar – bitte neu suchen.")
     a = FREIGABE.anbieten(s, FREIGABE_PORT, "127.0.0.1" if ENTWICKLUNG else "0.0.0.0")
@@ -1677,6 +1717,8 @@ def lan_eroeffnen(sid):
         raise RuntimeError("Spiel nicht gefunden.")
     if eintrag.get("engine") == "scummvm":
         raise RuntimeError("ScummVM-Spiele haben keinen Netzwerk-Modus.")
+    if eintrag.get("engine") == "devilutionx":
+        raise RuntimeError("Diablo hat seinen eigenen Mehrspieler-Modus (im Spiel unter „Mehrspieler“).")
     STARTER.starte(eintrag, eintrag["start"], lan_rolle={"rolle": "server", "port": lan.IPX_PORT})
     try:
         holen = FREIGABE.starten(eintrag, FREIGABE_PORT, "127.0.0.1" if ENTWICKLUNG else "0.0.0.0")
@@ -2127,6 +2169,7 @@ def analyse_starten(qid, relativ):
         r["token"] = token
         r["quelle"] = str(quelle)
         scummvm_pruefen(r, ordner, a)
+        diablo_pruefen(r, a)
         a.text = "Schaue nach dem Originaltitel …"
         name_berichtigen(r)
         # Doppelt?
@@ -2135,7 +2178,7 @@ def analyse_starten(qid, relativ):
                 r["hinweise"].insert(0, f"„{s['name']}“ gibt es schon in der Dave Box.")
                 r["gleich"] = {"id": s["id"], "name": s["name"], "cds": len(s.get("cds") or [])}
                 break
-        if not r.get("scummvm"):
+        if not r.get("scummvm") and not r.get("diablo"):
             try:
                 r["addon_von"] = addon_suchen(r)
             except Exception:
@@ -2488,7 +2531,55 @@ def hinzufuegen_starten(daten):
         ANALYSEN.pop(r["token"], None)
         return {"id": sid, "installieren": False}
 
+    def diablo_hinzufuegen(a):
+        d = r["diablo"]
+        spiele = lade_spiele()
+        neu = []
+        ziel_id = None
+        if not d["diablo"] and not d["spawn"]:
+            # nur Hellfire: Spieldaten von einem vorhandenen Diablo dazunehmen
+            haupt = next((s for s in spiele if s.get("engine") == "devilutionx" and s.get("diablo_art") == "diablo"), None)
+            if not haupt:
+                raise RuntimeError("Hellfire braucht die Spieldaten von Diablo (DIABDAT.MPQ). Bitte zuerst Diablo "
+                                   "hinzufügen – oder beide CDs zusammen.")
+            ziel_id = haupt["d_ordner"]
+        a.text = "Lade DevilutionX …"
+        try:
+            diablo.herunterladen(DATEN, a)       # Windows: einmal holen; Pi: kommt per Nachruesten
+        except RuntimeError:
+            if sys.platform == "win32":
+                raise
+        sid = neue_id(name)
+        ordner = DIABLO_SPIELE / (ziel_id or sid)
+        diablo.kopieren(r, ordner, a)
+        arten = [("diablo", name if d["diablo"] else None), ("spawn", name if d["spawn"] else None),
+                 ("hellfire", "Diablo: Hellfire" if (d["diablo"] or d["spawn"]) else name)]
+        for art, titel in arten:
+            if not titel or (art == "hellfire" and not d["hellfire"]):
+                continue
+            eid = sid if not neu else neue_id(titel)
+            eintrag = {"id": eid, "name": titel, "genre": daten.get("genre") or "Neu", "engine": "devilutionx",
+                       "diablo_art": art, "d_ordner": ziel_id or sid, "start": "DevilutionX",
+                       "farbe": FARBEN[sum(map(ord, titel)) % len(FARBEN)], "maus": True, "neu": True,
+                       "jahr": 1997 if art == "hellfire" else 1996, "name_geprueft": True}
+            if r.get("archiv_id"):
+                eintrag["archiv_id"] = r["archiv_id"]
+            if not neu:
+                handbuecher_uebernehmen(r, eid, eintrag)
+            spiele.append(eintrag)
+            neu.append(eintrag)
+        speichere_spiele(spiele)
+        for e in neu:
+            auto_cover(a, e["id"], r.get("vorschaubild") if e is neu[0] else None)
+        if r.get("download"):
+            shutil.rmtree(r["download"], ignore_errors=True)
+        shutil.rmtree(ARBEIT / r["token"], ignore_errors=True)
+        ANALYSEN.pop(r["token"], None)
+        return {"id": neu[0]["id"], "installieren": False}
+
     def arbeit(a):
+        if modus == "devilutionx" and r.get("diablo"):
+            return diablo_hinzufuegen(a)
         if modus == "scummvm" and r.get("scummvm"):
             return scummvm_hinzufuegen(a)
         sid = neue_id(name)
@@ -2652,7 +2743,7 @@ def programme_von(sid):
     s = next((x for x in lade_spiele() if x["id"] == sid), None)
     if not s:
         raise RuntimeError("Spiel nicht gefunden.")
-    if s.get("engine") == "scummvm":
+    if s.get("engine") in ("scummvm", "devilutionx"):
         return {"spiel": s, "programme": [], "wurzel_ist_c": False}
     if s.get("c_ordner"):
         wurzel = c_wurzel(s)
@@ -2729,8 +2820,8 @@ def _cd_spiel(sid, nr, dazu=False):
         raise RuntimeError("Spiel nicht gefunden.")
     if not s.get("cds") and not dazu:
         raise RuntimeError("Dieses Spiel hat keine CD.")
-    if s.get("engine") == "scummvm":
-        raise RuntimeError("Bei ScummVM-Spielen kann keine CD eingelegt werden.")
+    if s.get("engine") in ("scummvm", "devilutionx"):
+        raise RuntimeError("Bei ScummVM- und Diablo-Spielen kann keine CD eingelegt werden.")
     nr = int(nr or 0)
     if not 0 <= nr < len(s.get("cds") or []) + (1 if dazu else 0):
         raise RuntimeError("Diese CD gibt es nicht.")
@@ -2829,6 +2920,9 @@ def spiel_entfernen(sid, dateien):
         (ICONS / (sid + endung)).unlink(missing_ok=True)
     shutil.rmtree(HANDBUECHER / sid, ignore_errors=True)
     shutil.rmtree(ICONS / "scheiben" / sid, ignore_errors=True)   # CD-/Disketten-Fotos
+    if dateien and s.get("d_ordner") and not any(x.get("d_ordner") == s["d_ordner"] for x in spiele):
+        shutil.rmtree(DIABLO_SPIELE / s["d_ordner"], ignore_errors=True)
+        shutil.rmtree(SPIELSTAENDE / sid, ignore_errors=True)
     if dateien and s.get("s_ordner"):
         shutil.rmtree(SCUMMVM_SPIELE / s["s_ordner"], ignore_errors=True)
         shutil.rmtree(SPIELSTAENDE / sid, ignore_errors=True)
@@ -3363,6 +3457,7 @@ def archiv_laden(aid, auswahl, titel=None, handbuecher_wahl=None):
             r["disketten"].sort(key=lambda p: natuerlich(Path(p).name))
             r["cds"].sort(key=lambda p: natuerlich(Path(p).name))
         scummvm_pruefen(r, ordner, a)
+        diablo_pruefen(r, a)
         archiv_start_uebernehmen(r, info.get("emulator_start"))
         r.update({"token": token, "quelle": str(haupt[0]), "download": str(ziel_ordner),
                   "groesse": sum(p.stat().st_size for p in ziel_ordner.rglob("*") if p.is_file()), "frei": freier_platz()})

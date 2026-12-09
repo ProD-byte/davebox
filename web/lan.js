@@ -95,7 +95,7 @@ function lanFenster() {
   const f = fenster({ titel: "LAN-Party", inhalt: d, breite: 1060, id: "lan", knoepfe: [{ text: "Schließen" }] });
 
   // eigene Spiele zum Eroeffnen (ohne ScummVM, ohne Demos)
-  const eigene = zustand.spiele.filter(s => s.engine !== "scummvm" && s.genre !== "Demoszene" && s.start && s.status !== "installieren");
+  const eigene = zustand.spiele.filter(s => s.engine !== "scummvm" && s.engine !== "devilutionx" && s.genre !== "Demoszene" && s.start && s.status !== "installieren");
   const sp = $(".lan-spiele", d);
   if (!eigene.length) sp.innerHTML = '<div class="lan-leer">Noch keine DOS-Spiele in der Dave Box.</div>';
   eigene.forEach((s, i) => {

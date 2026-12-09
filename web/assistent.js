@@ -344,11 +344,11 @@ function vorschlagFenster(r) {
   if (!starts.length) radios[0].disabled = true;
   umschalten();
 
-  if (r.scummvm) {
-    // ScummVM spielt das Spiel selbst: kein Startprogramm, kein Tempo, keine Installation
+  if (r.scummvm || r.diablo) {
+    // ScummVM bzw. DevilutionX spielt das Spiel selbst: kein Startprogramm, kein Tempo, keine Installation
     [".vs-modus", ".vs-progs", "label.check"].forEach(s => $(s, d).classList.add("versteckt"));
     $('[data-f=tempo]', d).closest("label").classList.add("versteckt");
-    $(".vs-fakten", d).insertAdjacentHTML("beforeend", `<span class="fakt fakt-scummvm">▶ ScummVM</span>`);
+    $(".vs-fakten", d).insertAdjacentHTML("beforeend", `<span class="fakt fakt-scummvm">▶ ${r.diablo ? "DevilutionX" : "ScummVM"}</span>`);
   }
 
   const h = $(".hinweise", d);
@@ -366,7 +366,7 @@ function vorschlagFenster(r) {
 
   // KI-Helfer: nur zeigen, wenn er auf dieser Box eingerichtet ist
   const ki = $(".ki", d);
-  if (!r.scummvm) api("/api/ki").then(st => { if (st.da) ki.classList.remove("versteckt"); }).catch(() => {});
+  if (!r.scummvm && !r.diablo) api("/api/ki").then(st => { if (st.da) ki.classList.remove("versteckt"); }).catch(() => {});
   const waehle = (sel, prog) => {
     if (!prog) return;
     const wert = prog.ort + "|" + prog.pfad;
@@ -418,7 +418,7 @@ function vorschlagFenster(r) {
     { text: "＋ Hinzufügen", haupt: true, aktion: async () => {
         const daten = {
           token: r.token, name: name.value.trim() || r.name, genre: $('[data-f=genre]', d).value,
-          tempo: $('[data-f=tempo]', d).value, maus: $('[data-f=maus]', d).checked, modus: r.scummvm ? "scummvm" : modus(),
+          tempo: $('[data-f=tempo]', d).value, maus: $('[data-f=maus]', d).checked, modus: r.diablo ? "devilutionx" : r.scummvm ? "scummvm" : modus(),
           start: ausAuswahl(selStart, r.programme), setup: ausAuswahl(selSetup, setups),
           installer: ausAuswahl(selInst, r.programme),
           addon_von: addon && addonBox.checked ? addon : null, jahr,
@@ -451,7 +451,7 @@ function vorschlagFenster(r) {
   // „KI installiert für mich“ nur, wenn es etwas zu installieren gibt und eine KI da ist
   const kiInst = $('[data-k="ki-inst"]', f);
   kiInst.classList.add("versteckt");
-  if (!r.scummvm && (installer.length || r.installer) && typeof kiVerfuegbar === "function")
+  if (!r.scummvm && !r.diablo && (installer.length || r.installer) && typeof kiVerfuegbar === "function")
     kiVerfuegbar().then(da => kiInst.classList.toggle("versteckt", !da));
   setTimeout(() => name.select(), 60);
   return f;
@@ -510,7 +510,7 @@ function fertigFenster(id) {
   zeichneAlles();
   klang.erfolg();
   if (typeof konfetti === "function") konfetti();
-  const tipp = s.engine === "scummvm" ? "" :
+  const tipp = s.engine === "scummvm" || s.engine === "devilutionx" ? "" :
     `<p class="klein-text">Tipp: Gibt es keinen Ton, im Setup diese Werte wählen:<br>${SOUND_HINWEIS}</p>`;
   const d = el(`<div class="info"><canvas></canvas><div><h2 class="kein-tr"></h2>ist jetzt in der Dave Box. Gleich ausprobieren?
     ${tipp}</div></div>`);
@@ -584,7 +584,7 @@ async function bearbeiten(id, nachInstall) {
     $(".cd-tausch .cd-erklaerung", d).textContent = "Ein CD-Abbild (ISO, CUE, NRG …) zum Spiel dazulegen – z. B. wenn das Spiel die CD verlangt oder die Musik davon spielt.";
     $(".cd-tausch button", d).onclick = () => cdAustauschen(s, [], 0);
   }
-  if (s.engine !== "scummvm") $(".cd-tausch", d).classList.remove("versteckt");
+  if (s.engine !== "scummvm" && s.engine !== "devilutionx") $(".cd-tausch", d).classList.remove("versteckt");
   const roehre = $('[data-f=roehre]', d);
   const ueberall = ROEHRE_STUFEN.find(x => x[0] === (zustand.einstellungen || {}).roehre);
   roehre.appendChild(new Option(`Wie bei allen Spielen${ueberall ? " (" + ueberall[1] + ")" : ""}`, ""));
@@ -614,8 +614,8 @@ async function bearbeiten(id, nachInstall) {
     selStart.innerHTML = ""; selStart.appendChild(new Option(s.start || "–", "")); selStart.disabled = true;
     selSetup.innerHTML = ""; selSetup.appendChild(new Option(s.setup || "–", "")); selSetup.disabled = true;
   }
-  if (s.engine === "scummvm") {
-    // ScummVM-Spiele: nur Name und Art
+  if (s.engine === "scummvm" || s.engine === "devilutionx") {
+    // ScummVM-/Diablo-Spiele: nur Name und Art
     $$(".vorschlag > .zwei", d).forEach(x => x.classList.add("versteckt"));
     tempo.closest("label").classList.add("versteckt");
     $(".roehre-zeile", d).classList.add("versteckt");
@@ -625,7 +625,7 @@ async function bearbeiten(id, nachInstall) {
     const neu = { id: s.id, name: name.value.trim() || s.name, genre: genre.value, maus: $('[data-f=maus]', d).checked,
       parameter: $('[data-f=parameter]', d).value.trim() };
     if ((daten.cds || []).length > 1) neu.start_cd = +cdWahl.value;
-    if (s.engine !== "scummvm") neu.roehre = roehre.value;
+    if (s.engine !== "scummvm" && s.engine !== "devilutionx") neu.roehre = roehre.value;
     if (tempo.value) neu.tempo = tempo.value;
     if (!selStart.disabled) {
       const st = ausAuswahl(selStart, starts); if (st) neu.start = st.pfad;
@@ -653,7 +653,7 @@ async function bearbeiten(id, nachInstall) {
         } catch (e) { meldung("Cover", e.message, true); }
         return false; } }]),
     ...(nachInstall ? [{ text: "Nochmal installieren", aktion: () => { nochmalInstallieren(s); } }] : [{ text: "Entfernen", aktion: () => { entfernenFrage(s); } }]),
-    ...(kiDa && s.engine !== "scummvm" && !s.windows && (s.installer || s.start)
+    ...(kiDa && s.engine !== "scummvm" && s.engine !== "devilutionx" && !s.windows && (s.installer || s.start)
       ? [{ text: "🤖 KI installiert für mich", aktion: () => { kiInstallieren(s.id); } }] : []),
   ] });
 }

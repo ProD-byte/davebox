@@ -38,6 +38,12 @@ beides bekommt der Assistent automatisch dazu.
   Weiterspielen und Beenden. Bildschirmtastatur fürs Spiel: Gamepad Select + X. Notausgang, wenn ein Spiel hängt:
   F12 zwei Sekunden halten (Gamepad Select + Start). In Maus-Spielen: linker Stick = Mauszeiger, A = Klick,
   B = Rechtsklick. ScummVM-Menü (Speichern, Laden): Strg + F5.
+- Diablo und Hellfire (Windows-95-Spiele) laufen mit DevilutionX, nicht in DOSBox: einfach die Original-CD
+  (Abbild) oder den Spielordner hinzufügen – die Box erkennt DIABDAT.MPQ bzw. hellfire.mpq + hf*.mpq, kopiert
+  nur diese Dateien und spielt ohne Installation auf Deutsch. Diablo + Hellfire zusammen werden zwei Kacheln.
+  Hellfire allein braucht ein schon vorhandenes Diablo. Ein Sprachpaket de.mpq (z. B. deutsche Sprachausgabe
+  aus einem German Patch) wird mit übernommen. Menü im Spiel: Esc. Mehrspieler nur im Spiel selbst, nicht
+  über die LAN-Party der Box. Unter Windows lädt die Box DevilutionX beim ersten Diablo von GitHub.
 - CD/Diskette wechseln: Strg + F4 oder unten auf das CD-/Disketten-Symbol tippen und die Nummer wählen.
 
 ## Spiele hinzufügen
@@ -101,7 +107,8 @@ beides bekommt der Assistent automatisch dazu.
 
 - Jedes DOS-Spiel hat seine eigene Festplatte C: (Ordner auf der Box: Daten/laufwerke/<id>). Darin der
   Spielordner (z. B. C:\DOOM). Erweiterungen liegen im Ordner ihres Hauptspiels.
-- CD-Abbilder liegen unter Daten/cd, Handbücher unter Daten/handbuecher/<id>, ScummVM-Spiele unter Daten/scummvm.
+- CD-Abbilder liegen unter Daten/cd, Handbücher unter Daten/handbuecher/<id>, ScummVM-Spiele unter Daten/scummvm,
+  Diablo-Spieldaten unter Daten/devilutionx (Spielstände: Daten/spielstaende/<id>).
 - Spielstände liegen auf dem C: des Spiels und bleiben beim CD-Ersetzen erhalten. „Entfernen“ nimmt das Spiel
   nur aus der Liste – die Dateien (und Spielstände) bleiben, außer man hakt „auch alle Dateien löschen“ an.
 
