@@ -680,6 +680,12 @@ function musikAnpassen() {
   const still = zustand.laeuft || document.hidden || zustand.musikHier === false || !!document.querySelector(".video-gross") ||
     (typeof soundtrackSpielt === "function" && soundtrackSpielt()) || !!document.querySelector("#fern-ansicht") ||
     (zustand.lautstaerke !== undefined && zustand.lautstaerke <= 0);
+  // Retro-Internetradio gewaehlt und erreichbar? Dann das Radio, sonst die eingebaute Musik
+  const wahl = (zustand.einstellungen || {}).radio;
+  const sender = typeof radio !== "undefined" ? radio.aufloesen(wahl === undefined ? "zufall" : wahl) : "";
+  const mitRadio = !!sender && !radio.gestoert();
+  if (gewollt && !still && mitRadio) { musik.aus(); radio.an(sender); return; }
+  if (typeof radio !== "undefined") radio.aus();
   if (gewollt && !still) musik.an(); else musik.aus();
 }
 

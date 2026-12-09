@@ -703,7 +703,7 @@ TEMPO = {"langsam": "3000", "286": "8000", "386": "20000", "486": "60000", "pent
 # Roehrenmonitor-Look: Stufe -> Shader von DOSBox Staging
 ROEHRE = {"aus": "sharp", "echt": "crt-auto", "kraeftig": "crt/crt-hyllian:arcade-1080p"}
 EINSTELLUNGEN_DATEI = DATEN / "einstellungen.json"
-EINSTELLUNGEN_STANDARD = {"roehre": "echt", "sprache": "de", "rahmen": "auto", "musik": True, "favoriten": []}
+EINSTELLUNGEN_STANDARD = {"roehre": "echt", "sprache": "de", "rahmen": "auto", "musik": True, "radio": "zufall", "favoriten": []}
 # Erst Deutsch und Englisch; weitere Sprachen folgen (Texte suchen/uebersetzen koennen schon mehr)
 SPRACHEN = {"de": "Deutsch", "en": "English"}
 
@@ -731,6 +731,8 @@ def einstellungen_setzen(daten):
         e["rahmen"] = daten["rahmen"]     # Monitor-Gehaeuse um die Oberflaeche
     if isinstance(daten.get("musik"), bool):
         e["musik"] = daten["musik"]       # leise Chiptune-Musik auf dem Schreibtisch
+    if isinstance(daten.get("radio"), str) and re.fullmatch(r"[a-z0-9]{0,20}", daten["radio"]):
+        e["radio"] = daten["radio"]       # Retro-Internetradio ("zufall" = je Start ein Sender, "" = eingebaute Musik; Sender: web/radio.js)
     if isinstance(daten.get("favoriten"), list):   # gemerkte Suchen im Fenster „Spiele aus dem Internet“
         fav, gesehen = [], set()
         for f in daten["favoriten"][:40]:

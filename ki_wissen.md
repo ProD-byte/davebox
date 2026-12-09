@@ -24,7 +24,11 @@ beides bekommt der Assistent automatisch dazu.
 - Dave-Menü: Alle Spiele, Spiel hinzufügen (USB-Stick oder Ordner), Spiele aus dem Internet (Quellen links:
   ScummVM-Freeware, DOS-Spiele von Archive.org, DOS-Abandonware von MyAbandonware, Demoszene, überall auf
   Archive.org; findet MyAbandonware nichts, sucht die Box automatisch auf Archive.org weiter), Demoszene, LAN-Party, USB-Stick öffnen, Einstellungen, Über Dave Box, Neu starten, Ausschalten.
-- Einstellungen: Lautstärke (auch „leise Musik im Menü“), Bildschirm (Drehung, Touch kalibrieren), Röhren-Look
+- Musik auf dem Schreibtisch: Standard ist ein zufälliger Retro-Internetradiosender, bei jedem Start ein anderer
+  (SLAY Radio, Nectarine, CVGM, Kohina, Rainwave Chiptune). Unter Lautstärke → „Musik“ kann man einen
+  Lieblingssender fest wählen oder die eingebauten Chiptunes. Ohne Internet (oder wenn der Sender nicht
+  erreichbar ist) spielt automatisch die eingebaute Musik. In Spielen und Videos schweigt die Musik.
+- Einstellungen: Lautstärke (auch „leise Musik im Menü“ und Musik-Auswahl), Bildschirm (Drehung, Touch kalibrieren), Röhren-Look
   (scharf / Röhre / kräftig, Monitor-Gehäuse), WLAN, Bluetooth (Gamepads, Kopfhörer), Freunde-Netz (übers
   Internet mit Freunden spielen), Fernwartung (SSH), Cover suchen (für alle Spiele), Sprache (Deutsch/Englisch),
   Updates, KI-Helfer (Claude, ChatGPT oder Gemini anmelden), Über Dave Box, Ersteinrichtung wiederholen.

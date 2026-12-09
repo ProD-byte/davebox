@@ -1233,13 +1233,34 @@ function tonFenster() {
   const d = document.createElement("div");
   d.innerHTML = `<div class="regler"><img class="sym" src="${SYMBOLE.ton}" style="width:48px;height:48px">
     <input type="range" min="0" max="100" step="5"><span class="wert"></span></div>
-    <label class="musik-schalter"><input type="checkbox"> Leise Musik im Menü</label>`;
+    <label class="musik-schalter"><input type="checkbox"> Leise Musik im Menü</label>
+    <div class="musik-quelle"><span>Musik:</span><select></select></div>
+    <div class="musik-radio-info"></div>`;
   const r = $("input", d), w = $(".wert", d);
   const m = $(".musik-schalter input", d);
   m.checked = (zustand.einstellungen || {}).musik !== false;
   m.onchange = async () => {
     klang.schalter(m.checked);
     try { zustand.einstellungen = await api("/api/einstellungen", { musik: m.checked }); } catch (e) { /* egal */ }
+    if (typeof musikAnpassen === "function") musikAnpassen();
+  };
+  // Musikquelle: eingebaute Chiptunes oder ein Retro-Internetradio (web/radio.js)
+  const q = $(".musik-quelle select", d), qi = $(".musik-radio-info", d);
+  const qInfo = () => {
+    const k = typeof radio !== "undefined" ? radio.aufloesen(q.value) : "";
+    const s = k && RADIO_SENDER.find(x => x.k === k);
+    qi.textContent = !s ? "" : (q.value === "zufall" ? `Heute läuft „${s.name}“ (${s.info}). ` : "") +
+      "Internetradio – braucht Internet. Ohne Netz spielt die eingebaute Musik.";
+  };
+  q.add(new Option("📻 Zufälliger Retro-Sender (bei jedem Start)", "zufall"));
+  q.add(new Option("Eingebaute Chiptunes (ohne Internet)", ""));
+  (typeof RADIO_SENDER !== "undefined" ? RADIO_SENDER : []).forEach(s => q.add(new Option(`📻 ${s.name} – ${s.info}`, s.k)));
+  q.value = (zustand.einstellungen || {}).radio ?? "zufall";
+  qInfo();
+  q.onchange = async () => {
+    klang.klick(); qInfo();
+    try { zustand.einstellungen = await api("/api/einstellungen", { radio: q.value }); } catch (e) { /* egal */ }
+    if (q.value && !m.checked) { m.checked = true; m.onchange(); }
     if (typeof musikAnpassen === "function") musikAnpassen();
   };
   r.value = zustand.lautstaerke; w.textContent = zustand.lautstaerke + " %";

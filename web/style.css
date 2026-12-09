@@ -1409,3 +1409,9 @@ body.erst-modus #schreibtisch, body.erst-modus #leiste { visibility: hidden; }
 #dave-menue .m-text b { font-size: 21px; }
 #dave-menue .m-text small { font-size: 13.5px; margin-top: 1px; }
 #dave-menue hr { margin: 3px 8px; flex-shrink: 0; }
+
+/* Lautstaerke-Fenster: Musikquelle (eingebaut oder Retro-Internetradio) */
+.musik-schalter { display: flex; align-items: center; gap: 10px; font-size: 20px; margin-top: 6px; }
+.musik-quelle { display: flex; align-items: center; gap: 12px; font-size: 20px; margin-top: 12px; }
+.musik-quelle select { flex: 1; font-size: 19px; padding: 5px 8px; }
+.musik-radio-info { font-size: 15px; color: #6f6a5e; margin-top: 6px; min-height: 18px; }
