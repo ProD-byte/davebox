@@ -1425,3 +1425,9 @@ body.erst-modus #schreibtisch, body.erst-modus #leiste { visibility: hidden; }
   animation: radio-lauf 20s linear infinite; }
 @keyframes radio-lauf { from { transform: translate(var(--lauf-start, 380px), -50%); } to { transform: translate(var(--lauf-ende, -100%), -50%); } }
 #radio-lauf:hover { box-shadow: inset 0 0 12px rgba(0,0,0,.8), 0 0 0 2px var(--orange); }
+/* Lautstaerke-Fenster: eigener Regler fuer die Hintergrundmusik */
+.musik-regler { padding: 4px 0 6px; gap: 14px; }
+.musik-regler .musik-note { width: 48px; text-align: center; font-size: 34px; color: var(--orange); }
+.musik-regler .musik-name { font-size: 20px; font-weight: 700; width: 64px; }
+.musik-regler input { height: 30px; }
+.musik-regler .wert { font-size: 24px; }

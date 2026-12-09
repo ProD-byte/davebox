@@ -1233,6 +1233,8 @@ function tonFenster() {
   const d = document.createElement("div");
   d.innerHTML = `<div class="regler"><img class="sym" src="${SYMBOLE.ton}" style="width:48px;height:48px">
     <input type="range" min="0" max="100" step="5"><span class="wert"></span></div>
+    <div class="regler musik-regler"><span class="musik-note" title="Hintergrundmusik">♫</span>
+      <span class="musik-name">Musik</span><input type="range" min="0" max="100" step="5"><span class="wert"></span></div>
     <label class="musik-schalter"><input type="checkbox"> Leise Musik im Menü</label>
     <div class="musik-quelle"><span>Musik:</span><select></select></div>
     <div class="musik-radio-info"></div>`;
@@ -1262,6 +1264,22 @@ function tonFenster() {
     try { zustand.einstellungen = await api("/api/einstellungen", { radio: q.value }); } catch (e) { /* egal */ }
     if (q.value && !m.checked) { m.checked = true; m.onchange(); }
     if (typeof musikAnpassen === "function") musikAnpassen();
+  };
+  // eigener Regler nur fuer die Hintergrundmusik (eingebaut und Radio), unabhaengig von der Gesamtlautstaerke
+  const mr = $(".musik-regler input", d), mw = $(".musik-regler .wert", d);
+  const mWert = () => { const v = (zustand.einstellungen || {}).musik_lautstaerke; return typeof v === "number" ? v : 50; };
+  mr.value = mWert(); mw.textContent = mr.value + " %";
+  let mTimer;
+  mr.oninput = () => {
+    mw.textContent = mr.value + " %";
+    zustand.einstellungen = { ...(zustand.einstellungen || {}), musik_lautstaerke: +mr.value };
+    if (typeof musik !== "undefined") musik.regeln();
+    if (typeof radio !== "undefined") radio.regeln();
+    if (typeof musikAnpassen === "function") musikAnpassen();
+    clearTimeout(mTimer);
+    mTimer = setTimeout(async () => {
+      try { zustand.einstellungen = await api("/api/einstellungen", { musik_lautstaerke: +mr.value }); } catch (e) { /* egal */ }
+    }, 300);
   };
   r.value = zustand.lautstaerke; w.textContent = zustand.lautstaerke + " %";
   let timer;

@@ -20,7 +20,7 @@ const RADIO_SENDER = [
 ];
 
 const radio = (() => {
-  const LEISE = 0.28;                       // so leise wie die eingebaute Musik
+  const leise = () => Math.min(1, 0.28 * musikFaktor());   // so leise wie die eingebaute Musik, mal Musik-Regler
   let audio = null, sender = null, nr = 0, gestoertBis = 0, blende = null, versuche = 0;
 
   function sender_(k) { return RADIO_SENDER.find(s => s.k === k) || null; }
@@ -52,7 +52,7 @@ const radio = (() => {
     a.preload = "none"; a.volume = 0;
     let erledigt = false;                    // Fehler und abgelehntes play() kommen oft beide: nur einmal weiter
     const kaputt = () => { if (!erledigt && audio === a) { erledigt = true; naechste(); } };
-    a.onplaying = () => { versuche = 0; blenden(LEISE, 2500); };
+    a.onplaying = () => { versuche = 0; blenden(leise(), 2500); };
     a.onerror = kaputt;
     a.onstalled = () => setTimeout(() => { if (a.paused) kaputt(); }, 8000);
     a.src = s.urls[nr % s.urls.length];
@@ -79,7 +79,7 @@ const radio = (() => {
   /** Sender spielen (k = Kurzname). Laeuft er schon, passiert nichts. */
   function an(k) {
     if (k !== sender) { sender = k; nr = 0; versuche = 0; gestoertBis = 0; stoppen(); }
-    if (audio) { if (audio.volume < LEISE && !audio.paused) blenden(LEISE, 1500); return; }
+    if (audio) { if (audio.volume < leise() && !audio.paused) blenden(leise(), 1500); return; }
     starten();
   }
 
@@ -99,7 +99,10 @@ const radio = (() => {
   /** Einstellung -> Sender-Kurzname ("" = eingebaute Musik) */
   function aufloesen(wert) { return wert === "zufall" ? zufall : (sender_(wert) ? wert : ""); }
 
-  return { an, aus, gestoert, aufloesen, laeuft: () => !!audio && !audio.paused, sender: () => sender_(sender) };
+  /** Musik-Regler geaendert: sofort uebernehmen */
+  function regeln() { if (audio && !audio.paused) { clearInterval(blende); audio.volume = leise(); } }
+
+  return { an, aus, regeln, gestoert, aufloesen, laeuft: () => !!audio && !audio.paused, sender: () => sender_(sender) };
 })();
 
 

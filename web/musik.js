@@ -593,7 +593,8 @@ const musik = (() => {
     }
   }
 
-  const VOLL = 0.6, LEISE = 0.06;              // Lautstaerke des Musik-Busses / Tiefpunkt beim Ueberblenden
+  // Lautstaerke des Musik-Busses / Tiefpunkt beim Ueberblenden – mal dem eigenen Musik-Regler (Lautstaerke-Fenster)
+  const voll = () => 0.6 * musikFaktor(), leise = () => 0.06 * musikFaktor();
 
   function planer() {
     const ctx = klang.kontext();
@@ -602,8 +603,8 @@ const musik = (() => {
       const s = STUECKE[stueck], taktLaenge = 16 * 60 / s.bpm / 4;
       // Die letzten zwei Takte eines Stuecks sanft ausblenden …
       if (formPos === s.form.length - 1 && takt % 8 === 6) {
-        ausgang.gain.setValueAtTime(VOLL, naechste);
-        ausgang.gain.exponentialRampToValueAtTime(LEISE, naechste + 2 * taktLaenge);
+        ausgang.gain.setValueAtTime(voll(), naechste);
+        ausgang.gain.exponentialRampToValueAtTime(leise(), naechste + 2 * taktLaenge);
       }
       taktPlanen(ctx, naechste);
       naechste += taktLaenge;
@@ -615,8 +616,8 @@ const musik = (() => {
           stueck = (stueck + 1) % STUECKE.length;
           echo._verz.delayTime.setValueAtTime(0.75 * 60 / STUECKE[stueck].bpm, naechste);
           naechste += 0.25;                    // Echo und Flaechen des alten Stuecks klingen hinein
-          ausgang.gain.setValueAtTime(LEISE, naechste);
-          ausgang.gain.exponentialRampToValueAtTime(VOLL, naechste + 6);
+          ausgang.gain.setValueAtTime(leise(), naechste);
+          ausgang.gain.exponentialRampToValueAtTime(voll(), naechste + 6);
         }
       }
     }
@@ -628,7 +629,7 @@ const musik = (() => {
     if (!ausgang) bauen(ctx);
     ausgang.gain.cancelScheduledValues(ctx.currentTime);
     ausgang.gain.setValueAtTime(0.0001, ctx.currentTime);
-    ausgang.gain.exponentialRampToValueAtTime(VOLL, ctx.currentTime + 2);      // sanft einblenden
+    ausgang.gain.exponentialRampToValueAtTime(voll(), ctx.currentTime + 2);      // sanft einblenden
     echo._verz.delayTime.value = 0.75 * 60 / STUECKE[stueck].bpm;             // punktierte Achtel
     // Nur kurz unterbrochen (anderes Fenster, Video, Lautstaerke kurz auf 0)? Dann am Anfang
     // des Abschnitts weitermachen, statt das Stueck abzubrechen. Nach laengerer Pause: naechstes Stueck.
@@ -671,12 +672,26 @@ const musik = (() => {
   /** Zum Ausprobieren: ein bestimmtes Stueck starten (Nummer in STUECKE) */
   function spiele(nr) { aus(); pauseSeit = 0; takt = 0; formPos = 0; stueck =((nr % STUECKE.length) + STUECKE.length) % STUECKE.length; setTimeout(an, 900); }
 
-  return { an, aus, laeuft: () => laeuft, stueck: () => STUECKE[stueck].name, namen: () => STUECKE.map(x => x.name), pruefen, spiele };
+  /** Musik-Regler geaendert: sofort uebernehmen */
+  function regeln() {
+    const ctx = klang.kontext();
+    if (!laeuft || !ctx || !ausgang) return;
+    ausgang.gain.cancelScheduledValues(ctx.currentTime);
+    ausgang.gain.setValueAtTime(voll(), ctx.currentTime);
+  }
+
+  return { an, aus, regeln, laeuft: () => laeuft, stueck: () => STUECKE[stueck].name, namen: () => STUECKE.map(x => x.name), pruefen, spiele };
 })();
+
+/** Eigener Regler fuer die Hintergrundmusik (0–100, Standard 50 = wie bisher) -> Faktor 0…2 */
+function musikFaktor() {
+  const w = (zustand.einstellungen || {}).musik_lautstaerke;
+  return Math.max(0.0001, (typeof w === "number" ? w : 50) / 50);
+}
 
 /** Soll gerade Musik laufen? Wird regelmaessig und bei Aenderungen aufgerufen. */
 function musikAnpassen() {
-  const gewollt = (zustand.einstellungen || {}).musik !== false;
+  const gewollt = (zustand.einstellungen || {}).musik !== false && (zustand.einstellungen || {}).musik_lautstaerke !== 0;
   const still = zustand.laeuft || document.hidden || zustand.musikHier === false || !!document.querySelector(".video-gross") ||
     (typeof soundtrackSpielt === "function" && soundtrackSpielt()) || !!document.querySelector("#fern-ansicht") ||
     (zustand.lautstaerke !== undefined && zustand.lautstaerke <= 0);
