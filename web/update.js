@@ -27,7 +27,7 @@ async function updateKurz() {
 
 /* ---- Hinweis-Punkt: unaufdringlich zeigen, dass der Nutzer etwas tun kann ----
    Ein kleiner Punkt am Dave-Knopf, an "Einstellungen" und an der Kachel "Updates" – kein Fenster,
-   kein Ton. Der Server sieht alle 6 Stunden selbst bei GitHub nach; hier wird nur das Gemerkte
+   kein Ton. Der Server sieht jede Stunde selbst bei GitHub nach; hier wird nur das Gemerkte
    gelesen (pruefen=0, ohne Netz). Wer das Update-Fenster einmal geoeffnet hat, sieht den Punkt
    erst bei der naechsten Neuigkeit wieder. */
 const UPDATE_GESEHEN = "davebox-update-gesehen";

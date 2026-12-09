@@ -22,7 +22,7 @@ from pathlib import Path
 KANAELE = {"stabil": "main", "test": "test"}
 NR_DIENST = "davebox-nachruesten.service"
 NR_STARTER = Path("/usr/local/sbin/davebox-nachruesten")
-PRUEF_ABSTAND = 6 * 3600          # so oft im Hintergrund bei GitHub nachsehen
+PRUEF_ABSTAND = 3600              # so oft im Hintergrund bei GitHub nachsehen (stuendlich; GitHub-Grenze 60/h)
 WARTE_ABSTAND = 15 * 60           # so oft das Nachruesten erneut anstossen, solange es auf Internet wartet
 
 
