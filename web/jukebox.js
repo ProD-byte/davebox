@@ -117,7 +117,7 @@ async function jukeboxFenster() {
         <input class="jb-leiste" type="range" min="0" max="1000" value="0">
         <span class="jb-zeit">0:00 / –:––</span>
       </div>
-      <div class="jb-vis" title="Antippen: andere Ansicht"><span class="jb-vis-name kein-tr"></span>
+      <div class="jb-vis" title="Antippen: Vollbild"><button class="knopf jb-wahl" title="Visualisierung wählen">☰ <span class="kein-tr"></span> ▾</button>
         <button class="knopf jb-voll" title="Vollbild">⛶</button></div>
       <div class="jb-spuren"></div>
       <div class="jb-quelle kein-tr"></div>
@@ -206,11 +206,11 @@ async function jukeboxFenster() {
   const vis = $(".jb-vis", d);
   if (typeof jbVisLeinwand === "function") {
     const c = jbVisLeinwand(320, 90);
-    c._wechsel = () => { $(".jb-vis-name", d).textContent = jbVisAnsichtName(); };
+    c._wechsel = () => { $(".jb-wahl span", d).textContent = jbVisAnsichtName(); };
     c._wechsel();
     vis.prepend(c);
-    vis.onclick = e => { if (e.target.closest(".jb-voll")) return; klang.klick(); jbVisWechseln(1); };
-    $(".jb-voll", vis).onclick = () => { klang.klick(); jbVisVollbild(); };
+    $(".jb-wahl", vis).onclick = e => { e.stopPropagation(); klang.klick(); jbVisListe(vis); };
+    vis.onclick = e => { if (e.target.closest(".jb-auswahl")) return; klang.klick(); jbVisVollbild(); };
   } else vis.remove();
   const tick = () => jukeboxAnzeigen();
   a.addEventListener("timeupdate", tick); a.addEventListener("play", tick); a.addEventListener("pause", tick);

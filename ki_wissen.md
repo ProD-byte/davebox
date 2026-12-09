@@ -39,8 +39,9 @@ beides bekommt der Assistent automatisch dazu.
   Der Player spielt weiter, wenn das Fenster zu ist; der Lauftext in der Taskleiste zeigt Album und Titel
   (antippen öffnet den Player). Startet ein Spiel, hält er an; währenddessen schweigt die Hintergrundmusik.
   khinsider.com geht nicht (sperrt Programme mit einer Bot-Prüfung).
-  Visualisierung im Player wie beim DOS-Player Cubic Player: Spektrum-Balken, Oszilloskop, Plasma, Feuer.
-  Antippen der Anzeige wechselt die Ansicht, ⛶ zeigt sie im Vollbild (antippen oder Taste: zurück, ◀ ▶: andere Ansicht).
+  Visualisierung im Player (wie im DOS-Player Cubic Player und in Demos): Spektrum, Plasma, Feuer, Tunnel, Sternenfeld.
+  Der Knopf „☰ Name ▾“ links oben in der Anzeige öffnet die Liste zum Wählen. Antippen der Anzeige oder ⛶ = Vollbild;
+  dort ☰ oben rechts (oder Pfeil hoch/runter) = Liste, ◀ ▶ = nächste Ansicht, antippen oder andere Taste = zurück.
 - Taskleiste wie bei Windows: Unten steht alles, was offen ist – jedes Fenster, „DOS-Musik“ (solange der Player offen
   ist oder Musik läuft) und das laufende/pausierte Spiel. Antippen holt es nach vorne, das ✕ daneben beendet es
   (Fenster schließen, Musik aus, Spiel beenden nach Rückfrage).

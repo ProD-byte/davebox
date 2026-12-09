@@ -1,24 +1,37 @@
 /* ================================================================ Visualisierungen fuer „♫ DOS-Musik“
-   Wie im Cubic Player (DOS, 1994) und bei den Demos der Zeit – vier Ansichten, gerechnet in kleiner
-   VGA-Aufloesung und gross gezogen (pixelig wie damals, und leicht genug fuer den Pi):
+   Wie im Cubic Player (DOS, 1994) und bei den Demos der Zeit – die eindrucksvollsten Ansichten, gerechnet
+   in kleiner VGA-Aufloesung und gross gezogen (pixelig wie damals, und leicht genug fuer den Pi):
      balken  – Spektrum-Balken mit fallenden Spitzen (gruen/gelb/rot)
-     oszi    – Oszilloskop: Wellenform als leuchtende Linie mit Nachleuchten
      plasma  – Farbwabern der Demoszene, pulsiert mit dem Bass
      feuer   – der VGA-Feuereffekt, schlaegt bei Baessen hoch
+     tunnel  – der Demo-Tunnel mit Schachbrett, pulsiert im Takt
+     sterne  – Sternenfeld-Flug, schneller bei Baessen
+   Gewaehlt wird aus einer Liste (jbVisListe), im Player und im Vollbild.
    Die Klangdaten kommen ueber Web Audio (AnalyserNode). Internet-Musik reicht der Server durch
    (/api/jukebox/strom), sonst gaebe der Browser die Daten nicht frei. */
 "use strict";
 
-const JB_ANSICHTEN = [
-  { id: "balken", name: "Spektrum" },
-  { id: "oszi", name: "Oszilloskop" },
-  { id: "plasma", name: "Plasma" },
-  { id: "feuer", name: "Feuer" },
+/* Weitere Ansichten (eigene Datei) melden sich so an:
+     jbVisAnmelden({ id: "meine", name: "Meine", text: "kurze Beschreibung", zeichnen: (g, w, h, dt, c) => { … } })
+   g = 2D-Kontext, w/h = Leinwandgroesse (320×90 im Player, 320×200 im Vollbild), dt = Sekunden seit dem
+   letzten Bild, c = Leinwand (fuer eigene Puffer). Klangdaten: jbVis.freq / jbVis.welle, jbEnergie(von, bis). */
+const JB_ANSICHTEN = [                    // nur die eindrucksvollsten
+  { id: "balken", name: "Spektrum", text: "Balken wie im Cubic Player", zeichnen: (...x) => jbBalken(...x) },
+  { id: "plasma", name: "Plasma", text: "Farbwabern der Demoszene", zeichnen: (...x) => jbPlasma(...x) },
+  { id: "feuer", name: "Feuer", text: "VGA-Flammen im Takt", zeichnen: (...x) => jbFeuer(...x) },
+  { id: "tunnel", name: "Tunnel", text: "Flug durch den Demo-Tunnel", zeichnen: (...x) => jbTunnel(...x) },
+  { id: "sterne", name: "Sternenfeld", text: "Flug durchs All", zeichnen: (...x) => jbSterne(...x) },
 ];
+
+function jbVisAnmelden(a) {
+  if (!a || !a.id || typeof a.zeichnen !== "function" || JB_ANSICHTEN.some(x => x.id === a.id)) return;
+  JB_ANSICHTEN.push(a);
+  try { if (localStorage.getItem("davebox-jb-ansicht") === a.id) jbVis.ansicht = a.id; } catch (e) { }
+}
 
 const jbVis = {
   ctx: null, analyser: null, ausgang: null, freq: null, welle: null,
-  ansicht: (() => { try { return localStorage.getItem("davebox-jb-ansicht") || "balken"; } catch (e) { return "balken"; } })(),
+  ansicht: (() => { try { const a = localStorage.getItem("davebox-jb-ansicht"); return JB_ANSICHTEN.some(x => x.id === a) ? a : "balken"; } catch (e) { return "balken"; } })(),
   ziele: new Set(),           // sichtbare Leinwaende
   laeuft: false,
   zuletzt: 0,
@@ -57,6 +70,33 @@ function jbVisWechseln(schritt = 1) {
   jbVis.ziele.forEach(c => c._wechsel && c._wechsel());
 }
 
+/** Ansicht direkt waehlen */
+function jbVisSetzen(id) {
+  if (!JB_ANSICHTEN.some(a => a.id === id)) return;
+  jbVis.ansicht = id;
+  try { localStorage.setItem("davebox-jb-ansicht", id); } catch (e) { }
+  jbVis.ziele.forEach(c => c._wechsel && c._wechsel());
+}
+
+/** Auswahlliste der Ansichten ueber einem Behaelter (Player-Anzeige oder Vollbild); nochmal = zu */
+function jbVisListe(behaelter) {
+  const alt = $(".jb-auswahl", behaelter);
+  if (alt) { alt.remove(); return; }
+  const l = el(`<div class="jb-auswahl" role="listbox"><div class="jba-kopf">Visualisierung wählen</div></div>`);
+  JB_ANSICHTEN.forEach(a => {
+    const b = el(`<button class="knopf" role="option"><b></b><small></small></button>`);
+    $("b", b).textContent = a.name; $("small", b).textContent = a.text || "";
+    b.classList.toggle("an", a.id === jbVis.ansicht);
+    b.onclick = e => { e.stopPropagation(); klang.klick(); jbVisSetzen(a.id); l.remove(); };
+    l.appendChild(b);
+  });
+  l.addEventListener("pointerdown", e => e.stopPropagation());
+  l.addEventListener("click", e => e.stopPropagation());
+  behaelter.appendChild(l);
+  const erster = $(".knopf.an", l) || $(".knopf", l);
+  if (erster) erster.focus();
+}
+
 /** Leinwand anmelden (Fenster oder Vollbild); sie zeichnet, solange sie im Dokument ist */
 function jbVisLeinwand(breite, hoehe) {
   const c = document.createElement("canvas");
@@ -80,7 +120,7 @@ function jbVisSchleife(jetzt) {
   for (const c of jbVis.ziele) {
     if (!c.isConnected) continue;
     const g = c.getContext("2d");
-    ({ balken: jbBalken, oszi: jbOszi, plasma: jbPlasma, feuer: jbFeuer }[jbVis.ansicht] || jbBalken)(g, c.width, c.height, dt, c);
+    (JB_ANSICHTEN.find(a => a.id === jbVis.ansicht) || JB_ANSICHTEN[0]).zeichnen(g, c.width, c.height, dt, c);
   }
 }
 
@@ -121,30 +161,7 @@ function jbBalken(g, w, h, dt, c) {
   }
 }
 
-/* ---- 2. Oszilloskop ---- */
-function jbOszi(g, w, h) {
-  g.fillStyle = "rgba(0,12,4,0.35)"; g.fillRect(0, 0, w, h);      // Nachleuchten der Roehre
-  g.strokeStyle = "rgba(40,120,60,0.35)"; g.lineWidth = 1;
-  for (let x = 0; x <= w; x += w / 8) { g.beginPath(); g.moveTo(x + 0.5, 0); g.lineTo(x + 0.5, h); g.stroke(); }
-  for (let y = 0; y <= h; y += h / 4) { g.beginPath(); g.moveTo(0, y + 0.5); g.lineTo(w, y + 0.5); g.stroke(); }
-  const d = jbVis.welle;
-  if (!d) return;
-  let start = 0;                                      // an einem Nulldurchgang beginnen: das Bild steht still
-  for (let i = 1; i < d.length / 2; i++) if (d[i - 1] < 128 && d[i] >= 128) { start = i; break; }
-  const schritt = (d.length / 2) / w;
-  g.strokeStyle = "#7dff8a"; g.lineWidth = h >= 150 ? 2 : 1.5;
-  g.shadowColor = "#3dff5a"; g.shadowBlur = 6;
-  g.beginPath();
-  for (let x = 0; x < w; x++) {
-    const v = d[start + Math.floor(x * schritt)] / 128 - 1;
-    const y = h / 2 + v * h * 0.45;
-    x ? g.lineTo(x, y) : g.moveTo(x, y);
-  }
-  g.stroke();
-  g.shadowBlur = 0;
-}
-
-/* ---- 3. Plasma ---- */
+/* ---- 2. Plasma ---- */
 function jbPlasma(g, w, h, dt, c) {
   const pw = Math.ceil(w / 2), ph = Math.ceil(h / 2);
   if (!c._puffer || c._puffer.width !== pw) {
@@ -174,7 +191,7 @@ function jbPlasma(g, w, h, dt, c) {
   g.drawImage(c._puffer, 0, 0, w, h);
 }
 
-/* ---- 4. Feuer (VGA-Klassiker) ---- */
+/* ---- 3. Feuer (VGA-Klassiker) ---- */
 function jbFeuer(g, w, h, dt, c) {
   const fw = Math.ceil(w / 2), fh = Math.ceil(h / 2);
   if (!c._feuer || c._feuer.length !== fw * fh) {
@@ -207,31 +224,94 @@ function jbFeuer(g, w, h, dt, c) {
   g.drawImage(c._puffer, 0, 0, w, h);
 }
 
+/* ---- 5. Sternenfeld ---- */
+function jbSterne(g, w, h, dt, c) {
+  if (!c._sterne) c._sterne = Array.from({ length: 220 }, () => [Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random()]);
+  const bass = jbEnergie(0, 0.05), tempo = 0.12 + bass * 1.1;
+  g.fillStyle = "rgba(0,0,8,0.45)"; g.fillRect(0, 0, w, h);
+  for (const s of c._sterne) {
+    const z0 = s[2];
+    s[2] -= dt * tempo;
+    if (s[2] <= 0.02) { s[0] = Math.random() * 2 - 1; s[1] = Math.random() * 2 - 1; s[2] = 1; continue; }
+    const x = w / 2 + s[0] / s[2] * w / 2, y = h / 2 + s[1] / s[2] * h / 2;
+    const x0 = w / 2 + s[0] / z0 * w / 2, y0 = h / 2 + s[1] / z0 * h / 2;
+    if (x < 0 || x >= w || y < 0 || y >= h) { s[2] = 0; continue; }
+    const hell = Math.min(255, Math.round((1 - s[2]) * 300));
+    g.strokeStyle = `rgb(${hell},${hell},${Math.min(255, hell + 40)})`;
+    g.lineWidth = s[2] < 0.3 ? 2 : 1;
+    g.beginPath(); g.moveTo(x0, y0); g.lineTo(x, y); g.stroke();
+  }
+}
+
+/* ---- 4. Tunnel ---- */
+function jbTunnel(g, w, h, dt, c) {
+  const tw = Math.ceil(w / 2), th = Math.ceil(h / 2);
+  if (!c._tunnel || c._tunnel.w !== tw) {
+    const ab = new Float32Array(tw * th), wi = new Float32Array(tw * th);
+    for (let y = 0; y < th; y++) for (let x = 0; x < tw; x++) {
+      const dx = x - tw / 2, dy = (y - th / 2) * 1.6, d = Math.hypot(dx, dy) || 0.5;
+      ab[y * tw + x] = 24 * th / d;                    // Tiefe
+      wi[y * tw + x] = Math.atan2(dy, dx) / Math.PI;   // -1..1 rundherum
+    }
+    const puffer = document.createElement("canvas"); puffer.width = tw; puffer.height = th;
+    c._tunnel = { w: tw, ab, wi, puffer, bild: puffer.getContext("2d").createImageData(tw, th) };
+  }
+  const T = c._tunnel, bass = jbEnergie(0, 0.05), hoch = jbEnergie(0.2, 0.5);
+  c._tiefe = (c._tiefe || 0) + dt * (0.6 + bass * 3);
+  c._dreh = (c._dreh || 0) + dt * (0.08 + hoch * 0.5);
+  const p = T.bild.data;
+  for (let i = 0; i < T.ab.length; i++) {
+    const u = Math.floor(T.ab[i] / 8 + c._tiefe * 8), v = Math.floor((T.wi[i] + c._dreh) * 8);
+    const feld = (u ^ v) & 1, nebel = Math.min(1, 6 / T.ab[i] * 4);
+    const o = i * 4;
+    p[o] = (feld ? 40 + bass * 200 : 10) * nebel; p[o + 1] = (feld ? 90 : 30 + hoch * 120) * nebel; p[o + 2] = (feld ? 220 : 90) * nebel; p[o + 3] = 255;
+  }
+  T.puffer.getContext("2d").putImageData(T.bild, 0, 0);
+  g.imageSmoothingEnabled = false;
+  g.drawImage(T.puffer, 0, 0, w, h);
+}
+
 /* ---- Vollbild: Visualisierung ueber den ganzen Schirm, unten Album und Titel ----
    Antippen oder eine Taste schliesst; Pfeil links/rechts wechselt die Ansicht. */
 function jbVisVollbild() {
   if ($("#jb-vollbild")) return;
   const o = el(`<div id="jb-vollbild"><div class="jbv-titel kein-tr"></div>
-    <div class="jbv-hilfe">Antippen oder Taste: zurück  ·  ◀ ▶ andere Ansicht</div></div>`);
+    <button class="knopf jbv-wahl">☰ <span class="kein-tr"></span></button>
+    <div class="jbv-hilfe">Antippen oder Taste: zurück  ·  ◀ ▶ andere Ansicht  ·  ☰ Liste</div></div>`);
   const c = jbVisLeinwand(320, 200);
   o.prepend(c);
   const titel = $(".jbv-titel", o);
   const stand = () => {
     if (!o.isConnected) return clearInterval(uhr);
-    titel.textContent = (typeof jukeboxJetzt === "function" && jukeboxJetzt()) || "♫ DOS-Musik  ·  " + jbVisAnsichtName();
+    titel.textContent = (typeof jukeboxJetzt === "function" && jukeboxJetzt()) || "♫ DOS-Musik";
+    $(".jbv-wahl span", o).textContent = jbVisAnsichtName();
   };
   const uhr = setInterval(stand, 1000); stand();
   const zu = () => { o.remove(); removeEventListener("keydown", taste, true); clearInterval(uhr); };
   const taste = e => {
     if (["Shift", "Control", "Alt", "Meta"].includes(e.key)) return;
     e.preventDefault(); e.stopImmediatePropagation();
-    if (e.key === "ArrowRight" || e.key === "ArrowUp") return jbVisWechseln(1);
-    if (e.key === "ArrowLeft" || e.key === "ArrowDown") return jbVisWechseln(-1);
+    const liste = $(".jb-auswahl", o);
+    if (liste) {                                       // in der Liste: hoch/runter, Enter waehlt, sonst Liste zu
+      const k = $$(".knopf", liste), i = k.indexOf(document.activeElement);
+      if (e.key === "ArrowDown" || e.key === "ArrowRight") return k[(i + 1) % k.length].focus();
+      if (e.key === "ArrowUp" || e.key === "ArrowLeft") return k[(i - 1 + k.length) % k.length].focus();
+      if (e.key === "Enter" || e.key === " ") return document.activeElement.click();
+      return liste.remove();
+    }
+    if (e.key === "ArrowRight") return jbVisWechseln(1);
+    if (e.key === "ArrowLeft") return jbVisWechseln(-1);
+    if (e.key === "ArrowUp" || e.key === "ArrowDown" || e.key === "Enter") return jbVisListe(o);
     zu();
   };
   c._wechsel = stand;
   $("#buehne").appendChild(o);
-  setTimeout(() => { o.addEventListener("pointerdown", e => { e.preventDefault(); zu(); }); addEventListener("keydown", taste, true); }, 300);
+  $(".jbv-wahl", o).addEventListener("pointerdown", e => e.stopPropagation());
+  $(".jbv-wahl", o).onclick = e => { e.stopPropagation(); klang.klick(); jbVisListe(o); };
+  setTimeout(() => {
+    o.addEventListener("pointerdown", e => { e.preventDefault(); const l = $(".jb-auswahl", o); if (l) return l.remove(); zu(); });
+    addEventListener("keydown", taste, true);
+  }, 300);
 }
 
 (function jbVisStil() {
@@ -240,8 +320,19 @@ function jbVisVollbild() {
   .jb-vis { position:relative; height:96px; margin:0 0 8px; background:#000; flex:none; cursor:pointer;
     border:3px solid; border-color:var(--grau-dunkel) var(--grau-hell) var(--grau-hell) var(--grau-dunkel); }
   .jb-leinwand { width:100%; height:100%; display:block; image-rendering:pixelated; }
-  .jb-vis-name { position:absolute; left:6px; top:4px; font:13px/1 monospace; color:#7dff8a; opacity:.75; pointer-events:none; }
   .jb-vis .jb-voll { position:absolute; right:4px; top:4px; font-size:15px; padding:2px 8px; min-width:0; }
+  .jb-auswahl { position:absolute; z-index:5; right:6px; top:6px; display:flex; flex-direction:column; gap:3px; padding:8px;
+    background:var(--grau); border:3px solid; border-color:var(--grau-hell) var(--schwarz) var(--schwarz) var(--grau-hell);
+    box-shadow:6px 6px 0 rgba(0,0,0,.5); min-width:260px; cursor:default; }
+  .jb-auswahl .jba-kopf { font-weight:bold; font-size:16px; padding:2px 4px 6px; color:#222; }
+  .jb-auswahl .knopf { text-align:left; display:flex; flex-direction:column; align-items:flex-start; padding:6px 12px; }
+  .jb-auswahl .knopf b { font-size:18px; } .jb-auswahl .knopf small { font-size:13px; opacity:.7; font-weight:normal; }
+  .jb-auswahl .knopf.an { outline:2px solid #e8a33a; }
+  .jb-vis .jb-auswahl { top:auto; bottom:4px; left:4px; right:auto; }
+  .jb-vis .jb-wahl { position:absolute; left:4px; top:4px; font-size:14px; padding:2px 8px; min-width:0; }
+  #jb-vollbild .jbv-wahl { position:absolute; right:18px; top:16px; font-size:20px; padding:6px 14px; }
+  #jb-vollbild .jb-auswahl { top:70px; right:18px; min-width:340px; }
+  #jb-vollbild .jb-auswahl .knopf b { font-size:22px; }
   #jb-vollbild { position:absolute; inset:0; z-index:3500; background:#000; cursor:pointer; }
   #jb-vollbild .jb-leinwand { position:absolute; inset:0; }
   #jb-vollbild .jbv-titel { position:absolute; left:0; right:0; bottom:46px; text-align:center; font:bold 28px/1.2 monospace;
