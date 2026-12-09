@@ -8,7 +8,7 @@ let soundtrackAudio = null;
 
 /** Laeuft gerade ein Soundtrack? (fuer musikAnpassen) */
 function soundtrackSpielt() {
-  return !!(soundtrackAudio && !soundtrackAudio.paused);
+  return !!(soundtrackAudio && !soundtrackAudio.paused) || (typeof jukeboxSpielt === "function" && jukeboxSpielt());
 }
 
 function soundtrackZeit(sek) {

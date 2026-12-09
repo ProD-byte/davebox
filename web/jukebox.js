@@ -1,0 +1,231 @@
+/* ================================================================ „♫ DOS-Musik“ – Musik-Player
+   Spielemusik aus drei Quellen (Server: jukebox.py, /api/jukebox…):
+   - Internet: MS-DOS-Soundtracks von Zophar's Domain und Soundtracks auf Archive.org (gestreamt, nichts gespeichert)
+   - Meine Spiele: CD-Audiospuren der CD-Abbilder und Musikdateien in installierten Spielen
+   - Eigene Musik: Ordner <Daten>/musik (Unterordner = Alben)
+   Spielt weiter, wenn das Fenster zu ist (Lauftext in der Taskleiste); startet ein Spiel, haelt er an.
+   Waehrenddessen schweigt die Hintergrundmusik. */
+"use strict";
+
+const jukebox = { audio: null, album: null, nr: -1, quelle: "internet" };
+
+function jukeboxSpielt() { return !!(jukebox.audio && !jukebox.audio.paused); }
+
+/** Fuer den Lauftext: "♫ Album · Titel" oder null */
+function jukeboxJetzt() {
+  if (!jukeboxSpielt() || !jukebox.album) return null;
+  const sp = jukebox.album.spuren[jukebox.nr];
+  return `♫ ${jukebox.album.name}` + (sp ? `  ·  ${sp.name}` : "");
+}
+
+function jukeboxStil() {
+  if ($("#jukebox-stil")) return;
+  const st = document.createElement("style");
+  st.id = "jukebox-stil";
+  st.textContent = `
+  .jb { display:flex; gap:14px; height:440px; }
+  .jb-links { width:360px; flex:none; display:flex; flex-direction:column; gap:8px; min-height:0; }
+  .jb-reiter { display:flex; gap:4px; }
+  .jb-reiter .knopf { flex:1; font-size:15px; padding:6px 2px; white-space:nowrap; }
+  .jb-reiter .knopf.an { background:var(--petrol); color:#fff; }
+  .jb-suche { font-size:18px; padding:6px 10px; }
+  .jb-alben { flex:1; overflow:auto; display:flex; flex-direction:column; gap:2px; min-height:0; }
+  .jb-alben button { text-align:left; padding:7px 10px; font-size:17px; display:flex; gap:8px; align-items:center; }
+  .jb-alben button.an { outline:2px solid #e8a33a; font-weight:bold; }
+  .jb-alben img { width:28px; height:28px; object-fit:cover; flex:none; image-rendering:auto; }
+  .jb-alben .jb-zahl { margin-left:auto; opacity:.6; font-size:14px; }
+  .jb-hinweis { font-size:14px; opacity:.75; }
+  .jb-rechts { flex:1; display:flex; flex-direction:column; min-width:0; min-height:0; }
+  .jb-kopf { display:flex; gap:14px; align-items:center; margin-bottom:10px; }
+  .jb-cover { width:96px; height:96px; flex:none; background:#10160f; display:flex; align-items:center; justify-content:center;
+    font-size:46px; color:#ffb52e; border:3px solid; border-color:var(--grau-dunkel) var(--grau-hell) var(--grau-hell) var(--grau-dunkel); }
+  .jb-cover img { width:100%; height:100%; object-fit:cover; }
+  .jb-name { font-size:22px; font-weight:bold; }
+  .jb-unter { opacity:.7; font-size:15px; margin-top:2px; }
+  .jb-titel { font-size:17px; margin-top:6px; color:#b25c00; font-weight:bold; min-height:21px; }
+  .jb-steuer { display:flex; gap:8px; align-items:center; margin:4px 0 10px; }
+  .jb-steuer .knopf { min-width:52px; font-size:18px; }
+  .jb-steuer .knopf.an { background:var(--petrol); color:#fff; }
+  .jb-leiste { flex:1; accent-color:#e8a33a; }
+  .jb-zeit { min-width:96px; text-align:right; font-variant-numeric:tabular-nums; opacity:.8; }
+  .jb-spuren { flex:1; overflow:auto; display:flex; flex-direction:column; gap:2px; min-height:0; }
+  .jb-spuren button { text-align:left; padding:7px 12px; font-size:17px; }
+  .jb-spuren button.an { outline:2px solid #e8a33a; font-weight:bold; }
+  .jb-quelle { font-size:13px; opacity:.6; margin-top:6px; }`;
+  document.head.appendChild(st);
+}
+
+function jbZeit(sek) {
+  if (!isFinite(sek) || sek < 0) return "–:––";
+  sek = Math.round(sek);
+  return Math.floor(sek / 60) + ":" + String(sek % 60).padStart(2, "0");
+}
+
+function jukeboxAudio() {
+  if (jukebox.audio) return jukebox.audio;
+  const a = jukebox.audio = new Audio();
+  a.preload = "auto";
+  a.addEventListener("ended", () => jukeboxSpiele(jukebox.nr + 1, true));
+  a.addEventListener("error", () => { if (jukebox.album && a.src) setTimeout(() => jukeboxSpiele(jukebox.nr + 1, true), 1500); });
+  ["play", "pause"].forEach(e => a.addEventListener(e, () => { if (typeof musikAnpassen === "function") musikAnpassen(); }));
+  // startet ein Spiel, haelt die Musik an
+  setInterval(() => { if (zustand.laeuft && !a.paused) a.pause(); }, 1000);
+  return a;
+}
+
+/** Titel i des aktuellen Albums spielen (weiter = automatisch, am Ende aufhoeren) */
+function jukeboxSpiele(i, weiter) {
+  const al = jukebox.album;
+  if (!al || !al.spuren.length) return;
+  if (i >= al.spuren.length) { if (weiter) { jukebox.nr = -1; jukeboxAudio().pause(); jukeboxAnzeigen(); return; } i = 0; }
+  if (i < 0) i = 0;
+  jukebox.nr = i;
+  const a = jukeboxAudio();
+  a.volume = Math.min(1, 0.8 * (typeof musikFaktor === "function" ? Math.min(1.25, musikFaktor()) : 1));
+  a.src = al.spuren[i].url;
+  a.play().catch(() => { /* Browser will erst eine Eingabe – der Knopf startet dann */ });
+  jukeboxAnzeigen();
+}
+
+let jukeboxAnzeigen = () => {};
+
+async function jukeboxFenster() {
+  jukeboxStil();
+  const d = el(`<div class="jb">
+    <div class="jb-links">
+      <div class="jb-reiter">
+        <button class="knopf" data-q="internet" title="MS-DOS-Soundtracks von Zophar's Domain">🌐 Zophar</button>
+        <button class="knopf" data-q="archiv" title="Soundtracks auf Archive.org">🏛 Archive</button>
+        <button class="knopf" data-q="spiele" title="Musik deiner Spiele (CD-Spuren und Musikdateien)">💾 Spiele</button>
+        <button class="knopf" data-q="eigen" title="Eigene Musik (Ordner Daten/musik)">📁 Eigene</button>
+      </div>
+      <input class="jb-suche" type="search" placeholder="Suchen …">
+      <div class="jb-alben"></div>
+      <div class="jb-hinweis"></div>
+    </div>
+    <div class="jb-rechts">
+      <div class="jb-kopf"><div class="jb-cover">♫</div>
+        <div style="flex:1;min-width:0"><div class="jb-name kein-tr">DOS-Musik</div><div class="jb-unter kein-tr">Links ein Album wählen</div>
+          <div class="jb-titel kein-tr"></div></div></div>
+      <div class="jb-steuer">
+        <button class="knopf" data-k="zurueck" aria-label="Vorheriger Titel">⏮</button>
+        <button class="knopf haupt" data-k="spielen" aria-label="Abspielen">▶</button>
+        <button class="knopf" data-k="vor" aria-label="Nächster Titel">⏭</button>
+        <input class="jb-leiste" type="range" min="0" max="1000" value="0">
+        <span class="jb-zeit">0:00 / –:––</span>
+      </div>
+      <div class="jb-spuren"></div>
+      <div class="jb-quelle kein-tr"></div>
+    </div></div>`);
+  const alben = $(".jb-alben", d), spurenEl = $(".jb-spuren", d), suche = $(".jb-suche", d), hinweis = $(".jb-hinweis", d);
+  let liste = [], ziehen = false, gezeigt = null;     // gezeigt = Album rechts (kann ein anderes sein als das laufende)
+
+  async function quelleWaehlen(q) {
+    jukebox.quelle = q;
+    $$(".jb-reiter .knopf", d).forEach(b => b.classList.toggle("an", b.dataset.q === q));
+    alben.innerHTML = '<p class="pk-laden">Lade …</p>'; hinweis.textContent = "";
+    try {
+      const r = await api("/api/jukebox?quelle=" + q + (q === "archiv" && suche.value.trim() ? "&suche=" + encodeURIComponent(suche.value.trim()) : ""));
+      if (jukebox.quelle !== q) return;
+      liste = r.alben || [];
+      hinweis.textContent = {
+        internet: `${liste.length} MS-DOS-Soundtracks von Zophar's Domain – braucht Internet.`,
+        archiv: suche.value.trim() ? `${liste.length} Treffer auf Archive.org.` :
+          "Soundtracks auf Archive.org – oben suchen (z. B. „Monkey Island“). Braucht Internet.",
+        spiele: liste.length ? "CD-Musik und Musikdateien deiner Spiele." : "Keins deiner Spiele hat Musik als CD-Spur oder Musikdatei.",
+        eigen: liste.length ? `Eigene Musik aus ${r.ordner || "Daten/musik"}.` :
+          `Noch leer – MP3/OGG/FLAC-Dateien in den Ordner „${r.ordner || "Daten/musik"}“ legen (Unterordner = Alben).`,
+      }[q];
+    } catch (e) { liste = []; hinweis.textContent = e.message; }
+    zeichneAlben();
+  }
+
+  function zeichneAlben() {
+    const s = jukebox.quelle === "archiv" ? "" : suche.value.trim().toLowerCase();   // Archive sucht der Server
+    alben.innerHTML = "";
+    liste.filter(a => !s || a.name.toLowerCase().includes(s)).forEach(a => {
+      const b = el(`<button class="knopf"><span class="kein-tr"></span></button>`);
+      if (a.icon) { const img = new Image(); img.src = a.icon; img.alt = ""; b.prepend(img); }
+      $("span", b).textContent = a.name;
+      if (a.anzahl) b.insertAdjacentHTML("beforeend", `<span class="jb-zahl">${a.anzahl}</span>`);
+      b.classList.toggle("an", !!(gezeigt && gezeigt._q === jukebox.quelle && gezeigt._id === a.id));
+      b.onclick = () => { klang.klick(); albumZeigen(jukebox.quelle, a.id, true); };
+      alben.appendChild(b);
+    });
+  }
+
+  async function albumZeigen(q, id, starten) {
+    spurenEl.innerHTML = '<p class="pk-laden">Lade die Titel …</p>';
+    let al;
+    try { al = await api(`/api/jukebox/album?quelle=${q}&id=${encodeURIComponent(id)}`); }
+    catch (e) { spurenEl.innerHTML = '<p class="pk-leer"></p>'; $(".pk-leer", spurenEl).textContent = e.message; return; }
+    if (!d.isConnected) return;
+    al._q = q; al._id = id;
+    gezeigt = al;
+    if (starten) { jukebox.album = al; jukeboxSpiele(0); }
+    zeichneAlben(); zeichneAlbum();
+  }
+
+  function zeichneAlbum() {
+    const al = gezeigt;
+    if (!al) return;
+    $(".jb-name", d).textContent = al.name;
+    $(".jb-unter", d).textContent = al.unter || "";
+    const c = $(".jb-cover", d); c.textContent = "♫";
+    if (al.bild) { c.textContent = ""; const img = new Image(); img.src = al.bild; img.alt = ""; img.onerror = () => { c.textContent = "♫"; }; c.appendChild(img); }
+    $(".jb-quelle", d).textContent = al.quelle ? "Quelle: " + al.quelle : "";
+    spurenEl.innerHTML = "";
+    al.spuren.forEach((sp, i) => {
+      const b = el(`<button class="knopf kein-tr"></button>`);
+      b.textContent = `${i + 1}.  ${sp.name}`;
+      b.onclick = () => { klang.klick(); jukebox.album = al; jukeboxSpiele(i); };
+      spurenEl.appendChild(b);
+    });
+    if (!al.spuren.length) spurenEl.innerHTML = '<p class="pk-leer">In diesem Album sind keine Titel.</p>';
+    jukeboxAnzeigen();
+  }
+
+  jukeboxAnzeigen = () => {
+    if (!d.isConnected) return;
+    const a = jukebox.audio, laeuftHier = gezeigt && jukebox.album === gezeigt;
+    $('[data-k="spielen"]', d).textContent = a && !a.paused ? "⏸" : "▶";
+    const sp = jukebox.album && jukebox.album.spuren[jukebox.nr];
+    $(".jb-titel", d).textContent = sp ? (a && !a.paused ? "▶ " : "⏸ ") + sp.name + (laeuftHier ? "" : "  –  " + jukebox.album.name) : "";
+    [...spurenEl.children].forEach((b, j) => b.classList && b.classList.toggle("an", laeuftHier && j === jukebox.nr));
+    if (a) {
+      $(".jb-zeit", d).textContent = `${jbZeit(a.currentTime || 0)} / ${jbZeit(a.duration)}`;
+      if (!ziehen && isFinite(a.duration) && a.duration) $(".jb-leiste", d).value = Math.round(1000 * a.currentTime / a.duration);
+    }
+  };
+  const a = jukeboxAudio();
+  const tick = () => jukeboxAnzeigen();
+  a.addEventListener("timeupdate", tick); a.addEventListener("play", tick); a.addEventListener("pause", tick);
+
+  $('[data-k="spielen"]', d).onclick = () => {
+    if (!jukebox.album || jukebox.nr < 0) { if (gezeigt) { jukebox.album = gezeigt; jukeboxSpiele(0); } return; }
+    if (a.paused) a.play().catch(() => {}); else a.pause();
+  };
+  $('[data-k="zurueck"]', d).onclick = () => { if (a.currentTime > 3 || jukebox.nr <= 0) a.currentTime = 0; else jukeboxSpiele(jukebox.nr - 1); };
+  $('[data-k="vor"]', d).onclick = () => jukeboxSpiele(jukebox.nr + 1);
+  const leiste = $(".jb-leiste", d);
+  leiste.addEventListener("input", () => { ziehen = true; });
+  leiste.addEventListener("change", () => { ziehen = false; if (isFinite(a.duration) && a.duration) a.currentTime = a.duration * leiste.value / 1000; });
+  $$(".jb-reiter .knopf", d).forEach(b => b.onclick = () => { klang.klick(); suche.value = ""; quelleWaehlen(b.dataset.q); });
+  let sucheTimer;
+  suche.addEventListener("input", () => {
+    if (jukebox.quelle !== "archiv") return zeichneAlben();
+    clearTimeout(sucheTimer); sucheTimer = setTimeout(() => quelleWaehlen("archiv"), 600);
+  });
+
+  fenster({
+    titel: "♫ DOS-Musik", inhalt: d, breite: 1100, id: "jukebox",
+    knoepfe: [
+      { text: "⏹ Stopp", aktion: () => { a.pause(); jukebox.nr = -1; jukeboxAnzeigen(); return false; } },
+      { text: "Schließen", haupt: true }],
+    beimSchliessen: () => { a.removeEventListener("timeupdate", tick); a.removeEventListener("play", tick); a.removeEventListener("pause", tick); },
+  });
+  if (jukebox.album) { gezeigt = jukebox.album; jukebox.quelle = jukebox.album._q || jukebox.quelle; zeichneAlbum(); }
+  quelleWaehlen(jukebox.quelle);
+}
+
+MENUE_AKTIONEN.musik = () => jukeboxFenster();

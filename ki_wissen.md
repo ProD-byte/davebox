@@ -32,6 +32,13 @@ beides bekommt der Assistent automatisch dazu.
   antippen öffnet die Lautstärke mit der Senderwahl.
   Die Hintergrundmusik hat im Lautstärke-Fenster einen eigenen Regler „♫ Musik“ (gilt für Radio und eingebaute
   Musik, unabhängig von der Gesamtlautstärke; 0 % = Musik aus).
+- DOS-Musik (Dave-Menü → „DOS-Musik“): Musik-Player für Spielemusik mit vier Reitern:
+  🌐 Zophar (MS-DOS-Soundtracks von Zophar's Domain), 🏛 Archive (Soundtracks auf Archive.org, Suchfeld sucht
+  dort), 💾 Spiele (CD-Audiospuren der CD-Abbilder und Musikdateien in installierten Spielen),
+  📁 Eigene (MP3/OGG/FLAC im Ordner Daten/musik, Unterordner = Alben). Internet-Musik wird nur gestreamt.
+  Der Player spielt weiter, wenn das Fenster zu ist; der Lauftext in der Taskleiste zeigt Album und Titel
+  (antippen öffnet den Player). Startet ein Spiel, hält er an; währenddessen schweigt die Hintergrundmusik.
+  khinsider.com geht nicht (sperrt Programme mit einer Bot-Prüfung).
 - Einstellungen: Lautstärke (auch „leise Musik im Menü“ und Musik-Auswahl), Bildschirm (Drehung, Touch kalibrieren), Röhren-Look
   (scharf / Röhre / kräftig, Monitor-Gehäuse), WLAN, Bluetooth (Gamepads, Kopfhörer), Freunde-Netz (übers
   Internet mit Freunden spielen), Fernwartung (SSH), Cover suchen (für alle Spiele), Sprache (Deutsch/Englisch),

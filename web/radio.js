@@ -120,12 +120,19 @@ const radioLauf = (() => {
   function zeigen() {
     const b = $("#radio-lauf");
     if (!b) return;
-    const s = radio.laeuft() && radio.sender();
-    b.classList.toggle("versteckt", !s);
+    // DOS-Musik-Player laeuft? Dann zeigt der Lauftext dessen Titel
+    const jb = typeof jukeboxJetzt === "function" ? jukeboxJetzt() : null;
+    const s = !jb && radio.laeuft() && radio.sender();
+    b.classList.toggle("versteckt", !s && !jb);
+    if (jb) { setzen(jb); return; }
     if (!s) return;
     if (fuer !== s.k) { titel = ""; fuer = s.k; holtSeit = 0; }
     if (Date.now() - holtSeit > 20000) holen(s.k);
-    const neu = `📻 ${s.name}` + (titel ? `  ·  ♪ ${titel}` : `  ·  ${s.info}`);
+    setzen(`📻 ${s.name}` + (titel ? `  ·  ♪ ${titel}` : `  ·  ${s.info}`));
+  }
+
+  function setzen(neu) {
+    const b = $("#radio-lauf");
     if (neu === text) return;
     text = neu;
     const band = $(".radio-band", b);
@@ -143,7 +150,7 @@ const radioLauf = (() => {
   setInterval(zeigen, 1000);
   document.addEventListener("DOMContentLoaded", () => {
     const b = $("#radio-lauf");
-    if (b) b.onclick = () => { klang.klick(); tonFenster(); };
+    if (b) b.onclick = () => { klang.klick(); if (typeof jukeboxJetzt === "function" && jukeboxJetzt()) jukeboxFenster(); else tonFenster(); };
   });
   return { zeigen };
 })();

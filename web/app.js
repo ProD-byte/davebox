@@ -703,7 +703,7 @@ function menueSchliessen() {
   $("#dave-knopf").classList.remove("gedrueckt");
 }
 
-const MENUE_SYMBOLE = { neu: "plus", archiv: "welt", alle: "spiele", usb: "usb", sdkarte: "diskette", einstellungen: "zahnrad",
+const MENUE_SYMBOLE = { neu: "plus", archiv: "welt", alle: "spiele", usb: "usb", sdkarte: "diskette", musik: "cd", einstellungen: "zahnrad",
                         ueber: "info", neustart: "neu", aus: "aus" };
 function menueSymbole() {
   $$("#dave-menue button").forEach(b => {

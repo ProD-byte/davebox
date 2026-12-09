@@ -44,6 +44,7 @@ import mya
 import diablo
 import classicreload
 import radio_titel
+import jukebox
 import soundtrack
 import koppeln
 import fernsteuern
@@ -4574,6 +4575,89 @@ def mehr_info(sid):
         return aus
 
 
+# ---- DOS-Musik-Player (web/jukebox.js): Internet (Zophar), Musik der eigenen Spiele, eigene Musik
+MUSIK_ORDNER = DATEN / "musik"
+_JUKEBOX_SPIELE = {"zeit": 0, "alben": []}
+
+
+def _jukebox_spiel_ordner(s):
+    if s.get("c_ordner") and s.get("status") != "installieren":
+        return c_wurzel(s)
+    if s.get("engine") == "scummvm" and s.get("s_ordner"):
+        return SCUMMVM_SPIELE / s["s_ordner"]
+    return None
+
+
+def _jukebox_spiel(s):
+    """Musik eines Spiels -> Liste {name, url}: CD-Audiospuren und Musikdateien im Spielordner."""
+    spuren = []
+    cds = [CD_ORDNER / c for c in s.get("cds") or []]
+    try:
+        cd_spuren = soundtrack.liste(cds)
+    except Exception:
+        cd_spuren = []
+    mehrere = len({x["cd"] for x in cd_spuren}) > 1
+    for i, sp in enumerate(cd_spuren):
+        spuren.append({"name": f"CD-Titel {i + 1}" + (f" (CD {sp['cd'] + 1})" if mehrere else ""),
+                       "url": f"/api/soundtrack/spur?id={quote(s['id'])}&cd={sp['cd']}&nr={sp['nr']}"})
+    ordner = _jukebox_spiel_ordner(s)
+    if ordner and ordner.is_dir():
+        for p in jukebox.musik_dateien(ordner)[:200]:
+            rel = str(p.relative_to(ordner)).replace("\\", "/")
+            spuren.append({"name": jukebox._name(p.name), "url": jukebox.datei_url("spiele", s["id"], rel)})
+    return spuren
+
+
+def jukebox_alben(quelle, suche=""):
+    if quelle == "internet":
+        return {"alben": jukebox.internet_alben(_hole, COVER)}
+    if quelle == "archiv":
+        return {"alben": jukebox.archiv_alben(_hole, suche)}
+    if quelle == "eigen":
+        MUSIK_ORDNER.mkdir(parents=True, exist_ok=True)
+        return {"alben": jukebox.eigene_alben(MUSIK_ORDNER), "ordner": str(MUSIK_ORDNER)}
+    if quelle == "spiele":
+        if time.time() - _JUKEBOX_SPIELE["zeit"] > 60:
+            alben = []
+            for s in lade_spiele():
+                if s.get("pseudo"):
+                    continue
+                n = len(_jukebox_spiel(s))
+                if n:
+                    alben.append({"id": s["id"], "name": s["name"], "anzahl": n,
+                                  "icon": s.get("icon")})
+            _JUKEBOX_SPIELE.update(zeit=time.time(), alben=sorted(alben, key=lambda x: x["name"].lower()))
+        return {"alben": _JUKEBOX_SPIELE["alben"]}
+    raise ValueError("Unbekannte Quelle.")
+
+
+def jukebox_album(quelle, aid):
+    if quelle == "internet":
+        return jukebox.internet_album(_hole, COVER, aid)
+    if quelle == "archiv":
+        return jukebox.archiv_album(_hole, aid)
+    if quelle == "eigen":
+        a = jukebox.eigenes_album(MUSIK_ORDNER, aid)
+        a["spuren"] = [{"name": x["name"], "url": jukebox.datei_url("eigen", aid, x["rel"])} for x in a["spuren"]]
+        return a
+    if quelle == "spiele":
+        s = next((x for x in lade_spiele() if x["id"] == aid), None)
+        if not s:
+            raise ValueError("Spiel nicht gefunden.")
+        return {"name": s["name"], "unter": "Musik aus dem Spiel", "spuren": _jukebox_spiel(s)}
+    raise ValueError("Unbekannte Quelle.")
+
+
+def jukebox_datei_pfad(quelle, aid, rel):
+    if quelle == "eigen":
+        return jukebox.sicherer_pfad(MUSIK_ORDNER, rel)
+    if quelle == "spiele":
+        s = next((x for x in lade_spiele() if x["id"] == aid), None)
+        o = s and _jukebox_spiel_ordner(s)
+        return jukebox.sicherer_pfad(o, rel) if o else None
+    return None
+
+
 # Sprachzusaetze aus Archive.org-Titeln ("Warcraft II Deutsch", "Doom (German)", "[DE]") – mit ihnen
 # findet weder LaunchBox noch Wikipedia oder YouTube das Spiel
 SPRACH_ZUSATZ = re.compile(r"[\s\-–_,]*[(\[]?\b(deutsche version|deutsch|german version|german|ger|dt\.?|de|"
@@ -5810,6 +5894,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self.antwort(BT.geraete(q.get("suchen") == "1"))
             if url.path == "/api/spielinfo":
                 return self.antwort(spiel_info(q.get("id", ""), neu=q.get("neu") == "1"))
+            if url.path == "/api/jukebox":
+                return self.antwort(jukebox_alben(q.get("quelle", ""), q.get("suche", "")))
+            if url.path == "/api/jukebox/album":
+                return self.antwort(jukebox_album(q.get("quelle", ""), q.get("id", "")))
+            if url.path == "/api/jukebox/datei":
+                pfad = jukebox_datei_pfad(q.get("quelle", ""), q.get("id", ""), q.get("pfad", ""))
+                if not pfad:
+                    return self.antwort({"fehler": "Datei nicht gefunden."}, 404)
+                return jukebox.senden(self, pfad)
             if url.path == "/api/radio/titel":
                 return self.antwort(radio_titel.titel(q.get("sender", "")))
             if url.path == "/api/spielinfo/mehr":
