@@ -1,0 +1,16 @@
+{
+ "hinweis": "Eigene Spiele und Demos fuer den Reiter „Dave Box“ unter „Spiele aus dem Internet“. Die Boxen holen diese Liste von GitHub (main). Jeder Eintrag laedt <datei> aus dem neuesten Release von <repo>.",
+ "spiele": [
+  {
+   "kurz": "merle",
+   "titel": "Merles Winterflitzer",
+   "jahr": "2026",
+   "art": "spiel",
+   "text": "Wintermärchen für Kinder: Schlittschuh, Schlitten und Bob in 3D, Rätselhütten mit Pino, der Weihnachtsmann – mit Sprache.",
+   "repo": "ProD-byte/merles-winterflitzer",
+   "datei": "MERLE.ZIP",
+   "groesse": 9099297,
+   "bild": "https://raw.githubusercontent.com/ProD-byte/davebox/main/eigene/merle.png"
+  }
+ ]
+}

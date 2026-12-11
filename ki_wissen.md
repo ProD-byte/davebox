@@ -22,7 +22,7 @@ beides bekommt der Assistent automatisch dazu.
 - Unten die Leiste: links der Dave-Knopf (Menü), daneben der KI-Knopf (nur mit eingerichteter KI), die laufende Aufgabe;
   rechts USB-Stick, Diskette, CD (nur wenn gebraucht), Bluetooth, WLAN, Lautstärke, Uhr.
 - Dave-Menü: Alle Spiele, Spiel hinzufügen (USB-Stick oder Ordner), Spiele aus dem Internet (Quellen links:
-  ScummVM-Freeware, DOS-Spiele von Archive.org, DOS-Abandonware von MyAbandonware, Demoszene, überall auf
+  „Dave Box“ (eigene Spiele und Demos von Dave), ScummVM-Freeware, DOS-Spiele von Archive.org, DOS-Abandonware von MyAbandonware, Demoszene, überall auf
   Archive.org; findet MyAbandonware nichts, sucht die Box automatisch auf Archive.org weiter); darunter in Gruppen
   „Sehen & Hören“ (Demoszene, DOS-Musik), „Mit Freunden“ (LAN-Party, Nachrichten, Sprechfunk, Freunde schauen zu)
   und „Dave Box“ (USB-Stick öffnen, Einstellungen; in der Windows-App auch Auf SD-Karte schreiben und Fernsteuern).
@@ -154,6 +154,12 @@ beides bekommt der Assistent automatisch dazu.
 - Aus dem Internet: Dave-Menü → Spiele aus dem Internet, links die Quelle wählen, suchen, „Laden & hinzufügen“.
   Downloads laufen im Hintergrund als Kachel mit Balken weiter, auch nach einem Neustart. Kopien von
   Originalspielen ohne eigene Lizenz zu laden ist illegal – Freeware/Shareware ist erlaubt.
+- Reiter „Dave Box“ (ganz oben bei Spiele aus dem Internet): Spiele und Demos, die Dave selbst für die Dave Box
+  gemacht hat, z. B. „Merles Winterflitzer“ (Wintermärchen-Spiel für Kinder). Zeigt gleich alle, völlig legal,
+  lädt immer die neueste Fassung von GitHub. Die Liste holt die Box selbst aus dem Netz – neue Spiele erscheinen
+  ohne App-Update. Diese Downloads bringen Front-Cover, Rückseite, Beschreibung, Bildschirmfotos, Anleitung und
+  ggf. Lösung mit; die Box legt sie beim Hinzufügen automatisch ab (Kachel in der Gruppe „Dave Box“, Info-Fenster,
+  Handbücher). Im Netz wird für diese Spiele kein Cover gesucht.
 - Favoriten im Internet-Fenster: Suchwort eintippen und den Stern ☆ neben „Suchen“ drücken – die Suche
   (Wort + Quelle) steht dann links unter „★ Favoriten“ (unter Demoszene/Überall suchen). Anklicken sucht sofort
   wieder; ✖ rechts am Eintrag oder nochmal ★ drücken nimmt sie heraus. Bleibt auch nach einem Neustart.

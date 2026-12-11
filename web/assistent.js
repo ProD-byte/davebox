@@ -761,6 +761,7 @@ function entfernenFrage(s) {
 
 // Quellen im Fenster "Spiele aus dem Internet" (links, nach Anbieter gruppiert)
 const QUELLEN = [
+  { k: "davebox", sym: "spiele", t: "Dave Box", u: "eigene Spiele & Demos" },
   { k: "scummvm", sym: "spiele", t: "Freeware-Spiele", u: "ScummVM · legal" },
   { k: "spiele", sym: "diskette", t: "DOS-Spiele", u: "Archive.org" },
   { k: "mya", sym: "diskette", t: "DOS-Abandonware", u: "MyAbandonware" },
@@ -772,7 +773,9 @@ const QUELLE_NAME = { ...Object.fromEntries(QUELLEN.map(q => [q.k, q.t])), alle:
 const DATEI_HINWEIS = { roh: "Rohdaten (KryoFlux) – meist nicht nötig", neben: "Cover/Fotos – kein Spiel", abbild: "Disketten-/CD-Abbilder", zusatz: "Zusatz (Musik/Sprache) – zum Spiel dazu", deutsch: "Deutsch" };
 const istSv = id => String(id || "").startsWith("svfrei-");
 const istMya = id => String(id || "").startsWith("mya-");
-const quelleName = id => istSv(id) ? "scummvm.org" : istMya(id) ? "MyAbandonware" : "Archive.org";
+const istDave = id => String(id || "").startsWith("dave-");
+const quelleName = id => istSv(id) ? "scummvm.org" : istMya(id) ? "MyAbandonware" : istDave(id) ? "GitHub (Dave Box)" : "Archive.org";
+const ALLE_ZEIGEN = new Set(["scummvm", "davebox"]);   // diese Quellen zeigen gleich alles, ohne Suchwort
 
 const RECHTSTEXT = "Auf archive.org liegen auch Kopien von Originalspielen. Solche Kopien herunterzuladen ist ohne eigene Lizenz illegal. " +
   "Erlaubt sind z.B. Shareware, Freeware und Demos. Die Dave Box zeigt nur, was archive.org anbietet – was du herunterlädst, verantwortest du selbst.";
@@ -852,7 +855,7 @@ function archivFenster(start) {
   }
   favKnopf.onclick = () => {
     const text = ein.value.trim();
-    if (!text && sammlung !== "scummvm") { ein.placeholder = "Erst ein Suchwort eintippen, dann ☆ drücken"; ein.focus(); return; }
+    if (!text && !ALLE_ZEIGEN.has(sammlung)) { ein.placeholder = "Erst ein Suchwort eintippen, dann ☆ drücken"; ein.focus(); return; }
     klang.klick();
     const i = favIndex();
     favSpeichern(i >= 0 ? favoriten.filter((_, j) => j !== i) : [...favoriten, { text, sammlung }]);
@@ -864,7 +867,7 @@ function archivFenster(start) {
     QUELLEN.forEach(q => {
       const b = el(`<button class="netz-quelle"><img class="sym"><span><b></b><small></small></span></button>`);
       b.classList.toggle("aktiv", q.k === sammlung);
-      b.classList.toggle("frei", q.k === "scummvm");
+      b.classList.toggle("frei", ALLE_ZEIGEN.has(q.k));
       $("img", b).src = SYMBOLE[q.sym]; $("b", b).textContent = q.t; $("small", b).textContent = q.u;
       b.onclick = () => { if (q.k === sammlung) return; klang.klick(); sammlung = q.k; localStorage.setItem("davebox-quelle", q.k); reiter(); zeigeQuelle(); };
       r.appendChild(b);
@@ -889,16 +892,17 @@ function archivFenster(start) {
       $(".netz-fav.aktiv", r)?.scrollIntoView({ block: "nearest" });
     }
     favMalen();
-    const frei = sammlung === "scummvm";
+    const frei = ALLE_ZEIGEN.has(sammlung);
     $(".netz-titel", d).textContent = QUELLE_NAME[sammlung];
-    recht.textContent = frei ? "✔ Von den Herstellern verschenkt – völlig legal." : "⚠ Ohne eigene Lizenz erlaubt: Freeware, Shareware und Demos.";
+    recht.textContent = sammlung === "davebox" ? "✔ Selbst gemacht für die Dave Box – frei zum Spielen. Lädt immer die neueste Fassung von GitHub."
+      : frei ? "✔ Von den Herstellern verschenkt – völlig legal." : "⚠ Ohne eigene Lizenz erlaubt: Freeware, Shareware und Demos.";
     recht.classList.toggle("gruen", frei);
-    ein.placeholder = frei ? "Filtern, z.B. Steel Sky (leer = alle)" : sammlung === "demoszene" ? "Demo oder Gruppe, z.B. Second Reality" : "Spiel suchen, z.B. Lemmings";
+    ein.placeholder = sammlung === "davebox" ? "Filtern (leer = alle)" : frei ? "Filtern, z.B. Steel Sky (leer = alle)" : sammlung === "demoszene" ? "Demo oder Gruppe, z.B. Second Reality" : "Spiel suchen, z.B. Lemmings";
   }
 
   function zeigeQuelle() {
     // Freeware: gleich alle zeigen; sonst gibt es schon ein Suchwort -> neu suchen
-    if (sammlung === "scummvm" || ein.value.trim()) return suchen();
+    if (ALLE_ZEIGEN.has(sammlung) || ein.value.trim()) return suchen();
     auswahl = null; kLaden.disabled = true; anzahlFeld.textContent = "";
     leer("Tippe oben einen Namen ein und drücke Enter.", "welt");
     // zuletzt gesuchtes Wort als Vorschlag (bleibt gespeichert, auch nach Neustart)
@@ -942,10 +946,11 @@ function archivFenster(start) {
       img.src = t.bild; img.onerror = () => { img.src = SYMBOLE[t.demo ? "ton" : "spiele"]; img.classList.add("ersatz"); };
       $(".nk-titel", b).textContent = t.titel;
       $(".nk-voll", b).textContent = t.titel;
+      if (t.text) b.title = t.titel + "\n" + t.text;
       $(".nk-neben", b).textContent = [t.jahr, t.quelle === "scummvm" ? (t.gruppe.includes("Deutsch") ? "auch auf Deutsch" : "") : t.gruppe,
         t.art && t.art !== "software" ? ({ texts: "Text/Buch", movies: "Film", audio: "Ton", image: "Bilder", data: "Daten" }[t.art] || t.art) : "",
         t.downloads ? t.downloads.toLocaleString("de-DE") + "× geladen" : ""].filter(Boolean).join(" · ");
-      b.title = t.titel;
+      if (!t.text) b.title = t.titel;
       b.onclick = () => { klang.wahl(); $$(".netz-kachel", liste).forEach(x => x.classList.remove("gewaehlt")); b.classList.add("gewaehlt"); auswahl = t; kLaden.disabled = false; };
       b.ondblclick = () => t.demo ? demoAusArchiv(t) : archivDateiWahl(t);
       liste.appendChild(b);

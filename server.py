@@ -43,6 +43,7 @@ import ki_installieren
 import ki_chat
 import handbuch
 import scummvm_frei
+import eigene as eigene_quelle
 import mya
 import diablo
 import classicreload
@@ -786,9 +787,9 @@ def einstellungen_setzen(daten):
             if not isinstance(f, dict):
                 continue
             text, sml = str(f.get("text") or "").strip()[:80], str(f.get("sammlung") or "")
-            if sml not in ("scummvm", "spiele", "mya", "demoszene", "software", "alle", "archiv") or (sml, text.lower()) in gesehen:
+            if sml not in ("davebox", "scummvm", "spiele", "mya", "demoszene", "software", "alle", "archiv") or (sml, text.lower()) in gesehen:
                 continue
-            if not text and sml != "scummvm":
+            if not text and sml not in ("scummvm", "davebox"):
                 continue
             gesehen.add((sml, text.lower()))
             fav.append({"text": text, "sammlung": sml})
@@ -2601,6 +2602,83 @@ def analyse_starten(qid, relativ):
     return Aufgabe("Spiel prüfen", arbeit)
 
 
+DAVE_PAKET_BILD = (".png", ".jpg", ".jpeg")
+
+
+def dave_paket_uebernehmen(r, sid, eintrag):
+    """Eigene Spiele/Demos (Reiter „Dave Box“) bringen im Download einen Ordner DAVEBOX mit:
+    vorne.png (Front-Cover), hinten.png (Rückseite), info.json (Name, Genre, Jahr, Beschreibung …),
+    bild1.png … bild4.png (Bildschirmfotos) und Anleitungen/Lösung (PDF, TXT, MD).
+    Das wird hier beim Spiel abgelegt und der Ordner aus den Spieldateien genommen."""
+    basis = Path(r.get("dateien_ordner") or "")
+    if not basis.is_dir():
+        return
+    paket = next((x for x in [basis, *basis.iterdir(), *[y for x in basis.iterdir() if x.is_dir() for y in x.iterdir()]]
+                  if x.is_dir() and x.name.lower() == "davebox"), None)
+    if not paket:
+        return
+    from PIL import Image
+    datei = lambda stamm: next((x for x in paket.iterdir() if x.is_file() and x.stem.lower() == stamm
+                                and x.suffix.lower() in DAVE_PAKET_BILD), None)
+    try:
+        meta = json.loads((paket / "info.json").read_text(encoding="utf-8"))
+        if not isinstance(meta, dict):
+            meta = {}
+    except Exception:
+        meta = {}
+    # Kachel: Gruppe „Dave Box“ (keine Cover-Suche im Netz), Genre/Jahr aus dem Paket
+    eintrag["gruppe"] = "Dave Box"
+    if isinstance(meta.get("genre"), str) and 0 < len(meta["genre"].strip()) <= 20:
+        eintrag["genre"] = meta["genre"].strip()
+    if re.fullmatch(r"(19|20)\d\d", str(meta.get("jahr") or "")):
+        eintrag["jahr"] = str(meta["jahr"])
+    vorne = datei("vorne") or datei("cover")
+    if vorne:
+        ICONS.mkdir(parents=True, exist_ok=True)
+        for alt in ("png", "jpg"):
+            (ICONS / f"{sid}.{alt}").unlink(missing_ok=True)
+        with Image.open(vorne) as b:
+            b = b.convert("RGB")
+            b.thumbnail((1000, 1000))
+            b.save(ICONS / f"{sid}.png")
+    # Info-Fenster („Rückseite der Packung“)
+    ordner = INFO / sid
+    shutil.rmtree(ordner, ignore_errors=True)
+    ordner.mkdir(parents=True, exist_ok=True)
+    info = {"fuer_name": eintrag.get("name"), "sprache": sprache(), "eigen": True,
+            "text": str(meta.get("beschreibung") or "").strip(), "text_quelle": "Dave Box", "text_url": None,
+            "jahr": eintrag.get("jahr"), "entwickler": [str(meta.get("von") or "Dave")], "verlag": ["Dave Box"],
+            "genres": [eintrag["genre"]] if eintrag.get("genre") not in (None, "", "Neu") else [],
+            "spieler": meta.get("spieler") if isinstance(meta.get("spieler"), int) else None,
+            "bilder": [], "rueckseite": None, "video": None, "stand": INFO_STAND}
+    for name, quelle, gross in [("rueckseite", datei("hinten") or datei("rueckseite"), 1400)] + \
+            [(f"bild{i}", datei(f"bild{i}"), 640) for i in range(1, 5)]:
+        if not quelle:
+            continue
+        try:
+            with Image.open(quelle) as b:
+                b = b.convert("RGB")
+                b.thumbnail((gross, gross))
+                b.save(ordner / f"{name}.jpg", "JPEG", quality=88)
+        except Exception as e:
+            print("Dave-Paket: Bild nicht lesbar:", quelle.name, e)
+            continue
+        web = f"/icons/info/{quote(sid)}/{name}.jpg"
+        if name == "rueckseite":
+            info["rueckseite"] = web
+        else:
+            info["bilder"].append(web)
+    (ordner / "info.json").write_text(json.dumps(info, ensure_ascii=False, indent=1), encoding="utf-8")
+    # Anleitung, Lösung usw. als Handbücher
+    texte = [x for x in paket.iterdir() if x.is_file() and x.suffix.lower() in (".pdf", ".txt", ".md", ".htm", ".html")]
+    if texte:
+        handbuch.sammeln(texte, HANDBUECHER / sid, mit_bildern=False, alle_texte=True)
+        loesung = next((x.name for x in texte if re.search(r"l(oe|ö)sung|walkthrough|komplett", x.stem, re.I)), None)
+        if loesung:
+            eintrag["loesung"] = {"geprueft": time.time(), "stand": LOESUNG_STAND, "datei": loesung, "quelle": "Dave Box"}
+    shutil.rmtree(paket, ignore_errors=True)       # gehoert nicht zu den Spieldateien
+
+
 def handbuecher_uebernehmen(r, sid, eintrag):
     """Mitgeladene Handbuecher, Anleitungen und Scans beim Spiel ablegen."""
     ziel = HANDBUECHER / sid
@@ -3133,6 +3211,10 @@ def hinzufuegen_starten(daten):
         c = c_wurzel(eintrag)
         c.mkdir(parents=True, exist_ok=True)
 
+        try:
+            dave_paket_uebernehmen(r, sid, eintrag)
+        except Exception as e:
+            print("Dave-Paket:", e)
         handbuecher_uebernehmen(r, sid, eintrag)
         if r.get("archiv_id"):
             eintrag["archiv_id"] = r["archiv_id"]   # fuer "Download-Seite" im Rechtsklick-Menue
@@ -3555,11 +3637,25 @@ def ist_sv(aid):
     return (aid or "").startswith(scummvm_frei.PRAEFIX)
 
 
+def eigene_katalog():
+    """Eigene Spiele und Demos (Reiter „Dave Box“), Liste aus dem davebox-Repo auf GitHub."""
+    return eigene_quelle.katalog(_hole, DATEN / "eigene_spiele.json", HIER / "eigene_spiele.json")
+
+
+def eigenes_spiel(aid):
+    spiel = eigene_katalog().get((aid or "")[len(eigene_quelle.PRAEFIX):])
+    if not spiel:
+        raise RuntimeError("Dieses Spiel gibt es in der Dave-Box-Liste nicht (mehr).")
+    return spiel
+
+
 def download_url(aid, name):
     """Adresse einer Datei: Archive.org oder (bei "svfrei-…") scummvm.org."""
     q_aid, name = _teile(aid, name)
     if ist_sv(q_aid):
         return scummvm_frei.url(sv_spiel(q_aid), name)
+    if eigene_quelle.ist(q_aid):
+        return eigene_quelle.url(eigenes_spiel(q_aid), name)
     if mya.ist(q_aid):
         return mya.aufloesen(q_aid, name)[0]
     return f"https://archive.org/download/{quote(q_aid)}/{quote(name)}"
@@ -3576,6 +3672,11 @@ def vorschau_holen(aid, gross=False):
             if not gross:
                 raise
             return _hole(mya.bild_url(aid), timeout=15)
+    if eigene_quelle.ist(aid):
+        u = eigene_quelle.bild_url(eigenes_spiel(aid))
+        if not u:
+            raise RuntimeError("Kein Bild")
+        return _hole(u, timeout=15)
     if ist_sv(aid):
         spiel = sv_spiel(aid)
         c = cover_suchen(spiel["titel"], "scummvm")
@@ -3592,6 +3693,13 @@ def vorschau_holen(aid, gross=False):
 
 
 def archiv_suche(text, sammlung, seite):
+    if sammlung == "davebox":
+        treffer = eigene_quelle.suche(eigene_katalog(), text)
+        return {"anzahl": len(treffer), "treffer": [
+            {"id": s["id"], "titel": s["titel"], "jahr": s.get("jahr", ""), "downloads": 0,
+             "bild": "/api/archiv/bild?id=" + quote(s["id"]),
+             "gruppe": "Demo von Dave" if s.get("art") == "demo" else "Spiel von Dave",
+             "text": s.get("text", ""), "demo": False, "art": "software", "quelle": "davebox"} for s in treffer]}
     if sammlung == "scummvm":
         treffer = scummvm_frei.suche(sv_katalog(), text)
         return {"anzahl": len(treffer), "treffer": [
@@ -3785,6 +3893,8 @@ def _cue_zusammenfassen(aid, dateien, sonstige):
 
 
 def archiv_dateien(aid):
+    if eigene_quelle.ist(aid):
+        return eigene_quelle.dateien(eigenes_spiel(aid))
     if mya.ist(aid):
         info = mya.dateien(aid)
         info["handbuecher"] = handbuecher_finden(info["titel"])
@@ -4889,6 +4999,13 @@ def _spiel_info(sid, neu=False):
     lang = sprache()
     ordner = INFO / sid
     datei = ordner / "info.json"
+    if datei.exists():
+        try:
+            eigen = json.loads(datei.read_text(encoding="utf-8"))
+            if eigen.get("eigen"):
+                return eigen                       # aus dem Dave-Paket – nicht im Netz suchen
+        except Exception:
+            pass
     if datei.exists() and not neu:
         info = json.loads(datei.read_text(encoding="utf-8"))
         offen = info.get("uebersetzung_offen")
