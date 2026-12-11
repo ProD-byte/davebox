@@ -90,12 +90,13 @@ def _schrift(groesse):
 
 
 class Zuschauen:
-    def __init__(self, spiel, bind="0.0.0.0", port=PORT, erlaubt=None):
+    def __init__(self, spiel, bind="0.0.0.0", port=PORT, erlaubt=None, freunde_adressen=None):
         """spiel() -> (name, pid, pausiert) oder None, wenn kein Spiel laeuft.
         erlaubt(ip) -> True fuer zusaetzlich erlaubte Adressen (z. B. Freunde-Netz)."""
         self.spiel = spiel
         self.bind, self.port = bind, port
         self.erlaubt = erlaubt or (lambda ip: False)
+        self.freunde_adressen = freunde_adressen or (lambda: [])     # eigene Adressen in Freunde-Netzen
         self.sperre = threading.Lock()
         self.neu = threading.Condition()
         self.server = None
@@ -141,10 +142,19 @@ class Zuschauen:
     def status(self):
         an = bool(self.server)
         adressen = eigene_adressen() if an else []
+        freunde = []
+        if an and not self.bind.startswith("127."):
+            try:
+                freunde = [a for a in self.freunde_adressen() if a]
+            except Exception:
+                freunde = []
         if an and self.bind.startswith("127."):
             adressen = ["127.0.0.1"]
+        heim = [a for a in adressen if a not in freunde]
+        url = lambda a: f"http://{a}:{self.port}/?k={self.code}"
         return {"an": an, "port": self.port, "code": self.code,
-                "links": [f"http://{a}:{self.port}/?k={self.code}" for a in adressen],
+                "links": [url(a) for a in freunde + heim],
+                "linkarten": [{"url": url(a), "art": "freunde"} for a in freunde] + [{"url": url(a), "art": "heim"} for a in heim],
                 "zuschauer": len(set(self.zuschauer.values())), "verbindungen": len(self.zuschauer),
                 "ton": zuschau_ton.moeglich()}
 

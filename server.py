@@ -1471,7 +1471,8 @@ def _zuschau_spiel():
 
 # Freunde schauen live zu (nur Bild, nur das Spiel, Link mit Geheimcode; am Entwicklungs-PC nur lokal)
 ZUSCHAUEN = zuschauen.Zuschauen(_zuschau_spiel, "127.0.0.1" if ENTWICKLUNG else "0.0.0.0",
-                                int(os.environ.get("DAVEBOX_ZUSCHAU_PORT") or zuschauen.PORT), FREUNDE.ist_freunde_ip)
+                                int(os.environ.get("DAVEBOX_ZUSCHAU_PORT") or zuschauen.PORT), FREUNDE.ist_freunde_ip,
+                                FREUNDE.eigene_adressen)
 
 
 def lan_holen(ip, port, schluessel, box, ersetzen=False):

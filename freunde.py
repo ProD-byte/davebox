@@ -209,6 +209,23 @@ class FreundeNetz:
                     pass
         return ziele
 
+    def eigene_adressen(self):
+        """Eigene IPv4-Adressen in verbundenen Freunde-Netzen (fuer die Zuschau-Links)."""
+        if self.attrappe:
+            return []
+        aus = []
+        for n in self.status().get("netze", []):
+            if n.get("status") != "OK":
+                continue
+            for a in n.get("adressen", []):
+                try:
+                    i = ipaddress.ip_interface(a)
+                    if i.version == 4:
+                        aus.append(str(i.ip))
+                except ValueError:
+                    pass
+        return aus
+
     def ist_freunde_ip(self, ip):
         try:
             adr = ipaddress.ip_address(ip)

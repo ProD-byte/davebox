@@ -1465,6 +1465,10 @@ body.erst-modus #schreibtisch, body.erst-modus #leiste { visibility: hidden; }
 .zuschau-link { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: #fff; border: 2px dashed var(--grau-dunkel); margin-bottom: 6px; }
 .zuschau-link code { flex: 1; font-size: 20px; color: #2f6fb5; font-weight: 800; word-break: break-all; }
 .zuschau-link.neben code { font-size: 16px; font-weight: 600; }
+.zuschau-wofuer { display: flex; flex-direction: column; width: 190px; flex: none; }
+.zuschau-wofuer b { font-size: 16px; }
+.zuschau-wofuer small { font-size: 13px; color: #5d574b; }
+.zuschau-link.freunde { border-style: solid; border-color: #2f6fb5; background: #eef5ff; }
 .zuschau-hinweis { font-size: 15px; color: #5d574b; margin-top: 6px; }
 .zuschau-schild { position: fixed; top: 8px; right: 8px; z-index: 900; display: flex; align-items: center; gap: 6px; padding: 4px 10px;
   background: #e2462b; color: #fff; border: 2px solid #1b1a17; font: 800 14px/1 inherit; letter-spacing: 1px; cursor: pointer; opacity: .85; }

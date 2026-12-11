@@ -55,7 +55,9 @@ beides bekommt der Assistent automatisch dazu.
   Seite mit „Ton an“ ein (Browser spielen Ton erst nach einem Klick). Windows schickt nur den Ton des Spiels
   (nicht Discord, Musik usw.; braucht Windows 11 bzw. Windows 10 ab Build 20348), der Pi den Ton der Box.
   Gezeigt wird nur das Spiel, nie der Rest der Box; ohne Spiel oder in der Pause sehen sie eine Warte-Tafel.
-  Geht im selben Heimnetz und übers Freunde-Netz, nicht aus dem offenen Internet. Der Link enthält einen Geheimcode,
+  Geht im selben Heimnetz und übers Freunde-Netz, nicht aus dem offenen Internet. Das Fenster zeigt zwei
+  beschriftete Links: „Freunde-Netz“ (z. B. 172.25…/10.…, den an Freunde woanders schicken) und „Nur im selben WLAN“
+  (192.168…, klappt nur bei einem zu Hause – Freunde mit eigener Fritzbox landen sonst in ihrem eigenen WLAN). Der Link enthält einen Geheimcode,
   der sich bei jedem Einschalten ändert. Solange Zuschauen an ist, steht oben rechts ein rotes LIVE-Schild (mit der
   Zahl der Zuschauer). Windows-App: beim ersten Mal die Firewall einmal freigeben (Knopf im Fenster).
 - Taskleiste wie bei Windows: Unten steht alles, was offen ist – jedes Fenster, „DOS-Musik“ (solange der Player offen

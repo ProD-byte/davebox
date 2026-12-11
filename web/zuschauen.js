@@ -45,10 +45,10 @@ function zuschauFenster() {
       <div class="zuschau-schalter"><i class="zuschau-lampe"></i><div><b class="zuschau-zustand"></b><small class="zuschau-zahl"></small></div>
         <button class="knopf haupt zuschau-knopf"></button></div>
       <div class="zuschau-links versteckt">
-        <div class="lan-abschnitt">Link für deine Freunde</div>
+        <div class="lan-abschnitt">Links für deine Freunde</div>
         <div class="zuschau-liste"></div>
-        <div class="zuschau-hinweis">Im selben WLAN klappt der Link sofort. Freunde woanders brauchen das <a href="#" class="zuschau-freunde">Freunde-Netz</a> –
-          dann gilt der Link mit deiner Adresse im Freunde-Netz. Der Link ändert sich bei jedem Einschalten.</div>
+        <div class="zuschau-hinweis">Freunde woanders brauchen das <a href="#" class="zuschau-freunde">Freunde-Netz</a> und bekommen den Link „Freunde-Netz“.
+          Der WLAN-Link (192.168…) klappt nur bei dir zu Hause. Die Links ändern sich bei jedem Einschalten.</div>
       </div>
     </div>`);
   $(".lan-kopf img", d).src = SYMBOLE.zuschauen;
@@ -74,15 +74,20 @@ function zuschauFenster() {
     $(".lan-firewall", d).classList.toggle("versteckt", !(st.an && st.firewall === false));
     $(".zuschau-links", d).classList.toggle("versteckt", !st.an);
     const liste = $(".zuschau-liste", d);
-    const schluessel = JSON.stringify(st.links || []);
+    const arten = st.linkarten || (st.links || []).map(url => ({ url, art: "heim" }));
+    const schluessel = JSON.stringify(arten);
     if (liste.dataset.s !== schluessel) {
       liste.dataset.s = schluessel;
       liste.innerHTML = "";
-      if (st.an && !(st.links || []).length) liste.innerHTML = '<div class="lan-leer">Die Box hat gerade keine Netzwerk-Adresse. Ist WLAN oder Kabel verbunden?</div>';
-      (st.links || []).forEach((l, i) => {
-        const z = el(`<div class="zuschau-link"><code class="kein-tr"></code><button class="knopf">Kopieren</button></div>`);
+      if (st.an && !arten.length) liste.innerHTML = '<div class="lan-leer">Die Box hat gerade keine Netzwerk-Adresse. Ist WLAN oder Kabel verbunden?</div>';
+      const mitFreunden = arten.some(a => a.art === "freunde");
+      arten.forEach(({ url: l, art }) => {
+        const z = el(`<div class="zuschau-link"><div class="zuschau-wofuer"><b></b><small></small></div><code class="kein-tr"></code><button class="knopf">Kopieren</button></div>`);
         $("code", z).textContent = l;
-        if (i > 0) z.classList.add("neben");
+        $("b", z).textContent = art === "freunde" ? "Freunde-Netz" : "Nur im selben WLAN";
+        $("small", z).textContent = art === "freunde" ? "für Freunde woanders – diesen schicken" : "für Leute bei dir zu Hause";
+        if (art === "heim" && mitFreunden) z.classList.add("neben");
+        if (art === "freunde") z.classList.add("freunde");
         $("button", z).onclick = async e => {
           klang.klick();
           try { await navigator.clipboard.writeText(l); e.currentTarget.textContent = "Kopiert ✓"; }
