@@ -1601,3 +1601,16 @@ code.teilbar.kopiert { background: #dff3e3; }
 #live-freunde { position: relative; }
 button.live-menue-zeile.still { cursor: pointer; }
 button.live-menue-zeile.still:hover { background: #fff7e6; }
+/* KI mit Freunden teilen */
+.ki-teilen { margin-top: 12px; }
+.ki-teilen-tipp { font-size: 16px; color: #5d574b; margin: 4px 0 10px; }
+.ki-freund { display: flex; align-items: center; gap: 12px; padding: 8px 12px; margin: 6px 0; background: #fff; border: 2px solid var(--grau-dunkel); }
+.ki-freund > i { width: 12px; height: 12px; border-radius: 50%; background: #b9b3a5; flex: none; }
+.ki-freund.an > i { background: #3a9b52; box-shadow: 0 0 6px #3a9b52; }
+.ki-freund.frei { border-color: var(--petrol); background: #e7f0f7; }
+.ki-freund > span { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.ki-freund b { font-size: 18px; }
+.ki-freund small { font-size: 14px; color: #5d574b; }
+.ki-limit { white-space: nowrap; font-size: 15px; display: flex; align-items: center; gap: 6px; }
+.ki-limit select { font-size: 15px; padding: 2px 6px; }
+.ki-geteilt { margin-top: 8px; }

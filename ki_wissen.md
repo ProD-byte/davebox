@@ -79,6 +79,14 @@ beides bekommt der Assistent automatisch dazu.
 - Wer ist online: Jede Dave Box meldet sich alle paar Sekunden im Heimnetz und in den Freunde-Netzen. Rechts in
   der Taskleiste steht dann grün „Karo online“ bzw. „2 Freunde online“ (rot mit Spiel, wenn jemand spielt).
   Antippen zeigt die Liste (wer spielt, wer im Funk ist) und „Sprechfunk öffnen“.
+- KI mit Freunden teilen (Einstellungen → KI-Helfer → „Mit Freunden teilen“): Wer bei einer KI angemeldet ist,
+  kann sie Freunden freigeben, die selbst keinen Zugang haben – je Freund „KI teilen“ und ein Tageslimit
+  (5–100 Fragen). Die Fragen des Freundes laufen über die Box des Besitzers und kosten dessen Guthaben; der
+  Schlüssel bzw. die Anmeldung verlässt die Box nie. Beim Freund steht dann im KI-Helfer „Du benutzt die KI
+  von …“, und KI-Assistent, „KI fragen“ usw. funktionieren, solange die Box des Besitzers an ist. Geht es
+  nicht: Box des Besitzers aus, Tageslimit erreicht („Morgen geht es weiter“), Freigabe beendet, oder unter
+  Windows die Firewall nicht freigegeben (Knopf „Freigeben“ im selben Abschnitt). Eine eigene KI hat immer
+  Vorrang vor der geteilten.
 - Nachrichten (Dave-Menü → „Nachrichten“, oder in der Taskleiste auf „Freunde online“ und dann einen Freund
   antippen): Chat mit Freunden, deren Dave Box gerade an ist (Heimnetz und Freunde-Netz). Links die Freunde
   (grüner Punkt = online, rote Zahl = ungelesen), rechts das Gespräch; Enter oder „Senden“ schickt ab. ✓ heißt

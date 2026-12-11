@@ -165,7 +165,10 @@ class LanParty:
                 self.boxen[d["ich"]] = {"ich": d["ich"], "box": str(d.get("box") or ip)[:60], "ip": ip,
                                         "desktop": bool(d.get("desktop")), "zuletzt": time.time(),
                                         "freunde": bool(self.ist_freunde(ip)),
-                                        "funk": bool(d.get("funk")), "funk_port": d.get("funk_port")}
+                                        "funk": bool(d.get("funk")), "funk_port": d.get("funk_port"),
+                                        "ki_fuer": [str(x)[:20] for x in (d.get("ki_fuer") or [])[:50]]
+                                        if isinstance(d.get("ki_fuer"), list) else [],
+                                        "ki_port": d.get("ki_port"), "ki_name": str(d.get("ki_name") or "")[:30]}
         if isinstance(d.get("live"), dict):
             l = d["live"]
             try:

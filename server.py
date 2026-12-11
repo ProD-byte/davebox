@@ -56,6 +56,7 @@ import updates
 import zuschauen
 import zuschau_steuern
 import funk
+import ki_teilen
 from notausgang import Notausgang
 from padmaus import PadMaus
 import pause
@@ -1536,7 +1537,7 @@ def firewall_frei():
         r = subprocess.run(["netsh", "advfirewall", "firewall", "show", "rule", f"name={FIREWALL_REGEL}"],
                            capture_output=True, timeout=10, creationflags=0x08000000)
         aus = r.stdout.decode("utf-8", "replace")
-        frei = r.returncode == 0 and str(zuschauen.PORT) in aus and str(funk.PORT) in aus
+        frei = r.returncode == 0 and all(str(p) in aus for p in (zuschauen.PORT, funk.PORT, ki_teilen.PORT))
     except Exception:
         frei = None
     _FIREWALL.update(zeit=time.time(), frei=frei)
@@ -1561,7 +1562,7 @@ def firewall_freigeben():
         f'netsh advfirewall firewall add rule name="{FIREWALL_REGEL}" dir=in action=allow protocol=UDP '
         f'localport={lan.IPX_PORT},{lan.RUF_PORT},{funk.PORT} remoteip=LocalSubnet profile=any',
         f'netsh advfirewall firewall add rule name="{FIREWALL_REGEL}" dir=in action=allow protocol=TCP '
-        f'localport={uebertragen.FREIGABE_PORT},{zuschauen.PORT} remoteip=LocalSubnet profile=any']
+        f'localport={uebertragen.FREIGABE_PORT},{zuschauen.PORT},{ki_teilen.PORT} remoteip=LocalSubnet profile=any']
     r = ctypes.windll.shell32.ShellExecuteW(None, "runas", "cmd.exe", "/c " + " & ".join(befehle), None, 0)
     if r <= 32:
         raise RuntimeError("Die Freigabe wurde nicht erlaubt.")
@@ -1870,7 +1871,16 @@ def chat_aktion(daten):
             _chat_speichern(alle)
         return chat_status()
     raise RuntimeError("Unbekannte Aktion.")
-LAN.praesenz = lambda: {"funk": True, "funk_port": FUNK.port} if FUNK.an else {}
+def _praesenz():
+    """Was diese Box bei ihrer Online-Meldung mitschickt: Sprechfunk an? KI fuer welche Freunde?"""
+    d = {"funk": True, "funk_port": FUNK.port} if FUNK.an else {}
+    frei = einstellungen().get("ki_teilen") or {}
+    if frei and KI_TEILEN.server:
+        d.update(ki_fuer=list(frei), ki_port=KI_TEILEN.port, ki_name=_ki_eigen()[1] or "KI")
+    return d
+
+
+LAN.praesenz = _praesenz
 
 
 def _einstellung(**werte):
@@ -2635,6 +2645,24 @@ def neue_id(name):
 FARBEN = ["#b02a1e", "#c98a12", "#3c6e2a", "#2f5d8a", "#5a2a7a", "#2a7a8a", "#d0569a", "#7a8a1c", "#8a5a2a", "#555c66"]
 
 
+def _ki_eigen():
+    """Die eigene KI dieser Box (ohne die geteilte eines Freundes) -> (id oder None, Name)."""
+    st = ki_helfer.status()
+    andere = {a: ki_andere.status(a) for a in ki_andere.ANBIETER}
+    try:
+        wahl = json.loads(KI_WAHL.read_text(encoding="utf-8")).get("aktiv")
+    except (OSError, ValueError):
+        wahl = None
+    bereit = {"claude": st["da"], **{a: x["angemeldet"] for a, x in andere.items()}}
+    aktiv = wahl if bereit.get(wahl) else next((a for a in ("claude", "openai", "gemini") if bereit[a]), None)
+    return aktiv, {"claude": "Claude"}.get(aktiv) or (andere.get(aktiv) or {}).get("name")
+
+
+def _ki_freund():
+    """Eine Box im Netz, die ihre KI mit uns teilt -> Eintrag aus LAN.online() oder None."""
+    return next((b for b in LAN.online() if LAN.ich in (b.get("ki_fuer") or [])), None)
+
+
 def ki_status():
     """Claude-Zustand (wie bisher oben im dict) + ChatGPT/Gemini unter "andere" + gewaehlte KI."""
     st = ki_helfer.status()
@@ -2649,6 +2677,12 @@ def ki_status():
     st["aktiv"] = wahl if bereit.get(wahl) else next((a for a in ("claude", "openai", "gemini") if bereit[a]), None)
     st["angemeldet"] = st["da"] = bool(st["aktiv"])
     st["aktiv_name"] = {"claude": "Claude"}.get(st["aktiv"]) or (st["andere"].get(st["aktiv"]) or {}).get("name")
+    st["freund"] = None
+    if not st["aktiv"]:
+        fr = _ki_freund()
+        if fr:                         # keine eigene KI, aber ein Freund teilt seine
+            st.update(aktiv="freund", angemeldet=True, da=True, aktiv_name=f"{fr.get('ki_name') or 'KI'} von {fr['box']}",
+                      freund={"box": fr["box"], "ich": fr["ich"], "ki": fr.get("ki_name")})
     if not st["da"] and ENTWICKLUNG:
         st.update({"da": True, "demo": True})     # am PC: Probe-Antwort aus den Regeln zeigen
     return st
@@ -2690,7 +2724,14 @@ def ki_anfrage(system, text, schema, bilder=None, effort=None, netz=False):
     """Frage an die gewaehlte KI (Claude, ChatGPT oder Gemini) -> dict, oder None am PC ohne KI (Probe).
     bilder: [(mime, bytes)] – z. B. der DOSBox-Bildschirm fuer „KI installiert für mich“.
     netz: Claude darf dabei im Internet suchen (Websuche)."""
-    aktiv = ki_status()["aktiv"]
+    st = ki_status()
+    aktiv = st["aktiv"]
+    if aktiv == "freund":
+        fr = _ki_freund()
+        if not fr:
+            raise RuntimeError("Der Freund, der seine KI teilt, ist gerade nicht online.")
+        return ki_teilen.fragen(fr["ip"], fr.get("ki_port"), LAN.ich, system, text, schema, bilder=bilder,
+                                effort=effort, netz=netz)
     if aktiv == "claude":
         return ki_helfer.anfrage(system, text, schema, bilder=bilder, effort=effort or "medium", netz=netz)
     if aktiv:
@@ -2698,6 +2739,68 @@ def ki_anfrage(system, text, schema, bilder=None, effort=None, netz=False):
     if ENTWICKLUNG:
         return None
     raise RuntimeError("Die Dave Box ist bei keiner KI angemeldet (Einstellungen → KI-Helfer).")
+
+
+# ---------------------------------------------------------------- KI mit Freunden teilen (ki_teilen.py)
+def _ki_fuer_freund(system, text, schema, bilder, effort, netz):
+    """Frage eines Freundes mit der EIGENEN KI beantworten (nie weiter an einen dritten Freund)."""
+    aktiv, _ = _ki_eigen()
+    if aktiv == "claude":
+        return ki_helfer.anfrage(system, text, schema, bilder=bilder, effort=effort or "medium", netz=netz)
+    if aktiv:
+        return ki_andere.anfrage(aktiv, system, text, schema, bilder=bilder)
+    raise RuntimeError("Die Box deines Freundes ist gerade bei keiner KI angemeldet.")
+
+
+KI_TEILEN = ki_teilen.Teilen(LAN, lambda: einstellungen().get("ki_teilen") or {}, _ki_fuer_freund,
+                             FREUNDE.ist_freunde_ip, DATEN / "ki-teilen.json",
+                             bind="127.0.0.1" if ENTWICKLUNG else "0.0.0.0")
+
+
+def _ki_teilen_schleife():
+    while True:
+        try:
+            KI_TEILEN.abgleichen(_ki_eigen()[0])
+        except Exception as e:
+            print("KI teilen:", e, flush=True)
+        time.sleep(10)
+
+
+def ki_teilen_status():
+    frei = einstellungen().get("ki_teilen") or {}
+    online = {b["ich"]: b for b in LAN.online()}
+    heute = KI_TEILEN.heute()
+    leute = {}
+    for ich, f in frei.items():
+        leute[ich] = {"ich": ich, "box": f.get("box") or ich, "frei": True, "limit": int(f.get("limit") or 20),
+                      "heute": heute.get(ich, 0), "online": ich in online}
+    for ich, b in online.items():
+        leute.setdefault(ich, {"ich": ich, "box": b["box"], "frei": False, "limit": 20, "heute": 0})
+        leute[ich].update(online=True, box=b["box"], freunde=b.get("freunde"))
+    eigen, name = _ki_eigen()
+    return {"eigene_ki": bool(eigen), "ki_name": name, "laeuft": bool(KI_TEILEN.server),
+            "leute": sorted(leute.values(), key=lambda x: (not x["frei"], not x["online"], x["box"].lower())),
+            "firewall": firewall_frei(), "freund": (ki_status().get("freund"))}
+
+
+def ki_teilen_aktion(daten):
+    ich = str(daten.get("ich") or "")[:20]
+    e = einstellungen()
+    frei = dict(e.get("ki_teilen") or {})
+    if daten.get("aktion") == "frei":
+        if daten.get("an"):
+            box = next((b for b in LAN.online() if b["ich"] == ich), None)
+            if not box and ich not in frei:
+                raise RuntimeError("Diese Box ist gerade nicht online.")
+            limit = max(1, min(200, int(daten.get("limit") or (frei.get(ich) or {}).get("limit") or 20)))
+            frei[ich] = {"box": (box or {}).get("box") or (frei.get(ich) or {}).get("box") or ich, "limit": limit}
+        else:
+            frei.pop(ich, None)
+    else:
+        raise RuntimeError("Unbekannte Aktion.")
+    _einstellung(ki_teilen=frei)
+    KI_TEILEN.abgleichen(_ki_eigen()[0])
+    return ki_teilen_status()
 
 
 def ki_aufgabe(daten):
@@ -6349,6 +6452,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.antwort(funk_status())
             if url.path == "/api/chat":
                 return self.antwort(chat_status(q.get("mit")))
+            if url.path == "/api/ki/teilen":
+                return self.antwort(ki_teilen_status())
             if url.path == "/api/anzeige":
                 return self.antwort(ANZEIGE.status(q.get("neu") == "1"))
             if url.path == "/api/ersteinrichtung":
@@ -6506,6 +6611,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.antwort(funk_aktion(daten))
             if url.path == "/api/chat":
                 return self.antwort(chat_aktion(daten))
+            if url.path == "/api/ki/teilen":
+                return self.antwort(ki_teilen_aktion(daten))
             if url.path == "/api/zuschauen":
                 if daten.get("aktion") == "an":
                     try:
@@ -6696,6 +6803,7 @@ def main():
     shutil.rmtree(ARBEIT, ignore_errors=True)
     downloads_fortsetzen()
     LAN.starten()
+    threading.Thread(target=_ki_teilen_schleife, daemon=True).start()
     if einstellungen().get("funk_an"):
         try:
             FUNK.einschalten()

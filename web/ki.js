@@ -30,6 +30,7 @@ function kiFenster() {
         <span class="lan-tipp">Wähle Claude, ChatGPT oder Gemini und melde die Dave Box dort an. Jede Frage kostet
         ein wenig Guthaben beim jeweiligen Anbieter.</span></div></div>
       <div class="ki-box"><div class="anzeige-leer">Schaue nach …</div></div>
+      <div class="ki-teilen"></div>
     </div>`);
   $(".lan-kopf img", d).src = SYMBOLE.ki;
   const box = $(".ki-box", d);
@@ -54,7 +55,7 @@ function kiFenster() {
 
   // Reiter oben: Claude | ChatGPT | Gemini (✓ = angemeldet, ★ = wird benutzt)
   function reiterZeichnen() {
-    reiter = reiter || st.aktiv || "claude";
+    reiter = reiter || (NAMEN[st.aktiv] ? st.aktiv : "claude");
     const leiste = el(`<div class="ki-reiter"></div>`);
     Object.entries(NAMEN).forEach(([id, name]) => {
       const an = id === "claude" ? st.claude_da : st.andere[id].angemeldet;
@@ -183,5 +184,65 @@ function kiFenster() {
 
   api("/api/ki").then(x => { st = x; malen(); })
     .catch(e => { box.innerHTML = ""; box.appendChild(el(`<p class="ki-fehler"></p>`)).textContent = e.message; });
+
+  // ---- KI mit Freunden teilen
+  const teil = $(".ki-teilen", d);
+  async function teilenMalen(tz) {
+    teil.innerHTML = "";
+    if (tz.freund && !tz.eigene_ki) box.before(teil); else box.after(teil);
+    if (tz.freund && !tz.eigene_ki) {
+      const b = el(`<div class="ki-ok ki-geteilt"><span class="ki-haken">✓</span><div><b></b><small>Deine Fragen laufen über die Box deines Freundes – du brauchst keinen eigenen Zugang.</small></div></div>`);
+      $("b", b).textContent = `Du benutzt die KI von ${tz.freund.box}` + (tz.freund.ki ? ` (${tz.freund.ki})` : "");
+      teil.appendChild(b);
+      return;
+    }
+    if (!tz.eigene_ki) return;
+    teil.appendChild(el(`<div class="lan-abschnitt">Mit Freunden teilen</div>`));
+    teil.appendChild(el(`<p class="ki-teilen-tipp">Freunde ohne eigenen KI-Zugang können deine KI mitbenutzen. Ihre Fragen laufen über diese Box
+      und kosten dein Guthaben – dein Schlüssel bzw. deine Anmeldung bleibt hier und wird nie weitergegeben.
+      Pro Freund legst du fest, wie viele Fragen am Tag erlaubt sind.</p>`));
+    if (tz.firewall === false) {
+      const fw = el(`<div class="lan-firewall"><span>Die Windows-Firewall lässt Freunde noch nicht durch. Einmal freigeben (nur fürs Heimnetz/Freunde-Netz):</span><button class="knopf haupt klein">Freigeben</button></div>`);
+      $("button", fw).onclick = async e => {
+        e.currentTarget.disabled = true; e.currentTarget.textContent = "Bitte bei Windows bestätigen …";
+        try { await api("/api/lan/firewall", {}); } catch (err) { meldung("KI teilen", err.message, true); }
+        teilenLaden();
+      };
+      teil.appendChild(fw);
+    }
+    if (!tz.leute.length) {
+      teil.appendChild(el(`<div class="lan-leer">Gerade ist kein Freund online. Sobald eine andere Dave Box an ist, steht sie hier.</div>`));
+      return;
+    }
+    tz.leute.forEach(x => {
+      const z = el(`<div class="ki-freund"><i></i><span><b></b><small></small></span>
+          <label class="ki-limit">pro Tag <select class="eingabe"></select></label><button class="knopf klein"></button></div>`);
+      z.classList.toggle("an", !!x.online);
+      z.classList.toggle("frei", !!x.frei);
+      $("b", z).textContent = x.box;
+      $("small", z).textContent = (x.online ? "online" : "offline") + (x.frei ? ` · heute ${x.heute} von ${x.limit} Fragen` : "");
+      const sel = $("select", z);
+      [5, 10, 20, 50, 100].forEach(n => sel.appendChild(new Option(n + " Fragen", n)));
+      sel.value = String([5, 10, 20, 50, 100].includes(x.limit) ? x.limit : 20);
+      sel.onchange = () => teilenSenden({ aktion: "frei", ich: x.ich, an: true, limit: +sel.value });
+      $(".ki-limit", z).classList.toggle("versteckt", !x.frei);
+      const k = $("button", z);
+      k.textContent = x.frei ? "Teilen beenden" : "KI teilen";
+      k.classList.toggle("haupt", !x.frei);
+      k.onclick = () => { klang.klick(); teilenSenden({ aktion: "frei", ich: x.ich, an: !x.frei, limit: +sel.value }); };
+      teil.appendChild(z);
+    });
+  }
+  async function teilenSenden(daten) {
+    try { teilenMalen(await api("/api/ki/teilen", daten)); } catch (e) { meldung("KI teilen", e.message, true); }
+  }
+  async function teilenLaden() {
+    try { teilenMalen(await api("/api/ki/teilen")); } catch (e) { /* aeltere Box */ }
+  }
+  (async function teilenAuffrischen() {
+    if (!document.body.contains(f) || f.classList.contains("geht")) return;
+    if (!teil.contains(document.activeElement)) await teilenLaden();
+    setTimeout(teilenAuffrischen, 5000);
+  })();
   return f;
 }
