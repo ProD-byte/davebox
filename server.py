@@ -4034,6 +4034,8 @@ def archiv_laden(aid, auswahl, titel=None, handbuecher_wahl=None):
             name = _teile(aid, name)[1]
         # schon angefangen (Server war zwischendurch aus)? -> ab dort weiterladen
         schon = ziel.stat().st_size if ziel.is_file() else 0
+        if schon and eigene_quelle.ist(aid):
+            schon = 0          # „neueste Fassung“: ein alter Rest koennte von einer frueheren Fassung sein
         kopf = dict(KOPF, Range=f"bytes={schon}-") if schon else KOPF
         try:
             antwort = urllib.request.urlopen(urllib.request.Request(url, headers=kopf), timeout=60)
