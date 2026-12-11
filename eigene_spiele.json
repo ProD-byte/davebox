@@ -11,6 +11,17 @@
    "datei": "MERLE.ZIP",
    "groesse": 9099297,
    "bild": "https://raw.githubusercontent.com/ProD-byte/davebox/main/eigene/merle.png"
+  },
+  {
+   "kurz": "getting8bit",
+   "titel": "Getting 8 Bit",
+   "jahr": "2026",
+   "art": "demo",
+   "text": "DOS-Demo zum Lied von ProDMusicKI: Ein Roboter spielt nachts am See Flöte für den Mond – 4:36, Liedtext im Takt.",
+   "repo": "ProD-byte/dos-demo-getting8bit",
+   "datei": "GET8BIT.ZIP",
+   "groesse": 5284029,
+   "bild": "https://raw.githubusercontent.com/ProD-byte/davebox/main/eigene/getting8bit.png"
   }
  ]
 }
