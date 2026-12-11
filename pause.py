@@ -175,49 +175,69 @@ def fenster_pil(pid):
         return None
     try:
         import ctypes
-        from ctypes import wintypes
-        from PIL import Image
         user32, fenster = _fenster_windows(pid)
         if not fenster:
             return None
         h = fenster[0]
         if user32.IsIconic(h):
             return None
-        gdi32 = ctypes.windll.gdi32
-        r = wintypes.RECT()
-        user32.GetClientRect(h, ctypes.byref(r))
-        b, hoch = r.right - r.left, r.bottom - r.top
-        if b < 16 or hoch < 16:
-            return None
-        fdc = user32.GetDC(h)
-        mdc = gdi32.CreateCompatibleDC(fdc)
-        bmp = gdi32.CreateCompatibleBitmap(fdc, b, hoch)
-        alt = gdi32.SelectObject(mdc, bmp)
+        # Bei Bildschirm-Vergroesserung (125 %, 150 % …) meldet Windows einem nicht DPI-bewussten Programm
+        # die verkleinerte Fenstergroesse – dann kaeme nur die linke obere Ecke des Spiels aufs Bild.
+        # Fuer das Foto darum in echten Pixeln rechnen (Per-Monitor v2), danach zurueckstellen.
+        dpi_alt = None
         try:
-            if not user32.PrintWindow(h, mdc, 3):          # PW_CLIENTONLY | PW_RENDERFULLCONTENT
-                return None
-
-            class BMI(ctypes.Structure):
-                _fields_ = [("biSize", wintypes.DWORD), ("biWidth", wintypes.LONG), ("biHeight", wintypes.LONG),
-                            ("biPlanes", wintypes.WORD), ("biBitCount", wintypes.WORD),
-                            ("biCompression", wintypes.DWORD), ("biSizeImage", wintypes.DWORD),
-                            ("biXPelsPerMeter", wintypes.LONG), ("biYPelsPerMeter", wintypes.LONG),
-                            ("biClrUsed", wintypes.DWORD), ("biClrImportant", wintypes.DWORD)]
-            bmi = BMI(ctypes.sizeof(BMI), b, -hoch, 1, 32, 0, 0, 0, 0, 0, 0)
-            puffer = ctypes.create_string_buffer(b * hoch * 4)
-            if not gdi32.GetDIBits(mdc, bmp, 0, hoch, puffer, ctypes.byref(bmi), 0):
-                return None
+            user32.SetThreadDpiAwarenessContext.restype = ctypes.c_void_p
+            user32.SetThreadDpiAwarenessContext.argtypes = [ctypes.c_void_p]
+            dpi_alt = user32.SetThreadDpiAwarenessContext(ctypes.c_void_p(-4))
+        except (AttributeError, OSError):
+            pass                                             # aelteres Windows: wie bisher
+        try:
+            return _fenster_foto(user32, h)
         finally:
-            gdi32.SelectObject(mdc, alt)
-            gdi32.DeleteObject(bmp)
-            gdi32.DeleteDC(mdc)
-            user32.ReleaseDC(h, fdc)
-        bild = Image.frombuffer("RGB", (b, hoch), puffer.raw, "raw", "BGRX", 0, 1)
-        if bild.getextrema() == ((0, 0), (0, 0), (0, 0)):
-            return None                                      # nichts erwischt (Grafik nicht greifbar)
-        return bild.copy()                                   # frombuffer haengt am ctypes-Puffer
+            if dpi_alt:
+                user32.SetThreadDpiAwarenessContext(ctypes.c_void_p(dpi_alt))
     except Exception:
         return None
+
+
+def _fenster_foto(user32, h):
+    """Client-Bereich des Fensters h per PrintWindow als PIL-Bild (oder None)."""
+    import ctypes
+    from ctypes import wintypes
+    from PIL import Image
+    gdi32 = ctypes.windll.gdi32
+    r = wintypes.RECT()
+    user32.GetClientRect(h, ctypes.byref(r))
+    b, hoch = r.right - r.left, r.bottom - r.top
+    if b < 16 or hoch < 16:
+        return None
+    fdc = user32.GetDC(h)
+    mdc = gdi32.CreateCompatibleDC(fdc)
+    bmp = gdi32.CreateCompatibleBitmap(fdc, b, hoch)
+    alt = gdi32.SelectObject(mdc, bmp)
+    try:
+        if not user32.PrintWindow(h, mdc, 3):          # PW_CLIENTONLY | PW_RENDERFULLCONTENT
+            return None
+
+        class BMI(ctypes.Structure):
+            _fields_ = [("biSize", wintypes.DWORD), ("biWidth", wintypes.LONG), ("biHeight", wintypes.LONG),
+                        ("biPlanes", wintypes.WORD), ("biBitCount", wintypes.WORD),
+                        ("biCompression", wintypes.DWORD), ("biSizeImage", wintypes.DWORD),
+                        ("biXPelsPerMeter", wintypes.LONG), ("biYPelsPerMeter", wintypes.LONG),
+                        ("biClrUsed", wintypes.DWORD), ("biClrImportant", wintypes.DWORD)]
+        bmi = BMI(ctypes.sizeof(BMI), b, -hoch, 1, 32, 0, 0, 0, 0, 0, 0)
+        puffer = ctypes.create_string_buffer(b * hoch * 4)
+        if not gdi32.GetDIBits(mdc, bmp, 0, hoch, puffer, ctypes.byref(bmi), 0):
+            return None
+    finally:
+        gdi32.SelectObject(mdc, alt)
+        gdi32.DeleteObject(bmp)
+        gdi32.DeleteDC(mdc)
+        user32.ReleaseDC(h, fdc)
+    bild = Image.frombuffer("RGB", (b, hoch), puffer.raw, "raw", "BGRX", 0, 1)
+    if bild.getextrema() == ((0, 0), (0, 0), (0, 0)):
+        return None                                      # nichts erwischt (Grafik nicht greifbar)
+    return bild.copy()                                   # frombuffer haengt am ctypes-Puffer
 
 
 def fenster_weg(pid):

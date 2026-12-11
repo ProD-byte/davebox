@@ -65,6 +65,8 @@ beides bekommt der Assistent automatisch dazu.
   (192.168…, klappt nur bei einem zu Hause – Freunde mit eigener Fritzbox landen sonst in ihrem eigenen WLAN). Der Link enthält einen Geheimcode,
   der sich bei jedem Einschalten ändert. Solange Zuschauen an ist, steht oben rechts ein rotes LIVE-Schild (mit der
   Zahl der Zuschauer). Windows-App: beim ersten Mal die Firewall einmal freigeben (Knopf im Fenster).
+  Auf der Zuschauer-Seite füllt das Spielbild den Platz aus; ⛶ oben rechts (oder Doppelklick aufs Bild) = Vollbild,
+  Esc beendet es. Die Windows-Aufnahme zeigt das ganze Spielfenster auch bei Bildschirm-Vergrößerung (125 %, 150 %).
   Automatisch (Schalter „Freunde dürfen automatisch zuschauen“, Standard an): Sobald man spielt und ein Freunde-Netz
   verbunden ist, schaltet sich Zuschauen von selbst ein. Freunde im Freunde-Netz (und im Heimnetz) bekommen unten
   rechts den Hinweis „Box X spielt gerade Y“ mit „Zuschauen“ – das Bild öffnet sich direkt in ihrer Dave Box, ohne

@@ -467,10 +467,13 @@ header b{color:#ffd25a;letter-spacing:1px}
 .live{background:#d33;color:#fff;font-size:12px;font-weight:700;padding:2px 7px;border-radius:4px;animation:p 1.6s infinite}
 @keyframes p{50%{opacity:.55}}
 #spiel{flex:1;opacity:.9}#zahl{font-size:14px;opacity:.75}
-main{flex:1;display:grid;place-items:center;min-height:0;padding:8px}
-img{max-width:100%;max-height:100%;image-rendering:pixelated;box-shadow:0 0 40px #000;background:#000}
+main{flex:1;position:relative;min-height:0}
+img{position:absolute;inset:8px;width:calc(100% - 16px);height:calc(100% - 16px);object-fit:contain;image-rendering:pixelated}
+#weg{position:absolute;inset:0;place-items:center}
+html:fullscreen header{display:none}html:fullscreen img{inset:0;width:100%;height:100%}html:fullscreen body{background:#000}
 button{background:#2a3260;color:#ccd3f0;border:0;border-radius:6px;padding:6px 10px;font:inherit;cursor:pointer}
 #weg{display:none;text-align:center}
+#bild{cursor:zoom-in}html:fullscreen #bild{cursor:zoom-out}
 #ton.an{background:#ffd25a;color:#1b1a17;font-weight:700}
 #steuer{display:none;background:#2f8f4e;color:#fff;font-weight:700;padding:6px 10px;border-radius:6px;font-size:14px}
 #steuer.aus{background:#8a3b2e}
@@ -581,5 +584,7 @@ if (s) {
   addEventListener("blur", () => { for (const c of gedrueckt) schlange.push({c, d: 0}); gedrueckt.clear(); senden(); });
   document.body.tabIndex = 0; document.body.addEventListener("click", () => document.body.focus());
 }
-document.getElementById("voll").onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
+const vollUm = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
+document.getElementById("voll").onclick = vollUm;
+document.getElementById("bild").ondblclick = vollUm;          // Doppelklick aufs Bild: Vollbild an/aus
 </script></body></html>"""
