@@ -309,8 +309,53 @@ def _lage(r, spiele, c_ordner_von):
     }
 
 
+BILD_KANTE = 1280            # laengste Seite; mehr hilft der KI nicht, kostet nur (Claude: max. 5 MB je Bild)
+BILD_GRENZE = 3_500_000      # Bytes nach dem Verkleinern; darueber als JPEG
+
+
+def bilder_vorbereiten(bilder):
+    """Bildschirmfotos fuer die KI: verkleinern (ein Vollbild-Fenster als PNG kann > 5 MB werden – dann
+    lehnt Claude die ganze Frage mit 400 ab), kaputte/leere Bilder weglassen. -> [(mime, bytes)]"""
+    import io
+    try:
+        from PIL import Image
+    except ImportError:
+        return [(m, d) for m, d in (bilder or []) if d and len(d) <= BILD_GRENZE]
+    fertig = []
+    for _mime, daten in bilder or []:
+        if not daten:
+            continue
+        try:
+            with Image.open(io.BytesIO(daten)) as b:
+                b = b.convert("RGB")
+                if max(b.size) > BILD_KANTE:
+                    b.thumbnail((BILD_KANTE, BILD_KANTE), Image.LANCZOS)
+                aus = io.BytesIO()
+                b.save(aus, "PNG", optimize=True)
+                if aus.tell() > BILD_GRENZE:
+                    aus = io.BytesIO()
+                    b.save(aus, "JPEG", quality=85)
+                    fertig.append(("image/jpeg", aus.getvalue()))
+                else:
+                    fertig.append(("image/png", aus.getvalue()))
+        except Exception:
+            continue                       # z. B. halb geschriebenes Bild beim Videomodus-Wechsel
+    return fertig
+
+
+def fehler_grund(e):
+    """Kurzer Grund aus einer Fehlermeldung der API (fuer Anzeige und Protokoll)."""
+    try:
+        f = (getattr(e, "body", None) or {}).get("error") or {}
+        text = str(f.get("message") or "")
+    except Exception:
+        text = ""
+    return (text or str(getattr(e, "message", "") or ""))[:200]
+
+
 def inhalt(text, bilder=None):
     """Nachricht an Claude: erst die Bilder (base64), dann der Text."""
+    bilder = bilder_vorbereiten(bilder)
     if not bilder:
         return text
     return [{"type": "image", "source": {"type": "base64", "media_type": mime,
@@ -351,7 +396,9 @@ def anfrage(system, text, schema, max_tokens=4000, bilder=None, effort="medium",
     except anthropic.RateLimitError:
         raise RuntimeError("Claude ist gerade ausgelastet. Bitte gleich noch einmal versuchen.")
     except anthropic.APIStatusError as e:
-        raise RuntimeError(f"Claude hat mit einem Fehler geantwortet ({e.status_code}).")
+        grund = fehler_grund(e)
+        print(f"Claude-Fehler {e.status_code}: {grund}", flush=True)
+        raise RuntimeError(f"Claude hat mit einem Fehler geantwortet ({e.status_code})" + (f": {grund}" if grund else "."))
     except anthropic.APIConnectionError:
         raise RuntimeError("Keine Verbindung zu Claude – ist die Dave Box im Internet?")
     if antwort.stop_reason == "refusal":

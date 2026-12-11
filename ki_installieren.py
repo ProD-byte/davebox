@@ -849,7 +849,18 @@ class KiInstallation:
                     self.bild = bild
                     self.z["bild_nr"] += 1
             self.z["text"] = "Die KI überlegt …"
-            v = self._fragen(self._lage(self._eintrag(sid), phase, schirm, verlauf, hinweis, an), bild)
+            frage = self._lage(self._eintrag(sid), phase, schirm, verlauf, hinweis, an)
+            try:
+                v = self._fragen(frage, bild)
+            except RuntimeError as e:
+                # einmal ausrutschen (Netz, Ueberlastung, ein Bild, das die KI nicht nimmt) ist kein Grund
+                # aufzugeben: kurz warten und dieselbe Frage noch einmal stellen – ohne Bild
+                if "angemeldet" in str(e) or "abgelehnt" in str(e):
+                    raise
+                self._melden(f"Die KI hatte einen Aussetzer ({e}). Ich frage noch einmal.")
+                self._schlafen(5)
+                self._pruefen()
+                v = self._fragen(frage + "\n\n(Das Bildschirmfoto ging diesmal nicht mit.)", None)
             self._pruefen()
             hinweis = None
             self.z["nr"] += 1

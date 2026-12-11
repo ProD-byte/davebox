@@ -92,6 +92,7 @@ def _klartext(anbieter, e):
         return f"{name}: Guthaben aufgebraucht oder zu viele Anfragen. Bitte später noch einmal."
     if e.code == 404:
         return f"{name} kennt das gewählte Modell nicht (mehr). Bitte in den Einstellungen ein anderes wählen."
+    print(f"{name}-Fehler {e.code}: {e.text[:300]}", flush=True)
     return f"{name} hat mit einem Fehler geantwortet ({e.code})."
 
 
@@ -199,6 +200,7 @@ def _b64(daten):
 
 
 def _openai(d, system, text, schema, bilder=None):
+    bilder = ki_helfer.bilder_vorbereiten(bilder)
     inhalt = text if not bilder else [
         *({"type": "image_url", "image_url": {"url": f"data:{mime};base64,{_b64(daten)}"}} for mime, daten in bilder),
         {"type": "text", "text": text}]
@@ -220,6 +222,7 @@ def _openai(d, system, text, schema, bilder=None):
 
 def _gemini(d, system, text, schema, bilder=None):
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{d['modell']}:generateContent"
+    bilder = ki_helfer.bilder_vorbereiten(bilder)
     teile = [{"inline_data": {"mime_type": mime, "data": _b64(daten)}} for mime, daten in (bilder or [])]
     koerper = {"systemInstruction": {"parts": [{"text": system}]},
                "contents": [{"role": "user", "parts": teile + [{"text": text}]}],
