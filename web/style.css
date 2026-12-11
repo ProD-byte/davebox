@@ -1553,3 +1553,18 @@ code.teilbar.kopiert { background: #dff3e3; }
 .freunde-netz-id { display: flex; align-items: center; gap: 10px; margin-top: 6px; flex-wrap: wrap; }
 .freunde-netz-id span { font-weight: 700; font-size: 14px; color: #5d574b; }
 .freunde-netz-id code { font-size: 22px; letter-spacing: 2px; font-weight: 800; color: #2f6fb5; padding: 2px 8px; background: #fff; }
+/* Dave-Menue: Unterhaltung & Freunde zweispaltig, damit alles auf den Bildschirm passt */
+#dave-menue { width: 640px; }
+.menue-zwei { display: grid; grid-template-columns: 1fr 1fr; }
+.menue-zwei > button { gap: 12px; padding-right: 8px; min-width: 0; }
+.menue-zwei > button::after { display: none; }
+/* Sprechfunk-Knopf: Pixel-Mikrofon, Farbe zeigt den Zustand */
+.funk-leiste i { width: 34px; height: 34px; border: none; border-radius: 50%; background-color: transparent;
+  background-size: 28px 28px; background-position: center; background-repeat: no-repeat; image-rendering: pixelated; opacity: .45; }
+.funk-leiste.an i { background-color: #bfe5c6; opacity: 1; border: none; }
+.funk-leiste.hoert i { background-color: #9cc4f0; box-shadow: 0 0 10px #2f6fb5; }
+.funk-leiste.sendet i { background-color: #f4a493; box-shadow: 0 0 12px #e2462b; }
+/* Kleine Knoepfe innerhalb des Fensterinhalts (Kopieren, Taste ändern …) – die grossen sind fuer die Fensterleiste unten */
+.knopf.klein { font-size: 18px; padding: 6px 14px; box-shadow: 1px 1px 0 var(--schwarz); }
+.funk-regler > span { width: 110px; font-size: 18px; font-weight: 700; }
+.funk-regler { font-size: 18px; }

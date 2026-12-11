@@ -40,7 +40,7 @@ function kopplungAnzeigen(k) {
 function fernMenueEintrag() {
   const lan = $('#dave-menue button[data-aktion="lan"]');
   if (!lan || $('#dave-menue button[data-aktion="fern"]')) return;
-  const b = el(`<button data-aktion="fern"><i class="sym"></i><span class="m-text"><b>Dave Box fernsteuern</b><small>Einen Pi im Heimnetz bedienen</small></span></button>`);
+  const b = el(`<button data-aktion="fern"><i class="sym"></i><span class="m-text"><b>Fernsteuern</b><small>Andere Dave Box bedienen</small></span></button>`);
   lan.after(b);
   const sym = SYMBOLE.netz || SYMBOLE.lan;
   if (sym) $(".sym", b).style.backgroundImage = `url(${sym})`;
@@ -53,10 +53,12 @@ const fernWache = setInterval(() => { if (zustand.desktop) { fernMenueEintrag();
 
 /* ---------- Windows-App: suchen, koppeln, verbinden ---------- */
 async function fernFenster() {
-  const d = el(`<div><p style="margin-top:0">Dave Boxen in deinem Heimnetz. Beim ersten Mal koppelst du diesen PC:
-      am Pi-Bildschirm erscheint „Diesen PC zulassen?“ – dort bestätigen, ein Passwort braucht es nicht.</p>
+  const d = el(`<div><div class="lan-kopf"><img class="sym"><div><b>Eine Dave Box im Heimnetz von hier aus bedienen.</b>
+      Beim ersten Mal koppelst du diesen PC: Am Pi-Bildschirm erscheint „Diesen PC zulassen?“ – dort bestätigen,
+      ein Passwort braucht es nicht.</div></div>
     <div class="liste"></div><div class="fern-hinweis" style="margin-top:10px;opacity:.75"></div></div>`);
   const l = $(".liste", d), hinweis = $(".fern-hinweis", d);
+  $(".lan-kopf img", d).src = SYMBOLE.netz || SYMBOLE.lan;
   const f = fenster({ titel: "Dave Box fernsteuern", inhalt: d, breite: 820, id: "fern", knoepfe: [
     { text: "Neu suchen", aktion: () => { suchen(); return false; } }, { text: "Schließen" }] });
 

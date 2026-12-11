@@ -3167,6 +3167,24 @@ def _archiv_wort(w, genau=False):
     return f"title:({w}*)"
 
 
+# Abkuerzungen, die man so tippt, im Titel aber ausgeschrieben stehen
+_ARCHIV_KUERZEL = {"c&c": "command conquer", "cnc": "command conquer", "gta": "grand theft auto",
+                   "tie": "tie fighter", "x-com": "x com", "ufo": "ufo"}
+# Fuellwoerter, die im Titel oft als Zeichen („&“) oder gar nicht vorkommen
+_ARCHIV_FUELL = {"and", "und", "the", "&", "-", "+", "vs", "von", "of", "deutsch", "deutsche", "german", "dt"}
+_SPRACH_CODES = {"de": "(ger OR german OR deu OR deutsch)", "en": "(eng OR english)", "fr": "(fre OR fra OR french)",
+                 "es": "(spa OR spanish)", "it": "(ita OR italian)", "nl": "(dut OR nld OR dutch)", "pl": "(pol OR polish)"}
+
+
+def _archiv_woerter(text, anzahl):
+    """Suchtext in Woerter: Abkuerzungen ausschreiben, Sonderzeichen und Fuellwoerter weg."""
+    text = " " + text.lower() + " "
+    for k, v in _ARCHIV_KUERZEL.items():
+        text = re.sub(r"(?<![\w&])" + re.escape(k) + r"(?![\w&])", " " + v + " ", text)
+    woerter = [w for w in re.split(r"[^\w]+", text) if w and w not in _ARCHIV_FUELL]
+    return woerter[:anzahl]
+
+
 def _archiv_abfrage(q, seite, sortieren=True):
     parameter = [("q", q), ("rows", "40"), ("page", str(max(1, int(seite or 1)))), ("output", "json")] \
         + ([("sort[]", "downloads desc")] if sortieren else []) \
@@ -3246,12 +3264,11 @@ def archiv_suche(text, sammlung, seite):
     seite = max(1, int(seite or 1))
     if sammlung == "archiv":
         # ganz archive.org: Woerter in allen Feldern suchen, nicht nur im Titel
-        woerter = [re.sub(r'[\\"()*:]', "", w) for w in text.split()[:6]]
-        woerter = [w for w in woerter if w]
+        woerter = _archiv_woerter(text, 6)
         anzahl, docs = _archiv_abfrage(" AND ".join(woerter) if woerter else "mediatype:(software)", seite, sortieren=not woerter)
     else:
         basis = "mediatype:(software)" if sammlung == "software" else f"collection:({ARCHIV_SAMMLUNGEN[sammlung]})"
-        teile = text.split()[:5]
+        teile = _archiv_woerter(text, 5)
 
         def abfrage(genau):
             woerter = " AND ".join(_archiv_wort(w, genau) for w in teile)
@@ -3273,6 +3290,17 @@ def archiv_suche(text, sammlung, seite):
                     bekannt = {d["identifier"] for d in docs}
                     docs += [d for d in docs2 if d["identifier"] not in bekannt][:40 - len(docs)]
                     anzahl = max(anzahl, n2)
+            # Versionen in der eigenen Sprache (z.B. deutsche Fassung) nach oben – sonst gehen sie zwischen den
+            # meistgeladenen englischen Fassungen unter
+            sprache = _SPRACH_CODES.get(einstellungen().get("sprache", "de"))
+            if seite == 1 and sprache and sammlung == "software":
+                try:
+                    _, eigene = _archiv_abfrage(f"{abfrage(True)} AND language:{sprache}", 1)
+                except Exception:
+                    eigene = []
+                eigene = eigene[:6]
+                ids = {d["identifier"] for d in eigene}
+                docs = eigene + [d for d in docs if d["identifier"] not in ids]
     return {"anzahl": anzahl, "treffer": [
         {"id": d["identifier"], "titel": d.get("title", d["identifier"]), "jahr": str(d.get("year", ""))[:4],
          "downloads": d.get("downloads", 0), "bild": "/api/archiv/bild?id=" + quote(d["identifier"]),

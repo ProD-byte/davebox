@@ -2,7 +2,7 @@
 #ki-knopf { padding: 0 18px 0 8px; gap: 6px; }
 #ki-knopf .ki-knopf-sym { width: 40px; height: 40px; image-rendering: pixelated; }
 .kic { display: flex; flex-direction: column; gap: 10px; }
-.kic-verlauf { height: 330px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 10px;
+.kic-verlauf { height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 10px;
   background: var(--grau-hell); border: 3px solid; border-color: var(--grau-dunkel) var(--grau-hell) var(--grau-hell) var(--grau-dunkel); }
 .kic-blase { max-width: 78%; padding: 8px 12px; font-size: 21px; line-height: 1.3; white-space: pre-wrap;
   border: 2px solid var(--schwarz); box-shadow: 2px 2px 0 rgba(0,0,0,.35); }

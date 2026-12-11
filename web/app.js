@@ -613,7 +613,8 @@ function fenster(opt) {
   const reihe = $(".knopfreihe", f);
   (opt.knoepfe || [{ text: "OK", haupt: true }]).forEach(k => {
     const b = document.createElement("button");
-    b.className = "knopf" + (k.haupt ? " haupt" : "");
+    // „Schließen“ ist nie der orange Hauptknopf – so sieht er in allen Fenstern gleich aus
+    b.className = "knopf" + (k.haupt && k.text !== "Schließen" ? " haupt" : "");
     b.textContent = k.text;
     if (k.id) b.dataset.k = k.id;
     b.onclick = async () => {
@@ -657,6 +658,12 @@ function fenster(opt) {
   const versatz = (fensterZaehler++ % 4) * 24;
   f.style.left = Math.round((1280 - f.offsetWidth) / 2 + versatz) + "px";
   f.style.top = Math.round(Math.max(4, (644 - f.offsetHeight) / 2 + (f.offsetHeight < 560 ? versatz : 0))) + "px";
+  // Waechst der Inhalt spaeter (Listen laden nach), das Fenster nach oben schieben, damit die Knoepfe
+  // unten nie hinter der Taskleiste verschwinden
+  if (window.ResizeObserver) new ResizeObserver(() => {
+    const unten = f.offsetTop + f.offsetHeight;
+    if (unten > 644) f.style.top = Math.max(4, 644 - f.offsetHeight) + "px";
+  }).observe(f);
   nachVorne(f);
   klang.auf();
   return f;
@@ -711,7 +718,7 @@ function teilbar(code, text) {
   let k = code.nextElementSibling;
   if (!k || !k.classList.contains("kopier-knopf")) {
     k = document.createElement("button");
-    k.className = "knopf kopier-knopf";
+    k.className = "knopf klein kopier-knopf";
     code.after(k);
   }
   k.textContent = "📋 Kopieren";

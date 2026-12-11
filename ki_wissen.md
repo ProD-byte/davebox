@@ -67,6 +67,12 @@ beides bekommt der Assistent automatisch dazu.
   (z. B. „Karo · Doom“) – antippen öffnet das Zuschauen, bei mehreren Freunden erst eine kleine Liste.
   Im Fenster „Freunde schauen zu“ steht außerdem die Liste „Freunde spielen gerade“. Eine Minute nach dem
   Spiel schaltet sich das automatische Zuschauen wieder aus.
+- Dave-Menü: Demoszene, DOS-Musik, LAN-Party, Fernsteuern, Sprechfunk und „Freunde schauen zu“ stehen
+  zweispaltig in der Mitte. Den Sprechfunk gibt es auch als Kachel in den Einstellungen.
+- Spiele aus dem Internet (Suche „Software“): „Command & Conquer“, „C&C“ oder „CnC“ finden dasselbe;
+  „&“, „und“/„and“ und „deutsch“ werden beim Suchen ignoriert. Fassungen in der eingestellten Sprache
+  (z.B. deutsche Versionen) stehen oben in der Liste. Findest du etwas nicht, hilft oft ein besonderes
+  Wort aus dem Titel (z.B. „Tiberiumkonflikt“) oder die Quelle „Ganz Archive.org“.
 - Teilen per Klick: Alles, was man an Freunde weitergibt – die Netz-ID des Freunde-Netzes (steht groß bei jedem
   Netz unter „Netz-ID für Freunde“), die Box-Adresse, die Zuschau-Links und der SSH-Befehl der Fernwartung –
   hat einen Knopf „📋 Kopieren“; auch Antippen des Textes selbst kopiert ihn. Danach z.B. in WhatsApp einfügen.

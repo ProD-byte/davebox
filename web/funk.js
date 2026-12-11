@@ -21,6 +21,7 @@ const funkLeiste = (() => {
     if (!rechts) return;
     if (!k) {
       k = el(`<button id="funk-knopf" class="funk-leiste" title="Sprechfunk"><i></i><span></span></button>`);
+      $("i", k).style.backgroundImage = `url(${SYMBOLE.funk})`;
       k.onclick = () => { klang.klick(); funkFenster(); };
       const vor = $("#ton-knopf");
       rechts.insertBefore(k, vor);
@@ -56,10 +57,10 @@ function funkFenster() {
       <div class="funk-teil">
         <div class="lan-abschnitt">So sprichst du</div>
         <label class="funk-wahl"><input type="radio" name="funk-modus" value="ptt"><span><b>Push-to-Talk</b><small>Nur senden, solange du die Sprechtaste hältst.</small></span>
-          <span class="funk-taste"><code></code><button class="knopf">Taste ändern</button></span></label>
+          <span class="funk-taste"><code></code><button class="knopf klein">Taste ändern</button></span></label>
         <label class="funk-wahl"><input type="radio" name="funk-modus" value="dauer"><span><b>Dauersenden</b><small>Immer senden, sobald du sprichst (Rauschen wird ausgefiltert).</small></span></label>
         <div class="funk-regler">
-          <span>Mikrofon</span><div class="funk-pegel"><i></i></div><button class="knopf funk-stumm">Stumm</button>
+          <span>Mikrofon</span><div class="funk-pegel"><i></i></div><button class="knopf klein funk-stumm">Stumm</button>
         </div>
         <div class="funk-regler"><span>Lautstärke</span><input type="range" min="0" max="150" step="5" class="funk-lautst"><b class="funk-lautst-zahl"></b></div>
         <div class="lan-abschnitt">Im Funk</div>

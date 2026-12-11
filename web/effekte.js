@@ -66,6 +66,7 @@ function einstellungenFenster() {
     ["ki", "KI-Helfer", () => kiFenster()],
     ["info", "Über Dave Box", () => MENUE_AKTIONEN.ueber()],
     ["erst", "Ersteinrichtung", () => ersteinrichtung.wiederholen()],
+    ["funk", "Sprechfunk", () => funkFenster()],
   ];
   const d = el(`<div class="einstellungen"></div>`);
   punkte.forEach(([sym, text, aktion], i) => {
@@ -101,6 +102,10 @@ function einstellungenFenster() {
   api("/api/fernwartung").then(st => {
     z[6].textContent = !st.da ? "nicht verfügbar" : !st.laeuft ? "SSH aus" : st.ip ? "SSH · " + st.ip : "SSH an";
   }).catch(() => {});
+  z[13].textContent = "…";
+  api("/api/funk").then(st => {
+    z[13].textContent = !st.an ? "aus" : st.modus === "dauer" ? "an · Dauersenden" : st.taste ? "an · " + st.taste.name : "an";
+  }).catch(() => { z[13].textContent = ""; });
   api("/api/freunde").then(st => {
     const ok = (st.netze || []).filter(n => n.status === "OK").length;
     z[5].textContent = !st.da ? "nicht verfügbar" : ok ? `${ok} verbunden` : (st.netze || []).length ? "wartet …" : "übers Internet";
