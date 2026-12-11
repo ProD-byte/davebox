@@ -12,6 +12,8 @@ beides bekommt der Assistent automatisch dazu.
   Einmal antippen = markieren, noch einmal = Info („Rückseite der Packung“ mit Beschreibung, Cover, Videos, Technik).
   Die Info holt Bildschirmfotos von LaunchBox und ClassicReload, den Text von Wikipedia (sonst Archive.org,
   ClassicReload oder LaunchBox, notfalls maschinell übersetzt), Videos von YouTube.
+  Im Video-Fenster macht „⛶ Vollbild“ (oder Doppeltipp aufs Bild) das Video bildschirmfüllend;
+  zurück mit „✕ Vollbild beenden“ oben rechts, Esc oder Gamepad B.
   Gibt es einen ausführlichen Artikel (ClassicReload), steht im Info-Fenster der Knopf „📰 Mehr Infos“: eine
   weitere Seite mit dem ganzen Artikel, beim ersten Öffnen automatisch in die Sprache der Box übersetzt.
   Der Offline-Übersetzer (Englisch↔Deutsch, kostenlos, ohne Internet) ist von Anfang an dabei – genau wie

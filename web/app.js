@@ -1200,7 +1200,8 @@ async function spielInfo(s) {
  *  das Video von selbst (stumm, dann Ton an), und ein Tipp aufs Bild schaltet Pause/Weiter. */
 function videoAnsehen(video, spielname) {
   const d = el(`<div class="video-gross"><div class="video-rahmen"><iframe allow="autoplay; encrypted-media; fullscreen" allowfullscreen
-      referrerpolicy="strict-origin-when-cross-origin"></iframe><button class="video-tipp" aria-label="Pause / Weiter"></button></div>
+      referrerpolicy="strict-origin-when-cross-origin"></iframe><button class="video-tipp" aria-label="Pause / Weiter"></button>
+      <button class="video-raus" title="Vollbild beenden (Esc)">✕ Vollbild beenden</button></div>
       <div class="video-quelle"></div></div>`);
   const rahmen = $("iframe", d), tipp = $(".video-tipp", d);
   rahmen.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(video.id)}?autoplay=1&mute=1&enablejsapi=1` +
@@ -1240,7 +1241,37 @@ function videoAnsehen(video, spielname) {
     befehl(spielt ? "pauseVideo" : "playVideo");
     spielt = !spielt; zeigen();
   };
-  fenster({ titel: spielname + " – Video", inhalt: d, breite: 1000, modal: true, knoepfe: [{ text: "Schließen", haupt: true }] });
+  // Vollbild: das Video fuellt den ganzen Bildschirm. Erst echtes Vollbild des Browsers; geht das nicht
+  // (z. B. im schlanken Browser auf dem Pi), deckt der Rahmen die ganze Oberflaeche ab.
+  const box = $(".video-rahmen", d);
+  const istVoll = () => document.fullscreenElement === box || box.classList.contains("vollbild");
+  const tasten = e => {
+    if (!box.classList.contains("vollbild")) return;
+    if (["Escape", "Backspace"].includes(e.key) || e.key.toLowerCase() === "f") {
+      e.preventDefault(); e.stopImmediatePropagation(); vollbild(false);
+    }
+  };
+  function vollbild(an) {
+    if (an) {
+      const ersatz = () => {
+        box.classList.add("vollbild"); box.closest(".fenster")?.classList.add("video-voll");
+        document.documentElement.classList.add("video-vollbild");
+        addEventListener("keydown", tasten, true);
+      };
+      if (box.requestFullscreen) box.requestFullscreen().catch(ersatz); else ersatz();
+    } else {
+      if (document.fullscreenElement === box) document.exitFullscreen().catch(() => {});
+      box.classList.remove("vollbild"); box.closest(".fenster")?.classList.remove("video-voll");
+      document.documentElement.classList.remove("video-vollbild");
+      removeEventListener("keydown", tasten, true);
+    }
+  }
+  $(".video-raus", d).onclick = e => { e.stopPropagation(); klang.klick(); vollbild(false); };
+  tipp.ondblclick = () => vollbild(!istVoll());
+  fenster({ titel: spielname + " – Video", inhalt: d, breite: 1000, modal: true,
+    beimSchliessen: () => vollbild(false),           // Fenster zu (auch per Esc/Gamepad B): Vollbild mit beenden
+    knoepfe: [{ text: "⛶ Vollbild", aktion: () => { vollbild(true); return false; } },
+              { text: "Schließen", haupt: true }] });
 }
 
 /** Seite "Mehr Infos": ganzer Artikel zum Spiel. Fremdsprachig wird er beim ersten Oeffnen
