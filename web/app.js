@@ -187,6 +187,11 @@ const SYMBOLE = {
     ".krrk..kk..krrk.", ".krk...kk...krk.", "krk....kk....krk", "krk....kk....krk",
     "krk..........krk", "krk..........krk", ".krk........krk.", ".krrk......krrk.",
     "..krrkkkkkkrrk..", "...kkrrrrrrkk...", ".....kkkkkk.....", "................"]),
+  update: sprite([
+    "................", ".......kk.......", "......knnk......", "......knnk......",
+    "......knnk......", "...kkkknnkkkk...", "...knnnnnnnnk...", "....knnnnnnk....",
+    ".....knnnnk.....", "......knnk......", ".kk....kk....kk.", ".kwk........kwk.",
+    ".kwkkkkkkkkkkwk.", ".kwwwwwwwwwwwwk.", ".kkkkkkkkkkkkkk.", "................"]),
   neu: sprite([
     "................", ".....kkkkk..k...", "...kknnnnnkknk..", "..knnkkkkknnnk..",
     ".knnk....knnnk..", ".knk....knnnnk..", "knk.....kkkkkk..", "knk.............",
@@ -766,7 +771,7 @@ function menueSchliessen() {
 }
 
 const MENUE_SYMBOLE = { neu: "plus", archiv: "welt", alle: "spiele", usb: "usb", sdkarte: "diskette", musik: "cd", einstellungen: "zahnrad",
-                        ueber: "info", neustart: "neu", aus: "aus" };
+                        ueber: "info", updates: "update", neustart: "neu", aus: "aus" };
 function menueSymbole() {
   $$("#dave-menue button").forEach(b => {
     const i = $(".sym", b), sym = SYMBOLE[MENUE_SYMBOLE[b.dataset.aktion]];
@@ -859,6 +864,7 @@ const MENUE_AKTIONEN = {
        <small style="color:#5d574b">Maus, Tastatur und Gamepads (Xbox, PlayStation, 8BitDo) werden unterstützt.<br>Spiel anklicken = markieren, noch einmal = Info · ▶ oben rechts startet (Gamepad: A = Info, Start = spielen, Select = Menü, X = Bildschirmtastatur).<br>In Maus-Spielen: linker Stick = Zeiger, A = Klick, B = Rechtsklick.<br>Spiel hängt? F12 zwei Sekunden halten (Gamepad: Select + Start).</small></div>` });
     ueberVersion(f);
   },
+  updates() { updateFenster(); },
   neustart() { frage("Neu starten", "Soll die Dave Box neu gestartet werden?", "Neu starten", () => systemAktion("neustart")); },
   aus() { frage("Ausschalten", "Soll die Dave Box ausgeschaltet werden?", "Ausschalten", () => systemAktion("aus")); },
 };

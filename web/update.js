@@ -49,6 +49,7 @@ function updateHinweisDa() {
 function updateHinweisZeigen() {
   const da = updateHinweisDa();
   const k = $("#dave-knopf"); if (k) k.classList.toggle("upd-punkt", da);
+  const mu = $('#dave-menue [data-aktion="updates"]'); if (mu) mu.classList.toggle("upd-punkt", da);
   const m = $('#dave-menue [data-aktion="einstellungen"]'); if (m) m.classList.toggle("upd-punkt", da);
 }
 
@@ -130,7 +131,8 @@ function updateSystemTeil(d, st) {
 async function updateFenster() {
   const d = el(`<div class="update-fenster"><p class="upd-zeile">Ich schaue bei GitHub nach …</p></div>`);
   const f = fenster({ titel: "Updates", inhalt: d, breite: 640, id: "update",
-                      knoepfe: [{ text: "Schließen", haupt: true }] });
+                      knoepfe: [{ text: "🔄 Nochmal nachsehen", aktion: () => { updateFenster(); } },
+                                { text: "Schließen", haupt: true }] });
   let st;
   try { st = await api("/api/update"); }
   catch (e) { d.innerHTML = ""; d.appendChild(el(`<p></p>`)).textContent = e.message; return; }

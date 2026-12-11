@@ -1703,6 +1703,7 @@ html:not(.skaliert) #buehne, html:not(.skaliert) #gehaeuse, html:not(.skaliert) 
 #dave-menue .menue-kopf { margin: 6px 6px 2px; }
 #dave-menue .menue-zwei > button { padding: 4px 12px; }
 #dave-menue .menue-zwei .sym { width: 28px; height: 28px; }
-#dave-menue .menue-strom button[data-aktion="ueber"] { flex: 0 0 auto; padding-left: 16px; padding-right: 16px; }
+#dave-menue .menue-strom button[data-aktion="ueber"],
+#dave-menue .menue-strom button[data-aktion="updates"] { flex: 0 0 auto; padding-left: 16px; padding-right: 16px; }
 #dave-menue { width: 680px; }
 #dave-menue .menue-zwei .m-text b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

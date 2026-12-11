@@ -121,7 +121,8 @@ beides bekommt der Assistent automatisch dazu.
   (scharf / Röhre / kräftig, Monitor-Gehäuse), WLAN, Bluetooth (Gamepads, Kopfhörer), Freunde-Netz (übers
   Internet mit Freunden spielen), Fernwartung (SSH), Cover suchen (für alle Spiele), Sprache (Deutsch/Englisch),
   Updates, KI-Helfer (Claude, ChatGPT oder Gemini anmelden), Über Dave Box, Ersteinrichtung wiederholen.
-  In der Windows-App fehlen Bildschirm, WLAN, Bluetooth, Fernwartung, Updates und Ersteinrichtung – das regelt Windows.
+  In der Windows-App fehlen Bildschirm, WLAN, Bluetooth, Fernwartung und Ersteinrichtung – das regelt Windows.
+  (Updates gibt es dort über den Knopf „Updates“ unten im Dave-Menü.)
 - Nur in der Windows-App: im Dave-Menü „Dave Box fernsteuern“ (Pi im Heimnetz einmal mit dem PC koppeln) und
   „Dave Box auf SD-Karte schreiben“ (eigener SD-Karten-Schreiber für den Raspberry Pi, siehe unten).
 
@@ -251,6 +252,9 @@ Speicher-Trick (LOADFIX), Gamepad-Belegung, CDs/Disketten, „💿 CD austausche
   Downloads setzen nach Verbindungsabbruch selbst fort; bei einem Fehler zeigt die Download-Kachel, was los ist.
 - Touch trifft daneben: Einstellungen → Bildschirm → Touch kalibrieren. Bild gedreht: dort die Drehung wählen.
 - Spiel hängt: Notausgang F12 zwei Sekunden (Select + Start).
+- Nach Updates suchen: Dave-Menü → Knopf „Updates“ (unten, neben „Über“; mit Punkt, wenn eins da ist). Das Fenster
+  sieht sofort bei GitHub nach, „Nochmal nachsehen“ fragt erneut, „Jetzt aktualisieren“ spielt es gleich ein –
+  auf dem Pi und in der Windows-App.
 - Version und Updates: Dave-Menü → „Über“ (unten links) zeigt den installierten Stand (Datum und Kennung) und ob es die
   neueste Version ist – auf dem Pi und in der Windows-App. Auf dem Pi zeigt Einstellungen → Updates zusätzlich, was
   neu ist. Updates kommen von selbst, sobald kein Spiel und kein Download läuft; danach startet die Oberfläche neu.
