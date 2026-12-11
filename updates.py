@@ -365,6 +365,13 @@ class AppUpdates(Updates):
                     raise RuntimeError(self._gemerkt["fehler"] + " Es wurde nichts verändert.")
             if not self._ziel:
                 return None
+            probe = self.hier / ".schreibprobe"
+            try:
+                probe.write_text("x", encoding="utf-8")
+                probe.unlink()
+            except OSError:
+                raise RuntimeError("Der Programmordner ist schreibgeschützt (vermutlich „für alle Benutzer“ installiert). "
+                                   "Bitte die Dave Box einmal neu von daveslab.de installieren – Spiele und Spielstände bleiben.")
             ziel, neu = self._ziel, self._gemerkt.get("neu") or []
             try:
                 roh = _github(f"https://codeload.github.com/{REPO}/zip/{ziel}", 180)

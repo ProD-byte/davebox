@@ -165,6 +165,11 @@ async function updateFenster() {
     st.neu.slice(0, 8).forEach(c => { const li = el(`<li></li>`); li.textContent = c.titel; liste.appendChild(li); });
     if (st.neu.length > 8) liste.appendChild(el(`<li>…</li>`));
     d.appendChild(liste);
+    if (st.auto_fehler) {
+      const af = el(`<p class="upd-fehler"></p>`);
+      af.textContent = "Das automatische Update ging nicht: " + st.auto_fehler;
+      d.appendChild(af);
+    }
     const hinweis = el(`<p class="upd-hinweis"></p>`);
     d.appendChild(hinweis);
     const knopf = el(`<button class="knopf haupt">Jetzt aktualisieren</button>`);

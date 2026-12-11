@@ -81,6 +81,9 @@ Name: "{autodesktop}\Dave Box"; Filename: "{app}\python\pythonw.exe"; Parameters
 
 [Dirs]
 Name: "{localappdata}\DaveBox"; Flags: uninsneveruninstall
+; Updates tauschen die Programmdateien selbst aus – das muss auch klappen, wenn „für alle Benutzer“
+; (C:\Program Files) gewaehlt wurde. Neue Dateien erben diese Rechte.
+Name: "{app}"; Permissions: users-modify
 
 [Run]
 Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\app\davebox_start.py"""; WorkingDir: "{app}\app"; Description: "{cm:Starten}"; Flags: postinstall nowait skipifsilent

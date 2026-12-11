@@ -877,7 +877,8 @@ async function ueberVersion(f) {
     const v = st.version;
     let status;
     if (!fertig) status = "prüfe auf Updates …";
-    else if (st.neu && st.neu.length) status = st.app || zustand.desktop ? "Update da – kommt von selbst, sobald die Box frei ist"
+    else if (st.neu && st.neu.length && st.auto_fehler) status = "Update geht nicht: " + st.auto_fehler + " (Dave-Menü → Updates)";
+    else if (st.neu && st.neu.length) status = st.app || zustand.desktop ? "Update da – kommt von selbst, sobald die Box frei ist (oder Dave-Menü → Updates)"
       : "Update da – Einstellungen → Updates";
     else if (st.geprueft) status = "✔ neueste Version";
     else status = "ob es Neues gibt, ließ sich gerade nicht prüfen";

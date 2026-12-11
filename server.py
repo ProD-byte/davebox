@@ -6263,13 +6263,15 @@ def update_status(pruefen=True):
     st = {"da": True, "version": _version(), "neu": g["neu"], "geprueft": pruefen and not g.get("fehler"),
           "am_pc": ENTWICKLUNG, "app": DESKTOP, "auto": UPDATES.auto(), "eigene_aenderungen": UPDATES.eigene_aenderungen(),
           "kanal": UPDATES.kanal(), "zweig": UPDATES.zweig(), "weiter": bool(g.get("weiter")),
-          "nachruesten": UPDATES.nr_status(), "hinweis": UPDATES.hinweis(), "neue_nummer": g.get("nummer")}
+          "nachruesten": UPDATES.nr_status(), "hinweis": UPDATES.hinweis(), "neue_nummer": g.get("nummer"),
+          "auto_fehler": UPDATE_AUTO_FEHLER["text"] if g["neu"] else None}
     if pruefen and g.get("fehler"):
         st["fehler"] = g["fehler"]
     return st
 
 
 UPDATE_LAEUFT = {"seit": 0}               # die Oberflaeche zeigt dann „Neues Update wird installiert …“
+UPDATE_AUTO_FEHLER = {"text": None}       # letzter Grund, warum das automatische Update nicht ging (fuer die Anzeige)
 
 
 def _neuigkeiten():
@@ -6369,8 +6371,10 @@ def update_auto_versuch():
         return
     try:
         r = update_einspielen(automatisch=True)
+        UPDATE_AUTO_FEHLER["text"] = None
         print("Automatisches Update:", r.get("version"), flush=True)
     except Exception as e:
+        UPDATE_AUTO_FEHLER["text"] = str(e)[:300]
         print("Automatisches Update geht gerade nicht:", e, flush=True)
 
 
