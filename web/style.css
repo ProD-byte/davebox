@@ -1497,3 +1497,15 @@ body.erst-modus #schreibtisch, body.erst-modus #leiste { visibility: hidden; }
 .hilfe-frage p { font-size: 16px; margin: 0; }
 .steuer-leiste { pointer-events: auto; position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 960; display: flex; align-items: center; gap: 14px;
   padding: 6px 8px 6px 16px; background: #2f8f4e; color: #fff; border: 3px solid #1b1a17; font-weight: 800; font-size: 17px; box-shadow: 4px 4px 0 rgba(0,0,0,.35); }
+.live-leiste { display: flex; align-items: center; gap: 8px; height: 44px; max-width: 320px; padding: 0 12px; margin-right: 6px; border: 2px solid #1b1a17;
+  background: #fff3ee; font: inherit; font-size: 17px; font-weight: 800; color: #1b1a17; cursor: pointer; white-space: nowrap; }
+.live-leiste span { overflow: hidden; text-overflow: ellipsis; }
+.live-leiste i, .live-menue-zeile i { width: 12px; height: 12px; border-radius: 50%; background: #e2462b; box-shadow: 0 0 8px #e2462b; flex: none; animation: zuschau-puls 1.6s infinite; }
+.live-leiste.pause i { background: #c9a227; box-shadow: none; animation: none; }
+.live-leiste:hover { background: #ffe1d6; }
+.live-menue { pointer-events: auto; position: absolute; right: 120px; bottom: 86px; z-index: 970; min-width: 280px; background: #fffbea; border: 3px solid #1b1a17; box-shadow: 6px 6px 0 rgba(0,0,0,.35); }
+.live-menue-kopf { padding: 8px 12px; font-weight: 800; background: var(--orange); color: #fff; }
+.live-menue-zeile { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border: 0; border-top: 2px solid #e4dccb; background: none; font: inherit; text-align: left; cursor: pointer; }
+.live-menue-zeile:hover { background: #ffe9c7; }
+.live-menue-zeile b { font-size: 17px; }
+.live-menue-zeile small { flex: 1; text-align: right; color: #5d574b; font-size: 15px; }

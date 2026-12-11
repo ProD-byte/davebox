@@ -63,7 +63,9 @@ beides bekommt der Assistent automatisch dazu.
   Automatisch (Schalter „Freunde dürfen automatisch zuschauen“, Standard an): Sobald man spielt und ein Freunde-Netz
   verbunden ist, schaltet sich Zuschauen von selbst ein. Freunde im Freunde-Netz (und im Heimnetz) bekommen unten
   rechts den Hinweis „Box X spielt gerade Y“ mit „Zuschauen“ – das Bild öffnet sich direkt in ihrer Dave Box, ohne
-  Link. Im Fenster „Freunde schauen zu“ steht außerdem die Liste „Freunde spielen gerade“. Eine Minute nach dem
+  Link. Solange Freunde spielen, steht rechts in der Taskleiste ein rotes Live-Zeichen mit Name und Spiel
+  (z. B. „Karo · Doom“) – antippen öffnet das Zuschauen, bei mehreren Freunden erst eine kleine Liste.
+  Im Fenster „Freunde schauen zu“ steht außerdem die Liste „Freunde spielen gerade“. Eine Minute nach dem
   Spiel schaltet sich das automatische Zuschauen wieder aus.
 - Fernsteuern zum Helfen (über „Freunde schauen zu“): Im Zuschau-Fenster beim Freund auf „🎮 Fernsteuern anfragen“.
   Beim Spieler erscheint „X möchte deine Box fernsteuern – Erlauben?“. Nur nach „Erlauben“ kann der Helfer ins
