@@ -702,21 +702,38 @@ ECHTES_DOSBOX = dosbox_programm() is not None
 SIMULIERT = ATTRAPPE and not ECHTES_DOSBOX
 
 
-TEMPO = {"langsam": "3000", "286": "8000", "386": "20000", "486": "60000", "pentium": "max"}
+TEMPO = {"xt": "300", "langsam": "3000", "286": "8000", "386": "20000", "486": "60000", "pentium": "max"}
 # Spiele, die bei voller Geschwindigkeit haengen oder viel zu schnell laufen (Lemmings friert nach der
 # Auswahl am Anfang ein und laeuft nur weiter, wenn DOSBox den Fokus verliert). Gilt, solange man das
 # Tempo nicht selbst einstellt.
-TEMPO_BEKANNT = [(re.compile(r"lemming", re.I), "386")]   # Lemmings, Lemminge, Oh No! More Lemmings …
+TEMPO_BEKANNT = [(re.compile(r"lemming", re.I), "386", "friert bei voller Geschwindigkeit ein")]
+try:                                   # recherchierte Liste (tempo_daten.py): welches Spiel welche CPU braucht
+    import tempo_daten
+    _liste = []
+    for _m, _stufe, _grund in tempo_daten.SPIELE:
+        try:
+            if _stufe in TEMPO:
+                _liste.append((re.compile(_m, re.I), _stufe, _grund))
+        except re.error:
+            pass                       # ein kaputter Eintrag soll den Rest nicht verhindern
+    TEMPO_BEKANNT = _liste + TEMPO_BEKANNT
+except Exception as _e:                # fehlt oder kaputt: dann nur die eingebauten Vorgaben
+    print("Tempo-Liste:", _e, flush=True)
 
 
 def tempo_von(eintrag):
-    """Tempo eines Spiels: selbst gewaehlt > bekannte Vorgabe > eingetragen > Pentium."""
+    """Tempo eines Spiels: selbst gewaehlt > Liste (tempo_daten.py) > vor 1989: 386er > eingetragen > Pentium."""
     tempo = eintrag.get("tempo") or "pentium"
     if not eintrag.get("tempo_gewaehlt") and tempo == "pentium" and not eintrag.get("zyklen"):
         name = eintrag.get("name", "")
-        for muster, vorgabe in TEMPO_BEKANNT:
+        for muster, vorgabe, _grund in TEMPO_BEKANNT:
             if muster.search(name):
                 return vorgabe
+        # Nicht in der Liste, aber sehr alt: vorsichtshalber gebremst – alte Spiele messen die Zeit oft
+        # noch an der CPU (Recherche Vogons-Liste: bis ~1989 meist hoechstens 386er-Tempo)
+        jahr = str(eintrag.get("jahr") or "")[:4]
+        if jahr.isdigit() and 1980 <= int(jahr) < 1989:
+            return "386"
     return tempo
 
 
@@ -1335,7 +1352,7 @@ def spielzeit_merken(sid, sekunden):
 
 
 # ---------------------------------------------------------------- Absturz-Hilfe
-TEMPO_REIHE = ["pentium", "486", "386", "286", "langsam"]
+TEMPO_REIHE = ["pentium", "486", "386", "286", "langsam", "xt"]
 
 
 def absturz_bericht(l, dauer):

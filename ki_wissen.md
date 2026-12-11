@@ -209,7 +209,11 @@ Speicher-Trick (LOADFIX), Gamepad-Belegung, CDs/Disketten, „💿 CD austausche
 - Spiel friert ein (Bild steht, z.B. Lemmings gleich nach der Auswahl am Anfang) und läuft nur kurz weiter,
   wenn man Alt+Esc/Alt+Tab drückt oder das Fenster wechselt: Das Spiel ist für den schnellen PC zu schnell
   eingestellt. Lösung: in „Bearbeiten“ das Tempo senken (Pentium → 486er → 386er) – oder den KI-Assistenten
-  bitten, das Spiel langsamer zu stellen. Lemmings/Lemminge startet automatisch als 386er. Ob das Spiel
+  bitten, das Spiel langsamer zu stellen. Die Box kennt rund 80 DOS-Spiele, die bei voller Geschwindigkeit zu schnell
+  laufen oder hängen (z.B. Lemmings, Wing Commander 1/2, Prince of Persia, Ultima IV–VII, Space Quest IV,
+  Jazz Jackrabbit), und startet sie automatisch im passenden Tempo; Spiele von vor 1989 starten
+  vorsichtshalber als 386er. Tempo-Stufen in Bearbeiten: Pentium (schnell), 486er, 386er, 286er,
+  Sehr langsam, XT (ganz alt, für Alley Cat & Co.). Wer selbst ein Tempo wählt, behält es. Ob das Spiel
   „installiert“ oder nur kopiert wurde, spielt dafür keine Rolle.
 - Spiel fragt nach der CD: CD-Symbol unten antippen bzw. Strg + F4; fehlt die CD ganz, unter Bearbeiten prüfen,
   ob sie dazugehört. Fehlen Musikspuren: bessere Fassung aus „Spiele aus dem Internet“ laden – die Box fragt

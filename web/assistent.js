@@ -2,7 +2,7 @@
 "use strict";
 
 const SOUND_HINWEIS = "Soundkarte: Sound Blaster 16 · Port 220 · IRQ 5 · DMA 1 · HDMA 5 — Musik: General MIDI / MPU-401 · Port 330";
-const TEMPI = [["pentium", "Pentium (schnell)"], ["486", "486er"], ["386", "386er"], ["286", "286er"], ["langsam", "XT (ganz alt)"]];
+const TEMPI = [["pentium", "Pentium (schnell)"], ["486", "486er"], ["386", "386er"], ["286", "286er"], ["langsam", "Sehr langsam"], ["xt", "XT (ganz alt)"]];
 const GENRES = ["Neu", "Action", "Strategie", "Abenteuer", "Jump & Run", "Knobeln", "Rennen", "Simulation", "Rollenspiel", "Sport", "Lernen"];
 
 function mb(bytes) {
