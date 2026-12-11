@@ -273,7 +273,15 @@ class Sprechtaste:
         offen = {}
         while True:
             try:
-                for n in os.listdir("/dev/input"):
+                da = set(os.listdir("/dev/input"))
+                for k in [k for k, v in offen.items() if v is None or k not in da]:
+                    if offen[k] is not None:
+                        try:
+                            os.close(offen[k])
+                        except OSError:
+                            pass
+                    del offen[k]                       # beim naechsten Mal neu versuchen (Rechte kommen oft spaeter)
+                for n in da:
                     if n.startswith("event") and n not in offen:
                         try:
                             offen[n] = os.open("/dev/input/" + n, os.O_RDONLY | os.O_NONBLOCK)

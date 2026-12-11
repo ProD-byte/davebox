@@ -84,8 +84,11 @@ beides bekommt der Assistent automatisch dazu.
 - KI mit Freunden teilen (Einstellungen → KI-Helfer → „Mit Freunden teilen“): Wer bei einer KI angemeldet ist,
   kann sie Freunden freigeben, die selbst keinen Zugang haben – je Freund „KI teilen“ und ein Tageslimit
   (5–100 Fragen). Die Fragen des Freundes laufen über die Box des Besitzers und kosten dessen Guthaben; der
-  Schlüssel bzw. die Anmeldung verlässt die Box nie. Beim Freund steht dann im KI-Helfer „Du benutzt die KI
-  von …“, und KI-Assistent, „KI fragen“ usw. funktionieren, solange die Box des Besitzers an ist. Geht es
+  Schlüssel bzw. die Anmeldung verlässt die Box nie. Der Freund bekommt unten rechts „… teilt die KI mit dir“
+  und muss „Annehmen“ drücken (vorher geht nichts an fremde Boxen). Dann steht bei ihm im KI-Helfer „Du benutzt
+  die KI von …“ (mit Knopf „Nicht mehr benutzen“), und KI-Assistent, „KI fragen“ usw. funktionieren, solange die
+  Box des Besitzers an ist. Abgesichert mit einem geheimen Schlüssel je Freund – andere Geräte im WLAN können
+  die KI nicht mitbenutzen. Hintergrund-Übersetzungen von Lösungen laufen nicht über die geteilte KI. Geht es
   nicht: Box des Besitzers aus, Tageslimit erreicht („Morgen geht es weiter“), Freigabe beendet, oder unter
   Windows die Firewall nicht freigegeben (Knopf „Freigeben“ im selben Abschnitt). Eine eigene KI hat immer
   Vorrang vor der geteilten.

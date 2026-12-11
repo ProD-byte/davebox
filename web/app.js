@@ -627,6 +627,7 @@ function fenster(opt) {
     const b = document.createElement("button");
     // „Schließen“ ist nie der orange Hauptknopf – so sieht er in allen Fenstern gleich aus
     b.className = "knopf" + (k.haupt && k.text !== "Schließen" ? " haupt" : "");
+    if (k.text === "Schließen") b.dataset.schliessen = "1";     // fuer Enter/Gamepad A, wenn es keinen Hauptknopf gibt
     b.textContent = k.text;
     if (k.id) b.dataset.k = k.id;
     b.onclick = async () => {
@@ -1481,7 +1482,13 @@ function bestaetigen() {
   const menue = [$("#dave-menue"), $("#kontext")].find(m => !m.classList.contains("versteckt"));
   if (menue) { const b = $("button.fokus", menue) || $("button", menue); b.click(); return; }
   const f = vordersteFenster();
-  if (f) { const k = $(".knopfreihe .knopf.haupt:not(:disabled)", f); if (k) k.click(); return; }
+  if (f) {
+    const alle = $$(".knopfreihe .knopf:not(:disabled)", f);
+    const k = $(".knopfreihe .knopf.haupt:not(:disabled)", f) || $(".knopfreihe .knopf[data-schliessen]", f)
+      || (alle.length === 1 ? alle[0] : null);
+    if (k) k.click();
+    return;
+  }
   // wie der 2. Klick: Spiel -> Info-Fenster; Ordner/Zurueck/Download -> oeffnen
   const s = gewaehltesSpiel(); if (!s) return;
   if (ist_pseudo(s)) starteSpiel(s); else { klang.klick(); spielInfo(s); }

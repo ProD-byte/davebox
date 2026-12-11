@@ -35,6 +35,27 @@ function chatHinweis(n) {
   setTimeout(weg, 15000);
 }
 
+/* Ein Freund bietet seine KI an: erst nach „Annehmen“ gehen Fragen dorthin (bleibt stehen, bis entschieden) */
+function kiAngebotHinweis(a) {
+  if ($(`.ki-angebot[data-von="${a.ich}"]`)) return;
+  const h = el(`<div class="live-hinweis chat-hinweis ki-angebot"><img class="sym"><div><b></b><small></small></div>
+      <button class="knopf haupt">Annehmen</button><button class="knopf">Nein</button></div>`);
+  h.dataset.von = a.ich;
+  $("img", h).src = SYMBOLE.ki || SYMBOLE.chat;
+  $("b", h).textContent = `${a.box} teilt die KI mit dir`;
+  $("small", h).textContent = `Du kannst dann ${a.name || "die KI"} benutzen, ohne eigenen Zugang. Deine Fragen gehen an diese Box.`;
+  const antwort = async ja => {
+    klang.klick(); h.remove();
+    try { await api("/api/ki/teilen", { aktion: "annehmen", von: a.ich, ja }); }
+    catch (e) { meldung("KI teilen", e.message, true); }
+    if (ja) meldung("KI teilen", `Ab jetzt hilft dir ${a.name || "die KI"} von ${a.box}, solange deren Box an ist.`);
+  };
+  $(".knopf.haupt", h).onclick = () => antwort(true);
+  $$(".knopf", h)[1].onclick = () => antwort(false);
+  ($("#fenster-ebene") || document.body).appendChild(h);
+  klang.erfolg && klang.erfolg();
+}
+
 /* Zaehler am Freunde-Knopf der Taskleiste */
 function chatZaehler() {
   const k = $("#live-freunde");
@@ -56,6 +77,7 @@ function chatZaehler() {
     chatStand.erstes = false;
     chatStand.ungelesen = st.ungelesen;
     chatZaehler();
+    (st.ki_angebote || []).forEach(kiAngebotHinweis);
   } catch (e) { /* naechstes Mal */ }
   setTimeout(chatPruefen, 3000);
 })();

@@ -191,8 +191,11 @@ function kiFenster() {
     teil.innerHTML = "";
     if (tz.freund && !tz.eigene_ki) box.before(teil); else box.after(teil);
     if (tz.freund && !tz.eigene_ki) {
-      const b = el(`<div class="ki-ok ki-geteilt"><span class="ki-haken">✓</span><div><b></b><small>Deine Fragen laufen über die Box deines Freundes – du brauchst keinen eigenen Zugang.</small></div></div>`);
+      const b = el(`<div class="ki-ok ki-geteilt"><span class="ki-haken">✓</span><div><b></b><small>Deine Fragen laufen über die Box deines Freundes – du brauchst keinen eigenen Zugang.</small></div>
+          <button class="knopf klein">Nicht mehr benutzen</button></div>`);
       $("b", b).textContent = `Du benutzt die KI von ${tz.freund.box}` + (tz.freund.ki ? ` (${tz.freund.ki})` : "");
+      $("button", b).onclick = () => { klang.klick(); teilenSenden({ aktion: "annehmen", von: tz.freund.ich, ja: false })
+        .then(() => api("/api/ki").then(x => { st = x; malen(); })); };
       teil.appendChild(b);
       return;
     }
@@ -200,7 +203,7 @@ function kiFenster() {
     teil.appendChild(el(`<div class="lan-abschnitt">Mit Freunden teilen</div>`));
     teil.appendChild(el(`<p class="ki-teilen-tipp">Freunde ohne eigenen KI-Zugang können deine KI mitbenutzen. Ihre Fragen laufen über diese Box
       und kosten dein Guthaben – dein Schlüssel bzw. deine Anmeldung bleibt hier und wird nie weitergegeben.
-      Pro Freund legst du fest, wie viele Fragen am Tag erlaubt sind.</p>`));
+      Pro Freund legst du fest, wie viele Fragen am Tag erlaubt sind. Der Freund muss das Angebot auf seiner Box annehmen.</p>`));
     if (tz.firewall === false) {
       const fw = el(`<div class="lan-firewall"><span>Die Windows-Firewall lässt Freunde noch nicht durch. Einmal freigeben (nur fürs Heimnetz/Freunde-Netz):</span><button class="knopf haupt klein">Freigeben</button></div>`);
       $("button", fw).onclick = async e => {
@@ -220,7 +223,8 @@ function kiFenster() {
       z.classList.toggle("an", !!x.online);
       z.classList.toggle("frei", !!x.frei);
       $("b", z).textContent = x.box;
-      $("small", z).textContent = (x.online ? "online" : "offline") + (x.frei ? ` · heute ${x.heute} von ${x.limit} Fragen` : "");
+      $("small", z).textContent = (x.online ? "online" : "offline") + (!x.frei ? "" : !x.zugestellt
+        ? " · Angebot wird zugestellt, sobald die Box an ist" : ` · heute ${x.heute} von ${x.limit} Fragen`);
       const sel = $("select", z);
       [5, 10, 20, 50, 100].forEach(n => sel.appendChild(new Option(n + " Fragen", n)));
       sel.value = String([5, 10, 20, 50, 100].includes(x.limit) ? x.limit : 20);

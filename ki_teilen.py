@@ -7,11 +7,14 @@ Box also nie.
 
 Schutz:
 - nur Anfragen aus privaten Netzen / den Freunde-Netzen,
+- nur mit dem geheimen Schluessel, den diese Box dem Freund beim Freigeben direkt geschickt hat (die Kennung
+  „ich“ allein reicht nicht – die sieht jeder im Netz),
 - nur von Boxen, die freigeschaltet sind UND gerade online gemeldet sind,
 - Tageslimit je Freund (die Fragen kosten Guthaben beim Anbieter des Besitzers),
 - hoechstens eine Frage je Freund gleichzeitig, Groesse begrenzt.
 """
 import base64
+import hmac
 import ipaddress
 import json
 import threading
@@ -35,6 +38,7 @@ class Teilen:
         self.sperre = threading.Lock()
         self.laeuft_fuer = set()
         self.letzte = {}                 # ich -> Zeit der letzten Frage (fuer die Anzeige)
+        self._start = threading.Lock()   # abgleichen() kommt aus zwei Threads
 
     # ------------------------------------------------------------ Zaehler (je Tag)
     def _zaehler(self):
@@ -48,17 +52,24 @@ class Teilen:
         return z
 
     def heute(self):
-        return self._zaehler()["fragen"]
+        with self.sperre:
+            return self._zaehler()["fragen"]
 
     def _zaehlen(self, ich):
         with self.sperre:
             z = self._zaehler()
             z["fragen"][ich] = z["fragen"].get(ich, 0) + 1
-            self.datei.write_text(json.dumps(z), encoding="utf-8")
+            tmp = self.datei.with_suffix(".tmp")          # erst ganz schreiben, dann tauschen
+            tmp.write_text(json.dumps(z), encoding="utf-8")
+            tmp.replace(self.datei)
 
     # ------------------------------------------------------------ Dienst an/aus
     def abgleichen(self, aktiv):
         """Laeuft genau dann, wenn diese Box eine KI hat und mindestens ein Freund freigeschaltet ist."""
+        with self._start:
+            self._abgleichen(aktiv)
+
+    def _abgleichen(self, aktiv):
         soll = bool(aktiv and self.freigaben())
         if soll and not self.server:
             teilen = self
@@ -110,7 +121,8 @@ class Teilen:
         # online muss die Box sein; die Adresse darf abweichen (Boxen mit WLAN + Freunde-Netz melden sich
         # ueber die eine Netzkarte und fragen ueber die andere)
         box = next((b for b in self.lan.online() if b["ich"] == ich), None)
-        if not frei or not box:
+        geheim = str((frei or {}).get("token") or "")
+        if not frei or not box or not geheim or not hmac.compare_digest(geheim, str(d.get("token") or "")):
             return 403, {"fehler": "Diese Dave Box darf die KI hier nicht benutzen."}
         limit = int(frei.get("limit") or 20)
         if self.heute().get(ich, 0) >= limit:
@@ -121,8 +133,9 @@ class Teilen:
             self.laeuft_fuer.add(ich)
         try:
             bilder = [(m, base64.b64decode(b)) for m, b in (d.get("bilder") or [])[:4]]
+            effort = d.get("effort") if d.get("effort") in ("low", "medium", "high") else None
             ergebnis = self.ausfuehren(str(d.get("system") or ""), str(d.get("text") or ""), d.get("schema") or {},
-                                       bilder or None, d.get("effort"), bool(d.get("netz")))
+                                       bilder or None, effort, bool(d.get("netz")))
             self._zaehlen(ich)
             self.letzte[ich] = time.time()
             return 200, {"ergebnis": ergebnis}
@@ -131,9 +144,9 @@ class Teilen:
                 self.laeuft_fuer.discard(ich)
 
 
-def fragen(ip, port, ich, system, text, schema, bilder=None, effort=None, netz=False):
+def fragen(ip, port, ich, token, system, text, schema, bilder=None, effort=None, netz=False):
     """Als Freund: die KI-Frage an die Box eines Freundes schicken -> dict (die Antwort der KI)."""
-    roh = json.dumps({"ich": ich, "system": system, "text": text, "schema": schema, "effort": effort, "netz": netz,
+    roh = json.dumps({"ich": ich, "token": token, "system": system, "text": text, "schema": schema, "effort": effort, "netz": netz,
                       "bilder": [(m, base64.b64encode(b).decode("ascii")) for m, b in (bilder or [])]}).encode("utf-8")
     anfrage = urllib.request.Request(f"http://{ip}:{int(port or PORT)}/ki", data=roh, method="POST",
                                      headers={"Content-Type": "application/json"})

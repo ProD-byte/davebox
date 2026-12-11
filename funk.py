@@ -98,6 +98,8 @@ class Funk:
         self._nr = 0
         self._laut_bis = 0
         self._mix_rest = array.array("h")
+        self._lauf = 0                  # Durchgang: aus und gleich wieder an -> alte Threads hoeren sicher auf
+        self._e = ({}, 0.0)             # Einstellungen, kurz zwischengespeichert (sonst 100-mal pro Sekunde gelesen)
 
     # ------------------------------------------------------------ an / aus
     def einschalten(self):
@@ -111,10 +113,22 @@ class Funk:
             self.sock.close()
             self.sock = None
             raise RuntimeError("Der Sprechfunk lässt sich nicht starten (Port belegt?).")
+        self._lauf += 1
+        self._mix_rest = array.array("h")
         self.an = True
         self.taste.taste = (self.einstellungen().get("funk_taste") or None)
         for ziel in (self._empfangen, self._aufnehmen, self._abspielen):
-            threading.Thread(target=ziel, daemon=True).start()
+            threading.Thread(target=ziel, args=(self._lauf,), daemon=True).start()
+
+    def _laeuft(self, lauf):
+        return self.an and lauf == self._lauf
+
+    def _einst(self):
+        e, zeit = self._e
+        if time.time() - zeit > 1:
+            e = self.einstellungen()
+            self._e = (e, time.time())
+        return e
 
     def ausschalten(self):
         self.an = False
@@ -151,15 +165,15 @@ class Funk:
         self.pegel = pegel
         if self.stumm:
             return False
-        if self.einstellungen().get("funk_modus", "ptt") == "dauer":
+        if self._einst().get("funk_modus", "ptt") == "dauer":
             if pegel > SCHWELLE:
                 self._laut_bis = time.time() + NACHLAUF
             return time.time() < self._laut_bis
         return self.taste.unten()
 
-    def _aufnehmen(self):
+    def _aufnehmen(self, lauf):
         rest = b""
-        while self.an:
+        while self._laeuft(lauf):
             def stueck(d):
                 nonlocal rest
                 rest += d
@@ -167,7 +181,7 @@ class Funk:
                     pcm, rest = rest[:geraet.BYTES], rest[geraet.BYTES:]
                     self._senden(pcm)
             try:
-                geraet.strom(True, lambda: self.an, stueck)
+                geraet.strom(True, lambda: self._laeuft(lauf), stueck)
             except Exception as e:
                 self.fehler = str(e)
                 self.pegel = 0
@@ -186,8 +200,8 @@ class Funk:
                 pass
 
     # ------------------------------------------------------------ Netz -> Puffer
-    def _empfangen(self):
-        while self.an:
+    def _empfangen(self, lauf):
+        while self._laeuft(lauf):
             s = self.sock
             if not s:
                 break
@@ -200,7 +214,7 @@ class Funk:
             if not (_privat(ip) or self.erlaubt(ip)):
                 continue
             wer = roh[4:16].decode("ascii", "replace").rstrip("_")
-            if not any(b["ich"] == wer and b["ip"] == ip for b in self.teilnehmer()):
+            if not any(b["ich"] == wer for b in self.teilnehmer()):
                 continue
             with self.sperre:
                 q = self.puffer.setdefault(wer, _Puffer())
@@ -231,18 +245,18 @@ class Funk:
                         summe[i] += x
         if summe is None:
             return array.array("h", bytes(geraet.BYTES))
-        faktor = max(0, min(150, int(self.einstellungen().get("funk_lautst", 100)))) / 100
+        faktor = max(0, min(150, int(self._einst().get("funk_lautst", 100)))) / 100
         return array.array("h", (max(-32768, min(32767, int(x * faktor))) for x in summe))
 
-    def _abspielen(self):
-        while self.an:
+    def _abspielen(self, lauf):
+        while self._laeuft(lauf):
             def daten(n):
                 while len(self._mix_rest) < n:
                     self._mix_rest.extend(self._mischen())
                 aus, self._mix_rest = self._mix_rest[:n], self._mix_rest[n:]
                 return aus.tobytes()
             try:
-                geraet.strom(False, lambda: self.an, daten)
+                geraet.strom(False, lambda: self._laeuft(lauf), daten)
             except Exception as e:
                 self.fehler = str(e)
                 time.sleep(3)

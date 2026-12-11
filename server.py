@@ -20,6 +20,7 @@ import subprocess
 import sys
 import threading
 import ipaddress
+import secrets
 import uuid
 import time
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
@@ -726,8 +727,10 @@ except Exception as _e:                # fehlt oder kaputt: dann nur die eingeba
 
 def tempo_von(eintrag):
     """Tempo eines Spiels: selbst gewaehlt > Liste (tempo_daten.py) > vor 1989: 386er > eingetragen > Pentium."""
+    if not eintrag.get("tempo") and eintrag.get("zyklen"):
+        return ""                      # eigene Zyklen (cpu_cycles) – baue_dosbox_conf nimmt dann „zyklen“
     tempo = eintrag.get("tempo") or "pentium"
-    if not eintrag.get("tempo_gewaehlt") and tempo == "pentium" and not eintrag.get("zyklen"):
+    if not eintrag.get("tempo_gewaehlt") and tempo == "pentium":
         name = eintrag.get("name", "")
         for muster, vorgabe, _grund in TEMPO_BEKANNT:
             if muster.search(name):
@@ -791,7 +794,7 @@ def einstellungen_setzen(daten):
             fav.append({"text": text, "sammlung": sml})
         e["favoriten"] = fav
     EINSTELLUNGEN_DATEI.parent.mkdir(parents=True, exist_ok=True)
-    EINSTELLUNGEN_DATEI.write_text(json.dumps(e, indent=1, ensure_ascii=False), encoding="utf-8")
+    _einstellungen_schreiben(e)
     return e
 
 
@@ -1792,6 +1795,11 @@ def _chat_rein(d, ip):
     if not (ipaddress.ip_address(ip).is_private or FREUNDE.ist_freunde_ip(ip)):
         return
     c, wer = d["chat"], str(d.get("ich") or "")[:20]
+    if isinstance(c.get("ki"), dict):
+        _ki_angebot_rein(wer, str(d.get("box") or ip)[:60], c["ki"])
+        return
+    if wer not in {b["ich"] for b in LAN.online()}:
+        return                         # nur von Boxen, die sich gemeldet haben (gegen Muell-Pakete)
     text = _chat_text(c.get("text"))
     if not wer or not text:
         return
@@ -1808,6 +1816,37 @@ def _chat_rein(d, ip):
 
 
 LAN.bei_chat = _chat_rein
+
+# KI-Angebote von Freunden (ki_teilen.py): {ich_des_besitzers: {"box", "name", "token", "angenommen"}}
+KI_FREUNDE_DATEI = DATEN / "ki-freunde.json"
+
+
+def _ki_freunde_laden():
+    try:
+        d = json.loads(KI_FREUNDE_DATEI.read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _ki_freunde_speichern(d):
+    tmp = KI_FREUNDE_DATEI.with_suffix(".tmp")
+    tmp.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(KI_FREUNDE_DATEI)
+
+
+def _ki_angebot_rein(wer, box, k):
+    """Ein Freund bietet seine KI an. Erst wenn hier jemand „Annehmen“ drueckt, gehen Fragen dorthin –
+    sonst koennte sich jedes Geraet im Netz als „KI“ ausgeben und alle Fragen mitlesen."""
+    token = str(k.get("token") or "")
+    if not wer or not 16 <= len(token) <= 80:
+        return
+    with CHAT_SPERRE:
+        alle = _ki_freunde_laden()
+        alt = alle.get(wer) or {}
+        alle[wer] = {"box": box, "name": str(k.get("name") or "KI")[:30], "token": token,
+                     "angenommen": bool(alt.get("angenommen") and alt.get("token") == token)}
+        _ki_freunde_speichern(alle)
 
 
 def chat_status(mit=None):
@@ -1828,7 +1867,9 @@ def chat_status(mit=None):
     liste = sorted(freunde.values(), key=lambda x: (not x["online"], -x["zeit"], x["box"].lower()))
     neueste = max((dict(n, wer=w, box=f.get("box")) for w, f in alle.items() for n in f.get("nachrichten", [])[-1:]
                    if n.get("von") == "du"), key=lambda n: n["zeit"], default=None)
-    antwort = {"freunde": liste, "ungelesen": sum(x["ungelesen"] for x in liste), "neueste": neueste}
+    antwort = {"freunde": liste, "ungelesen": sum(x["ungelesen"] for x in liste), "neueste": neueste,
+               "ki_angebote": [{"ich": w, "box": a.get("box"), "name": a.get("name")}
+                               for w, a in _ki_freunde_laden().items() if not a.get("angenommen")]}
     if mit:
         antwort["nachrichten"] = (alle.get(mit) or {}).get("nachrichten", [])[-100:]
     return antwort
@@ -1874,10 +1915,12 @@ def chat_aktion(daten):
 def _praesenz():
     """Was diese Box bei ihrer Online-Meldung mitschickt: Sprechfunk an? KI fuer welche Freunde?"""
     d = {"funk": True, "funk_port": FUNK.port} if FUNK.an else {}
-    frei = einstellungen().get("ki_teilen") or {}
-    if frei and KI_TEILEN.server:
-        d.update(ki_fuer=list(frei), ki_port=KI_TEILEN.port, ki_name=_ki_eigen()[1] or "KI")
+    if KI_TEILEN.server:               # wer mitbenutzen darf, steht NICHT drin – das weiss nur der Freund selbst
+        d.update(ki_teilt=True, ki_port=KI_TEILEN.port, ki_name=_KI_NAME.get("name") or "KI")
     return d
+
+
+_KI_NAME = {}                          # Name der eigenen KI, von _ki_teilen_schleife nachgefuehrt
 
 
 LAN.praesenz = _praesenz
@@ -1886,7 +1929,14 @@ LAN.praesenz = _praesenz
 def _einstellung(**werte):
     e = einstellungen()
     e.update(werte)
-    EINSTELLUNGEN_DATEI.write_text(json.dumps(e, ensure_ascii=False, indent=1), encoding="utf-8")
+    _einstellungen_schreiben(e)
+
+
+def _einstellungen_schreiben(e):
+    """Erst ganz schreiben, dann tauschen – wer gleichzeitig liest (z. B. der Sprechfunk), sieht nie eine halbe Datei."""
+    tmp = EINSTELLUNGEN_DATEI.with_suffix(".tmp")
+    tmp.write_text(json.dumps(e, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp.replace(EINSTELLUNGEN_DATEI)
 
 
 def funk_status():
@@ -2659,8 +2709,11 @@ def _ki_eigen():
 
 
 def _ki_freund():
-    """Eine Box im Netz, die ihre KI mit uns teilt -> Eintrag aus LAN.online() oder None."""
-    return next((b for b in LAN.online() if LAN.ich in (b.get("ki_fuer") or [])), None)
+    """Eine Box im Netz, deren KI-Angebot hier angenommen wurde und die gerade online ist und teilt
+    -> Eintrag aus LAN.online() mit "token", oder None."""
+    angenommen = {w: a for w, a in _ki_freunde_laden().items() if a.get("angenommen")}
+    b = next((b for b in LAN.online() if b.get("ki_teilt") and b["ich"] in angenommen), None)
+    return dict(b, token=angenommen[b["ich"]]["token"]) if b else None
 
 
 def ki_status():
@@ -2720,18 +2773,20 @@ def ki_konto(daten):
     return ki_status()
 
 
-def ki_anfrage(system, text, schema, bilder=None, effort=None, netz=False):
+def ki_anfrage(system, text, schema, bilder=None, effort=None, netz=False, freund_ok=True):
     """Frage an die gewaehlte KI (Claude, ChatGPT oder Gemini) -> dict, oder None am PC ohne KI (Probe).
     bilder: [(mime, bytes)] – z. B. der DOSBox-Bildschirm fuer „KI installiert für mich“.
     netz: Claude darf dabei im Internet suchen (Websuche)."""
     st = ki_status()
     aktiv = st["aktiv"]
     if aktiv == "freund":
+        if not freund_ok:
+            return None                # Nebenbei-Arbeit (z. B. Uebersetzen) nicht auf Kosten des Freundes
         fr = _ki_freund()
         if not fr:
             raise RuntimeError("Der Freund, der seine KI teilt, ist gerade nicht online.")
-        return ki_teilen.fragen(fr["ip"], fr.get("ki_port"), LAN.ich, system, text, schema, bilder=bilder,
-                                effort=effort, netz=netz)
+        return ki_teilen.fragen(fr["ip"], fr.get("ki_port"), LAN.ich, fr["token"], system, text, schema,
+                                bilder=bilder, effort=effort, netz=netz)
     if aktiv == "claude":
         return ki_helfer.anfrage(system, text, schema, bilder=bilder, effort=effort or "medium", netz=netz)
     if aktiv:
@@ -2757,10 +2812,32 @@ KI_TEILEN = ki_teilen.Teilen(LAN, lambda: einstellungen().get("ki_teilen") or {}
                              bind="127.0.0.1" if ENTWICKLUNG else "0.0.0.0")
 
 
+def _ki_angebot_schicken(ich):
+    """Dem Freund den geheimen Schluessel direkt schicken (mit Empfangsbestaetigung, wie eine Chat-Nachricht)."""
+    f = (einstellungen().get("ki_teilen") or {}).get(ich)
+    box = next((b for b in LAN.online() if b["ich"] == ich), None)
+    if not f or not box or not f.get("token"):
+        return
+    ok = LAN.chat_senden(ich, box["ip"], "", uuid.uuid4().hex[:12],
+                         extra={"ki": {"token": f["token"], "name": _KI_NAME.get("name") or "KI"}})
+    if ok:
+        frei = dict(einstellungen().get("ki_teilen") or {})
+        if ich in frei and frei[ich].get("token") == f["token"]:
+            frei[ich] = dict(frei[ich], zugestellt=True)
+            _einstellung(ki_teilen=frei)
+
+
 def _ki_teilen_schleife():
     while True:
         try:
-            KI_TEILEN.abgleichen(_ki_eigen()[0])
+            eigen, name = _ki_eigen()
+            _KI_NAME["name"] = name
+            KI_TEILEN.abgleichen(eigen)
+            if KI_TEILEN.server:       # noch nicht angekommene Angebote nachschicken
+                online = {b["ich"] for b in LAN.online()}
+                for ich, f in (einstellungen().get("ki_teilen") or {}).items():
+                    if not f.get("zugestellt") and ich in online:
+                        _ki_angebot_schicken(ich)
         except Exception as e:
             print("KI teilen:", e, flush=True)
         time.sleep(10)
@@ -2773,7 +2850,7 @@ def ki_teilen_status():
     leute = {}
     for ich, f in frei.items():
         leute[ich] = {"ich": ich, "box": f.get("box") or ich, "frei": True, "limit": int(f.get("limit") or 20),
-                      "heute": heute.get(ich, 0), "online": ich in online}
+                      "heute": heute.get(ich, 0), "online": ich in online, "zugestellt": bool(f.get("zugestellt"))}
     for ich, b in online.items():
         leute.setdefault(ich, {"ich": ich, "box": b["box"], "frei": False, "limit": 20, "heute": 0})
         leute[ich].update(online=True, box=b["box"], freunde=b.get("freunde"))
@@ -2793,9 +2870,25 @@ def ki_teilen_aktion(daten):
             if not box and ich not in frei:
                 raise RuntimeError("Diese Box ist gerade nicht online.")
             limit = max(1, min(200, int(daten.get("limit") or (frei.get(ich) or {}).get("limit") or 20)))
-            frei[ich] = {"box": (box or {}).get("box") or (frei.get(ich) or {}).get("box") or ich, "limit": limit}
-        else:
-            frei.pop(ich, None)
+            alt = frei.get(ich) or {}
+            frei[ich] = {**alt, "box": (box or {}).get("box") or alt.get("box") or ich, "limit": limit,
+                         "token": alt.get("token") or secrets.token_urlsafe(24)}
+            _einstellung(ki_teilen=frei)
+            KI_TEILEN.abgleichen(_ki_eigen()[0])
+            if not alt.get("zugestellt"):
+                threading.Thread(target=_ki_angebot_schicken, args=(ich,), daemon=True).start()
+            return ki_teilen_status()
+        frei.pop(ich, None)
+    elif daten.get("aktion") == "annehmen":          # als Freund: Angebot annehmen oder ablehnen/beenden
+        von = str(daten.get("von") or "")[:20]
+        with CHAT_SPERRE:
+            alle = _ki_freunde_laden()
+            if von in alle and daten.get("ja"):
+                alle[von]["angenommen"] = True
+            else:
+                alle.pop(von, None)
+            _ki_freunde_speichern(alle)
+        return ki_teilen_status()
     else:
         raise RuntimeError("Unbekannte Aktion.")
     _einstellung(ki_teilen=frei)
@@ -2846,6 +2939,9 @@ def ki_starten(daten):
             c = c_wurzel(s)
             return sorted(d.name for d in c.iterdir() if d.is_dir()) if c.is_dir() else []
         aktiv = ki_status()["aktiv"]
+        if aktiv == "freund":
+            return ki_helfer.pruefen(ki_anfrage(ki_helfer.SYSTEM, ki_helfer.installier_text(
+                r, spiele, ordner_auf_c, daten.get("frage") or ""), ki_helfer.SCHEMA), r, spiele)
         if aktiv == "claude":
             return ki_helfer.fragen(r, spiele, ordner_auf_c, daten.get("frage") or "")
         if aktiv:
@@ -3418,7 +3514,7 @@ def _archiv_wort(w, genau=False):
 
 # Abkuerzungen, die man so tippt, im Titel aber ausgeschrieben stehen
 _ARCHIV_KUERZEL = {"c&c": "command conquer", "cnc": "command conquer", "gta": "grand theft auto",
-                   "tie": "tie fighter", "x-com": "x com", "ufo": "ufo"}
+                   "x-com": "x com", "ufo": "ufo"}
 # Fuellwoerter, die im Titel oft als Zeichen („&“) oder gar nicht vorkommen
 _ARCHIV_FUELL = {"and", "und", "the", "&", "-", "+", "vs", "von", "of", "deutsch", "deutsche", "german", "dt"}
 _SPRACH_CODES = {"de": "(ger OR german OR deu OR deutsch)", "en": "(eng OR english)", "fr": "(fre OR fra OR french)",
@@ -3428,6 +3524,8 @@ _SPRACH_CODES = {"de": "(ger OR german OR deu OR deutsch)", "en": "(eng OR engli
 def _archiv_woerter(text, anzahl):
     """Suchtext in Woerter: Abkuerzungen ausschreiben, Sonderzeichen und Fuellwoerter weg."""
     text = " " + text.lower() + " "
+    if text.strip() == "tie":
+        text = " tie fighter "
     for k, v in _ARCHIV_KUERZEL.items():
         text = re.sub(r"(?<![\w&])" + re.escape(k) + r"(?![\w&])", " " + v + " ", text)
     woerter = [w for w in re.split(r"[^\w]+", text) if w and w not in _ARCHIV_FUELL]
@@ -5836,7 +5934,8 @@ def loesung_uebersetzen(sid):
         try:
             for i, stueck in enumerate(_stuecke(text, UEBERSETZ_STUECK)):
                 if mit_ki:
-                    v = ki_anfrage(SYSTEM_LOESUNG, f"Spiel: {s['name']}\n\nText:\n{stueck}", SCHEMA_LOESUNG, effort="low")
+                    v = ki_anfrage(SYSTEM_LOESUNG, f"Spiel: {s['name']}\n\nText:\n{stueck}", SCHEMA_LOESUNG, effort="low",
+                                   freund_ok=False)
                     if v is None:                                  # am PC ohne KI (Probe)
                         return None
                     teile.append(v["text"])
@@ -6627,7 +6726,7 @@ class Handler(BaseHTTPRequestHandler):
                 elif daten.get("aktion") == "auto" and isinstance(daten.get("wert"), bool):
                     e = einstellungen()
                     e["zuschauen_auto"] = daten["wert"]
-                    EINSTELLUNGEN_DATEI.write_text(json.dumps(e, ensure_ascii=False, indent=1), encoding="utf-8")
+                    _einstellungen_schreiben(e)
                 else:
                     raise RuntimeError("Unbekannte Aktion.")
                 return self.antwort(_zuschau_antwort())

@@ -49,6 +49,7 @@ class LanParty:
         self.bei_hilfe = lambda d, ip: None              # Fernsteuern zum Helfen: Frage / Antwort (server.py)
         self.bei_chat = lambda d, ip: None               # Chat-Nachricht von einem Freund (server.py)
         self._chat_ok = set()                            # bestaetigte Chat-Nachrichten (ids)
+        self._chat_warte = set()                         # ids, auf deren Bestaetigung wir gerade warten
         self.praesenz = lambda: {}                       # Zusatz zur „ich bin da“-Meldung (z. B. Sprechfunk)
 
     # ------------------------------------------------------------ Hintergrund
@@ -166,9 +167,8 @@ class LanParty:
                                         "desktop": bool(d.get("desktop")), "zuletzt": time.time(),
                                         "freunde": bool(self.ist_freunde(ip)),
                                         "funk": bool(d.get("funk")), "funk_port": d.get("funk_port"),
-                                        "ki_fuer": [str(x)[:20] for x in (d.get("ki_fuer") or [])[:50]]
-                                        if isinstance(d.get("ki_fuer"), list) else [],
-                                        "ki_port": d.get("ki_port"), "ki_name": str(d.get("ki_name") or "")[:30]}
+                                        "ki_teilt": bool(d.get("ki_teilt")), "ki_port": d.get("ki_port"),
+                                        "ki_name": str(d.get("ki_name") or "")[:30]}
         if isinstance(d.get("live"), dict):
             l = d["live"]
             try:
@@ -196,8 +196,9 @@ class LanParty:
                 except Exception:
                     pass
         if d.get("chat_ok") and d.get("an") == self.ich:
-            with self.sperre:
-                self._chat_ok.add(str(d["chat_ok"]))
+            with self.sperre:                    # nur erwartete Bestaetigungen merken (sonst waechst die Menge)
+                if str(d["chat_ok"]) in self._chat_warte:
+                    self._chat_ok.add(str(d["chat_ok"]))
         if isinstance(d.get("angebot"), dict) and d.get("an") == self.ich:
             try:
                 self.bei_angebot(d["angebot"], ip, d["ich"])
@@ -244,20 +245,27 @@ class LanParty:
             self._senden({"dave": 2, "ich": self.ich, "box": self.box_name, "an": an, **felder}, ip)
             time.sleep(0.15)
 
-    def chat_senden(self, an, ip, text, mid):
-        """Chat-Nachricht an genau eine Box; wiederholt, bis sie den Empfang bestaetigt -> True/False."""
+    def chat_senden(self, an, ip, text, mid, extra=None):
+        """Chat-Nachricht an genau eine Box; wiederholt, bis sie den Empfang bestaetigt -> True/False.
+        extra: weitere Felder im chat-Teil (z. B. "ki": Angebot, die KI zu teilen)."""
         paket = {"dave": 2, "ich": self.ich, "box": self.box_name, "an": an,
-                 "chat": {"id": mid, "text": text, "zeit": int(time.time())}}
-        for _ in range(5):
-            self._senden(paket, ip)
-            ende = time.time() + 0.7
-            while time.time() < ende:
-                with self.sperre:
-                    if mid in self._chat_ok:
-                        self._chat_ok.discard(mid)
-                        return True
-                time.sleep(0.05)
-        return False
+                 "chat": {"id": mid, "text": text, "zeit": int(time.time()), **(extra or {})}}
+        with self.sperre:
+            self._chat_warte.add(mid)
+        try:
+            for _ in range(5):
+                self._senden(paket, ip)
+                ende = time.time() + 0.7
+                while time.time() < ende:
+                    with self.sperre:
+                        if mid in self._chat_ok:
+                            return True
+                    time.sleep(0.05)
+            return False
+        finally:
+            with self.sperre:
+                self._chat_warte.discard(mid)
+                self._chat_ok.discard(mid)
 
     def anbieten(self, an, ip, angebot):
         """Angebot an genau eine Box (dreimal, falls ein Paket verloren geht)."""
