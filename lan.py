@@ -46,6 +46,7 @@ class LanParty:
         self.bei_antwort = lambda d: None                # Empfaenger hat abgelehnt
         self.live_angebot = lambda: None                 # {"spiel","port","k","pause"} solange man zuschauen darf
         self.live = {}                                   # ich -> Box, die gerade live spielt (Freunde schauen zu)
+        self.bei_hilfe = lambda d, ip: None              # Fernsteuern zum Helfen: Frage / Antwort (server.py)
 
     # ------------------------------------------------------------ Hintergrund
     def starten(self):
@@ -160,6 +161,11 @@ class LanParty:
                                            "spiel": str(l.get("spiel") or "")[:80], "pause": bool(l.get("pause")),
                                            "port": port, "k": l["k"], "zuletzt": time.time(),
                                            "freunde": bool(self.ist_freunde(ip))}
+        if d.get("hilfe") in ("frage", "ja", "nein", "ende") and d.get("an") == self.ich:
+            try:
+                self.bei_hilfe(d, ip)
+            except Exception:
+                pass
         if isinstance(d.get("angebot"), dict) and d.get("an") == self.ich:
             try:
                 self.bei_angebot(d["angebot"], ip, d["ich"])
@@ -192,6 +198,12 @@ class LanParty:
             for k in [k for k, v in self.live.items() if jetzt - v["zuletzt"] > ABLAUF]:
                 del self.live[k]
             return sorted((dict(v) for v in self.live.values()), key=lambda v: v["box"].lower())
+
+    def hilfe_senden(self, an, ip, **felder):
+        """Nachricht rund ums Fernsteuern an genau eine Box (dreimal, falls ein Paket verloren geht)."""
+        for _ in range(3):
+            self._senden({"dave": 2, "ich": self.ich, "box": self.box_name, "an": an, **felder}, ip)
+            time.sleep(0.15)
 
     def anbieten(self, an, ip, angebot):
         """Angebot an genau eine Box (dreimal, falls ein Paket verloren geht)."""

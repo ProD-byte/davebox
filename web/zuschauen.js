@@ -30,7 +30,7 @@ const zuschauSchild = (() => {
     let st = null;
     try { st = await api("/api/zuschauen"); } catch (e) { /* naechstes Mal */ }
     malen(st);
-    if (st) liveMelden(st.live || []);
+    if (st) { liveMelden(st.live || []); hilfeFrage(st); steuerLeiste(st); liveFensterAuffrischen(st.live || []); }
     zeit = setTimeout(pruefen, 4000);
   }
   setTimeout(pruefen, 1500);
@@ -66,12 +66,73 @@ function liveHinweis(v) {
 function liveAnsehen(v) {
   const offen = document.querySelector(`.live-fenster[data-ich="${v.ich}"]`);
   if (offen) return offen;
-  const d = el(`<div class="live-fenster"><iframe allow="autoplay; fullscreen" allowfullscreen></iframe></div>`);
+  const d = el(`<div class="live-fenster"><iframe allow="autoplay; fullscreen" allowfullscreen></iframe>
+      <div class="live-steuern"><span>Braucht ${""}Hilfe? Mit Erlaubnis kannst du im Spiel die Tasten drücken.</span>
+        <button class="knopf">🎮 Fernsteuern anfragen</button></div></div>`);
   d.dataset.ich = v.ich;
   $("iframe", d).src = v.url;
+  $(".live-steuern span", d).textContent = `${v.box} braucht Hilfe? Mit Erlaubnis drückst du die Tasten im Spiel.`;
+  $(".live-steuern button", d).onclick = async e => {
+    klang.klick();
+    e.currentTarget.disabled = true;
+    try { await api("/api/zuschauen", { aktion: "hilfe_anfragen", ich: v.ich }); $(".live-steuern span", d).textContent = `Warte auf Erlaubnis von ${v.box} …`; }
+    catch (err) { meldung("Fernsteuern", err.message, true); e.currentTarget.disabled = false; }
+  };
   const f = fenster({ titel: `${v.box} · ${v.spiel}`, inhalt: d, breite: 1000, knoepfe: [{ text: "Schließen" }] });
   f.classList.add("live-fenster-rahmen");
   return f;
+}
+
+/* Helfer: Live-Fenster nachfuehren (Erlaubnis kam -> Bild mit Steuer-Geheimnis neu laden) */
+function liveFensterAuffrischen(liste) {
+  document.querySelectorAll(".live-fenster").forEach(d => {
+    const v = liste.find(x => x.ich === d.dataset.ich);
+    if (!v) return;
+    const fr = $("iframe", d), info = $(".live-steuern span", d), k = $(".live-steuern button", d);
+    if (v.steuern && fr.src !== v.url) {
+      fr.src = v.url;
+      info.textContent = `${v.box} hat es erlaubt: Ins Bild klicken, dann gehen deine Tasten ans Spiel.`;
+      k.classList.add("versteckt");
+      klang.erfolg && klang.erfolg();
+      setTimeout(() => fr.focus(), 300);
+    } else if (v.hilfe === "nein" && k.disabled) {
+      info.textContent = `${v.box} möchte gerade keine Hilfe (oder spielt nichts).`;
+      k.disabled = false;
+    } else if (v.hilfe === "ende" && !v.steuern && k.classList.contains("versteckt")) {
+      info.textContent = `${v.box} hat das Fernsteuern beendet.`;
+      k.classList.remove("versteckt"); k.disabled = false;
+      fr.src = v.url;
+    }
+  });
+}
+
+/* Spieler: Anfrage eines Freundes */
+let hilfeOffen = null;
+function hilfeFrage(st) {
+  if (!st.hilfe_frage) { if (hilfeOffen && document.body.contains(hilfeOffen)) hilfeOffen._schliessen(); hilfeOffen = null; return; }
+  if (hilfeOffen && document.body.contains(hilfeOffen)) return;
+  const d = el(`<div class="hilfe-frage"><b></b><p>Dann kann er im laufenden Spiel Tasten drücken – nur im Spiel, nichts anderes an deinem Gerät.
+      Du siehst die ganze Zeit oben eine Leiste und kannst es jederzeit beenden.</p></div>`);
+  $("b", d).textContent = `${st.hilfe_frage.box} möchte deine Box fernsteuern, um dir zu helfen.`;
+  let beantwortet = false;
+  const antworten = async ja => { beantwortet = true; try { await api("/api/zuschauen", { aktion: "hilfe_antwort", ja }); zuschauSchild.pruefen(); } catch (e) { meldung("Fernsteuern", e.message, true); } };
+  hilfeOffen = fenster({ titel: "Fernsteuern erlauben?", inhalt: d, breite: 640, modal: true,
+    beimSchliessen: () => { if (!beantwortet) antworten(false); }, knoepfe: [
+    { text: "Nein", aktion: () => antworten(false) },
+    { text: "Erlauben", haupt: true, aktion: () => antworten(true) }] });
+  klang.erfolg && klang.erfolg();
+}
+
+/* Spieler: Leiste, solange jemand mitsteuert */
+function steuerLeiste(st) {
+  let l = document.querySelector(".steuer-leiste");
+  if (!st.steuert) { if (l) l.remove(); return; }
+  if (!l) {
+    l = el(`<div class="steuer-leiste"><span></span><button class="knopf">Beenden</button></div>`);
+    $("button", l).onclick = async () => { klang.klick(); try { steuerLeiste(await api("/api/zuschauen", { aktion: "hilfe_beenden" })); } catch (e) {} };
+    ($("#fenster-ebene") || document.body).appendChild(l);
+  }
+  $("span", l).textContent = `🎮 ${st.steuert} steuert mit`;
 }
 
 function zuschauFenster() {

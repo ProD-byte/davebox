@@ -65,6 +65,13 @@ beides bekommt der Assistent automatisch dazu.
   rechts den Hinweis „Box X spielt gerade Y“ mit „Zuschauen“ – das Bild öffnet sich direkt in ihrer Dave Box, ohne
   Link. Im Fenster „Freunde schauen zu“ steht außerdem die Liste „Freunde spielen gerade“. Eine Minute nach dem
   Spiel schaltet sich das automatische Zuschauen wieder aus.
+- Fernsteuern zum Helfen (über „Freunde schauen zu“): Im Zuschau-Fenster beim Freund auf „🎮 Fernsteuern anfragen“.
+  Beim Spieler erscheint „X möchte deine Box fernsteuern – Erlauben?“. Nur nach „Erlauben“ kann der Helfer ins
+  Bild klicken und Tasten im laufenden Spiel drücken (Tastatur, keine Maus). Windows: Tasten kommen nur an, wenn das
+  Spielfenster vorn ist – andere Programme am PC bleiben unberührt. Pi: über wtype (kommt per Update). Oben steht
+  die grüne Leiste „X steuert mit – Beenden“; nach 30 Minuten endet es von selbst.
+  Eine Dave Box auf dem Pi lässt sich von der Windows-App aus auch ganz fernsteuern (Einstellungen → Fernsteuern,
+  Bestätigung „Diesen PC zulassen?“ am Pi) – die Suche findet jetzt auch Boxen im Freunde-Netz.
 - Taskleiste wie bei Windows: Unten steht alles, was offen ist – jedes Fenster, „DOS-Musik“ (solange der Player offen
   ist oder Musik läuft) und das laufende/pausierte Spiel. Antippen holt es nach vorne, das ✕ daneben beendet es
   (Fenster schließen, Musik aus, Spiel beenden nach Rückfrage).

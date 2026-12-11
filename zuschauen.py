@@ -28,6 +28,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 import pause
+import zuschau_steuern
 import zuschau_ton
 
 PORT = 21216
@@ -111,6 +112,7 @@ class Zuschauen:
         self.ton_teile = collections.deque(maxlen=60)
         self.ton_nr = 0
         self._tonmann = None
+        self.steuern = None            # {"s": Geheimnis, "ip": Helfer, "box": Name, "bis": Zeit} – nur nach Erlaubnis
 
     # ------------------------------------------------------------ an / aus
     def an(self):
@@ -127,7 +129,22 @@ class Zuschauen:
             threading.Thread(target=self.server.serve_forever, daemon=True).start()
         return self.status()
 
+    # ------------------------------------------------------------ Fernsteuern zum Helfen
+    def steuern_erlauben(self, ip, box, minuten=30):
+        self.steuern = {"s": secrets.token_urlsafe(12), "ip": ip, "box": box, "bis": time.time() + minuten * 60}
+        return self.steuern["s"]
+
+    def steuern_beenden(self):
+        self.steuern = None
+
+    def steuern_aktiv(self):
+        st = self.steuern
+        if st and (time.time() > st["bis"] or not self.server):
+            self.steuern = st = None
+        return st
+
     def aus(self):
+        self.steuern = None
         with self.sperre:
             s, self.server, self.code = self.server, None, None
         if s:
@@ -156,7 +173,8 @@ class Zuschauen:
                 "links": [url(a) for a in freunde + heim],
                 "linkarten": [{"url": url(a), "art": "freunde"} for a in freunde] + [{"url": url(a), "art": "heim"} for a in heim],
                 "zuschauer": len(set(self.zuschauer.values())), "verbindungen": len(self.zuschauer),
-                "ton": zuschau_ton.moeglich()}
+                "ton": zuschau_ton.moeglich(),
+                "steuert": (self.steuern_aktiv() or {}).get("box")}
 
     # ------------------------------------------------------------ Bilder
     def _tafel(self, art, name=""):
@@ -375,6 +393,35 @@ class _Handler(BaseHTTPRequestHandler):
             self.close_connection = True
 
 
+    def do_POST(self):
+        z = self.z
+        ip = self.client_address[0]
+        url = urlparse(self.path)
+        q = parse_qs(url.query)
+        k, s = q.get("k", [""])[0], q.get("s", [""])[0]
+        st = z.steuern_aktiv()
+        if (url.path != "/taste" or not (_privat(ip) or z.erlaubt(ip)) or not z.code
+                or not secrets.compare_digest(k, z.code) or not st or st["ip"] != ip
+                or not secrets.compare_digest(s, st["s"])):
+            return self._antwort(403, "text/plain; charset=utf-8", "Fernsteuern nicht erlaubt.".encode())
+        try:
+            n = min(int(self.headers.get("Content-Length") or 0), 2000)
+            tasten = json.loads(self.rfile.read(n) or b"[]")
+        except (ValueError, OSError):
+            return self._antwort(400, "text/plain", b"?")
+        spiel = None
+        try:
+            spiel = z.spiel()
+        except Exception:
+            pass
+        an = 0
+        if spiel and not spiel[2]:
+            for t in tasten[:20] if isinstance(tasten, list) else []:
+                if isinstance(t, dict) and zuschau_steuern.taste(spiel[1] if sys.platform == "win32" else True,
+                                                                str(t.get("c", "")), bool(t.get("d"))):
+                    an += 1
+        self._antwort(200, "application/json", json.dumps({"an": an, "spiel": bool(spiel)}).encode())
+
     def _ton(self, ip):
         z = self.z
         if len(z.hoerer) >= MAX_ZUSCHAUER or not zuschau_ton.moeglich():
@@ -425,10 +472,12 @@ img{max-width:100%;max-height:100%;image-rendering:pixelated;box-shadow:0 0 40px
 button{background:#2a3260;color:#ccd3f0;border:0;border-radius:6px;padding:6px 10px;font:inherit;cursor:pointer}
 #weg{display:none;text-align:center}
 #ton.an{background:#ffd25a;color:#1b1a17;font-weight:700}
+#steuer{display:none;background:#2f8f4e;color:#fff;font-weight:700;padding:6px 10px;border-radius:6px;font-size:14px}
+#steuer.aus{background:#8a3b2e}
 #ton.wink{animation:w 1.2s infinite}@keyframes w{50%{background:#4a56a0}}
 </style></head><body>
 <header><span class="live">LIVE</span><b>DAVE BOX</b><span id="spiel"></span><span id="zahl"></span>
-<button id="ton" class="wink">🔇 Ton an</button><button id="voll">⛶</button></header>
+<span id="steuer"></span><button id="ton" class="wink">🔇 Ton an</button><button id="voll">⛶</button></header>
 <main><img id="bild" alt=""><div id="weg"></div></main>
 <script>
 const en = !(navigator.language || "de").toLowerCase().startsWith("de");
@@ -501,5 +550,36 @@ tonKnopf.onclick = () => {
   tonKnopf.textContent = tonAn ? T.tonAus : T.tonAn;
   if (tonAn) tonHolen(); else if (leser) leser.cancel();
 };
+/* Fernsteuern (nur mit Erlaubnis des Spielers: Link enthaelt dann s=…): Tasten ans Spiel schicken */
+const s = new URLSearchParams(location.search).get("s") || "";
+if (s) {
+  const leiste = document.getElementById("steuer"), gedrueckt = new Set();
+  leiste.style.display = "inline-block";
+  leiste.textContent = en ? "🎮 You are controlling – click the picture first" : "🎮 Du steuerst mit – erst ins Bild klicken";
+  let schlange = [], unterwegs = false;
+  async function senden() {
+    if (unterwegs || !schlange.length) return;
+    unterwegs = true;
+    const teil = schlange.splice(0, 20);
+    try {
+      const r = await fetch("taste?k=" + encodeURIComponent(k) + "&s=" + encodeURIComponent(s), {method: "POST", body: JSON.stringify(teil)});
+      if (r.status == 403) { leiste.classList.add("aus"); leiste.textContent = en ? "Control ended" : "Fernsteuern beendet"; schlange = []; }
+    } catch (e) {}
+    unterwegs = false;
+    if (schlange.length) senden();
+  }
+  function taste(e, d) {
+    if (leiste.classList.contains("aus")) return;
+    e.preventDefault();
+    if (d && e.repeat) return;
+    if (d) gedrueckt.add(e.code); else gedrueckt.delete(e.code);
+    schlange.push({c: e.code, d: d ? 1 : 0}); senden();
+    leiste.textContent = en ? "🎮 You are controlling" : "🎮 Du steuerst mit";
+  }
+  addEventListener("keydown", e => taste(e, true));
+  addEventListener("keyup", e => taste(e, false));
+  addEventListener("blur", () => { for (const c of gedrueckt) schlange.push({c, d: 0}); gedrueckt.clear(); senden(); });
+  document.body.tabIndex = 0; document.body.addEventListener("click", () => document.body.focus());
+}
 document.getElementById("voll").onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
 </script></body></html>"""

@@ -52,6 +52,7 @@ import uebertragen
 import loesungen
 import updates
 import zuschauen
+import zuschau_steuern
 from notausgang import Notausgang
 from padmaus import PadMaus
 import pause
@@ -1719,14 +1720,80 @@ def _zuschau_auto_schleife():
 
 
 LAN.live_angebot = _zuschau_live
+
+# ---------------------------------------------------------------- Fernsteuern zum Helfen
+# Helfer: „Fernsteuern anfragen“ im Zuschau-Fenster -> Nachricht an die Box des Spielers. Dort erscheint
+# „X moechte deine Box fernsteuern – Erlauben?“. Nur bei „Erlauben“ bekommt der Helfer ein Geheimnis, mit dem
+# er Tasten ans laufende Spiel schicken darf (zuschau_steuern.py). Der Spieler kann es jederzeit beenden.
+HILFE = {"frage": None, "antworten": {}}   # frage: {"ich","box","ip","t"}; antworten: ich -> {"s"} / {"nein"} / {"wartet"}
+
+
+def _hilfe_nachricht(d, ip):
+    art = d.get("hilfe")
+    if art == "frage":
+        if ZUSCHAUEN.server and _zuschau_spiel() and not ZUSCHAUEN.steuern_aktiv():
+            HILFE["frage"] = {"ich": d["ich"], "box": str(d.get("box") or ip)[:60], "ip": ip, "t": time.time()}
+        else:
+            LAN.hilfe_senden(d["ich"], ip, hilfe="nein", grund="kein Spiel")
+    elif art == "ja" and isinstance(d.get("s"), str):
+        HILFE["antworten"][d["ich"]] = {"s": d["s"][:40], "t": time.time()}
+    elif art == "nein":
+        HILFE["antworten"][d["ich"]] = {"nein": True, "t": time.time()}
+    elif art == "ende":
+        HILFE["antworten"][d["ich"]] = {"ende": True, "t": time.time()}
+
+
+LAN.bei_hilfe = _hilfe_nachricht
+
+
+def hilfe_aktion(daten):
+    a = daten.get("aktion")
+    if a == "hilfe_anfragen":                       # Helfer
+        v = next((x for x in LAN.live_liste() if x["ich"] == daten.get("ich")), None)
+        if not v:
+            raise RuntimeError("Diese Box spielt gerade nicht mehr.")
+        HILFE["antworten"][v["ich"]] = {"wartet": True, "t": time.time()}
+        threading.Thread(target=LAN.hilfe_senden, args=(v["ich"], v["ip"]), kwargs={"hilfe": "frage"}, daemon=True).start()
+    elif a == "hilfe_antwort":                      # Spieler
+        f = HILFE["frage"]
+        HILFE["frage"] = None
+        if f:
+            if daten.get("ja") is True:
+                s = ZUSCHAUEN.steuern_erlauben(f["ip"], f["box"])
+                HILFE["helfer"] = f
+                LAN.hilfe_senden(f["ich"], f["ip"], hilfe="ja", s=s)
+            else:
+                LAN.hilfe_senden(f["ich"], f["ip"], hilfe="nein")
+    elif a == "hilfe_beenden":                      # Spieler
+        st = ZUSCHAUEN.steuern_aktiv()
+        ZUSCHAUEN.steuern_beenden()
+        h = HILFE.get("helfer")
+        if st and h:
+            threading.Thread(target=LAN.hilfe_senden, args=(h["ich"], h["ip"]), kwargs={"hilfe": "ende"}, daemon=True).start()
+    else:
+        raise RuntimeError("Unbekannte Aktion.")
+    return _zuschau_antwort()
 threading.Thread(target=_zuschau_auto_schleife, daemon=True).start()
 
 
 def _zuschau_antwort():
     e = einstellungen()
-    live = [dict(v, url=f"http://{v['ip']}:{v['port']}/?k={v['k']}") for v in LAN.live_liste()]
+    live = []
+    for v in LAN.live_liste():
+        h = HILFE["antworten"].get(v["ich"]) or {}
+        if h and time.time() - h.get("t", 0) > (1800 if h.get("s") else 60):
+            h = {}
+        url = f"http://{v['ip']}:{v['port']}/?k={v['k']}"
+        live.append(dict(v, url=url + (f"&s={h['s']}" if h.get("s") else ""), steuern=bool(h.get("s")),
+                         hilfe="wartet" if h.get("wartet") else "nein" if h.get("nein") else "ende" if h.get("ende") else ""))
+    f = HILFE["frage"]
+    if f and time.time() - f["t"] > 60:
+        HILFE["frage"] = f = None
+    st = ZUSCHAUEN.steuern_aktiv()
     return {**ZUSCHAUEN.status(), "firewall": firewall_frei(), "auto": bool(e.get("zuschauen_auto", True)),
-            "automatisch": _ZUSCHAU_AUTO["an"], "live": live}
+            "automatisch": _ZUSCHAU_AUTO["an"], "live": live,
+            "hilfe_frage": {"box": f["box"]} if f else None, "steuert": st["box"] if st else None,
+            "steuern_moeglich": zuschau_steuern.moeglich()}
 
 
 # Fassung eines Spiels fuer die LAN-Party: Im Netz spielen geht nur, wenn beide Boxen dieselbe Fassung
@@ -6049,7 +6116,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.antwort({"fehler": "Fernsteuern gibt es nur in der Windows-App."}, 400)
                 if q.get("stand"):
                     return self.antwort(FERN.koppel_stand(q["stand"], q.get("art") or "fern"))
-                return self.antwort(FERN.suchen() if q.get("suchen") == "1" else {"verbunden": FERN.zustand()})
+                return self.antwort(FERN.suchen([b["ip"] for b in LAN.boxen_suchen() if not b.get("desktop")]) if q.get("suchen") == "1" else {"verbunden": FERN.zustand()})
             if url.path == "/api/freunde":
                 return self.antwort(FREUNDE.status())
             if url.path == "/api/zuschauen":
@@ -6216,6 +6283,8 @@ class Handler(BaseHTTPRequestHandler):
                 elif daten.get("aktion") == "aus":
                     ZUSCHAUEN.aus()
                     _ZUSCHAU_AUTO.update(an=False, seit_ende=None)
+                elif str(daten.get("aktion", "")).startswith("hilfe_"):
+                    return self.antwort(hilfe_aktion(daten))
                 elif daten.get("aktion") == "auto" and isinstance(daten.get("wert"), bool):
                     e = einstellungen()
                     e["zuschauen_auto"] = daten["wert"]

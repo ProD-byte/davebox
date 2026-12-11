@@ -1491,3 +1491,9 @@ body.erst-modus #schreibtisch, body.erst-modus #leiste { visibility: hidden; }
 .live-hinweis small { font-size: 15px; color: #5d574b; }
 .live-hinweis.geht { opacity: 0; transform: translateY(20px); transition: .3s; }
 @keyframes live-rein { from { opacity: 0; transform: translateY(20px); } }
+.live-steuern { display: flex; align-items: center; gap: 12px; padding: 8px 4px 0; }
+.live-steuern span { flex: 1; font-size: 15px; }
+.hilfe-frage b { display: block; font-size: 20px; margin-bottom: 8px; }
+.hilfe-frage p { font-size: 16px; margin: 0; }
+.steuer-leiste { pointer-events: auto; position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 960; display: flex; align-items: center; gap: 14px;
+  padding: 6px 8px 6px 16px; background: #2f8f4e; color: #fff; border: 3px solid #1b1a17; font-weight: 800; font-size: 17px; box-shadow: 4px 4px 0 rgba(0,0,0,.35); }

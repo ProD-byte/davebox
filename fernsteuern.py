@@ -88,8 +88,9 @@ class Fernsteuerung:
         self.kopplungen = {}                # "art:adresse" -> {id, code}
 
     # ------------------------------------------------------------ suchen
-    def suchen(self):
-        kandidaten = []
+    def suchen(self, weitere=()):
+        """weitere: Adressen anderer Dave Boxen (z. B. aus dem Freunde-Netz, das groesser als /24 ist)."""
+        kandidaten = [a for a in weitere if a]
         try:
             kandidaten.append(socket.gethostbyname("davebox.local"))
         except OSError:
