@@ -703,6 +703,21 @@ SIMULIERT = ATTRAPPE and not ECHTES_DOSBOX
 
 
 TEMPO = {"langsam": "3000", "286": "8000", "386": "20000", "486": "60000", "pentium": "max"}
+# Spiele, die bei voller Geschwindigkeit haengen oder viel zu schnell laufen (Lemmings friert nach der
+# Auswahl am Anfang ein und laeuft nur weiter, wenn DOSBox den Fokus verliert). Gilt, solange man das
+# Tempo nicht selbst einstellt.
+TEMPO_BEKANNT = [(re.compile(r"lemming", re.I), "386")]   # Lemmings, Lemminge, Oh No! More Lemmings …
+
+
+def tempo_von(eintrag):
+    """Tempo eines Spiels: selbst gewaehlt > bekannte Vorgabe > eingetragen > Pentium."""
+    tempo = eintrag.get("tempo") or "pentium"
+    if not eintrag.get("tempo_gewaehlt") and tempo == "pentium" and not eintrag.get("zyklen"):
+        name = eintrag.get("name", "")
+        for muster, vorgabe in TEMPO_BEKANNT:
+            if muster.search(name):
+                return vorgabe
+    return tempo
 
 
 # Roehrenmonitor-Look: Stufe -> Shader von DOSBox Staging
@@ -1178,7 +1193,7 @@ def baue_dosbox_conf(eintrag, befehl, mounts_extra=None, nach_ende=None, schirm=
     fern: ki_installieren.Fern – die KI bedient diese DOSBox (HTTP-API an, Screenshots in ihren Ordner);
     danach bleibt DOSBox an der DOS-Eingabe stehen. befehl "" = gleich die DOS-Eingabe.
     """
-    zyklen = TEMPO.get(eintrag.get("tempo"), eintrag.get("zyklen", "max"))
+    zyklen = TEMPO.get(tempo_von(eintrag), eintrag.get("zyklen", "max"))
     if eintrag.get("windows"):
         zyklen = "max"
     # Windows mit KI am Werk (fern): DOSBox im Fenster hinter der Oberflaeche – ein Vollbild-Fenster
@@ -1337,7 +1352,7 @@ def absturz_bericht(l, dauer):
              "loesung": "setup" if s.get("setup") else None, "meldung": ""}
     if d["loesung"] == "setup" and not s.get("setup"):
         d["loesung"] = None
-    if d["loesung"] == "langsamer" and (s.get("tempo") or "pentium") == TEMPO_REIHE[-1]:
+    if d["loesung"] == "langsamer" and tempo_von(s) == TEMPO_REIHE[-1]:
         d["loesung"] = None
     return {"id": l.get("id"), "name": l.get("name"), "sekunden": round(dauer, 1),
             "bildschirm": absturz.letzte_zeilen(zeilen), **d}
@@ -1346,11 +1361,12 @@ def absturz_bericht(l, dauer):
 def loesung_anwenden(s, loesung):
     """Eine Loesung in den Spiel-Eintrag schreiben (ohne zu speichern) -> Beschreibung oder None"""
     if loesung == "langsamer":
-        jetzt = s.get("tempo") or "pentium"
+        jetzt = tempo_von(s)
         i = TEMPO_REIHE.index(jetzt) if jetzt in TEMPO_REIHE else 0
         if i + 1 >= len(TEMPO_REIHE):
             return None
         s["tempo"] = TEMPO_REIHE[i + 1]
+        s["tempo_gewaehlt"] = True
         return f"Tempo „{TEMPO_REIHE[i + 1]}“"
     if loesung == "loadfix" and not s.get("loadfix"):
         s["loadfix"] = True
@@ -2649,7 +2665,7 @@ def ki_chat_starten(daten):
                     extra["ordner_auf_c"] = sorted(d.name for d in c.iterdir() if d.is_dir())[:12]
                 except OSError:
                     pass
-            details.append(ki_chat.spiel_genau(s, extra))
+            details.append(ki_chat.spiel_genau({**s, "tempo": tempo_von(s)}, extra))
         try:
             upd = update_status(pruefen=False)
             upd = {"version": upd.get("version"), "neu_verfuegbar": len(upd.get("neu") or []), "kanal": upd.get("kanal")}                 if upd.get("da") else {"geht_nicht": upd.get("grund")}
@@ -2939,7 +2955,7 @@ def programme_von(sid):
     if not s:
         raise RuntimeError("Spiel nicht gefunden.")
     if s.get("engine") in ("scummvm", "devilutionx"):
-        return {"spiel": s, "programme": [], "wurzel_ist_c": False}
+        return {"spiel": {**s, "tempo": tempo_von(s)}, "programme": [], "wurzel_ist_c": False}
     if s.get("c_ordner"):
         wurzel = c_wurzel(s)
     else:
@@ -2959,7 +2975,7 @@ def programme_von(sid):
                     p["hinweis"] = f"startet das Hauptspiel „{haupt['name']}“"
             liste.sort(key=lambda p: -p["punkte"])
     cds = cd_infos(s) if s.get("cds") else []
-    return {"spiel": s, "programme": liste, "wurzel_ist_c": bool(s.get("c_ordner")), "cds": cds}
+    return {"spiel": {**s, "tempo": tempo_von(s)}, "programme": liste, "wurzel_ist_c": bool(s.get("c_ordner")), "cds": cds}
 
 
 def spiel_speichern(daten):
@@ -2967,6 +2983,8 @@ def spiel_speichern(daten):
     s = next((x for x in spiele if x["id"] == daten.get("id")), None)
     if not s:
         raise RuntimeError("Spiel nicht gefunden.")
+    if "tempo" in daten and daten["tempo"] != tempo_von(s):
+        s["tempo_gewaehlt"] = True         # selbst geaendert: keine Vorgabe mehr fuer dieses Spiel
     for feld in ("name", "genre", "tempo", "parameter", "maus", "jahr", "start_cd"):
         if feld in daten:
             s[feld] = daten[feld]

@@ -91,6 +91,9 @@ Diese fragen den Nutzer vorher automatisch um Erlaubnis:
 - cd_ersetzen {spiel, zahl}        Fenster zum Ersetzen von CD Nummer zahl vom USB-Stick oeffnen
 - wlan {was: an|aus|trennen}       WLAN schalten/trennen (Verbinden mit Kennwort: fenster wlan)
 - loesung {spiel, was: langsamer|loadfix|setup}  bekannte Absturz-Loesung auf ein Spiel anwenden
+  („langsamer“ senkt das Tempo um eine Stufe, z.B. Pentium -> 486er -> 386er. Passt bei: Spiel friert ein oder
+  stockt und laeuft nur kurz weiter, wenn man Alt+Tab/Alt+Esc drueckt oder das Fenster wechselt; Spiel viel zu
+  schnell; Absturz mit „Divide error“/„Runtime error 200“. Danach das Spiel neu starten lassen.)
 - update_einspielen                Update installieren (nur wenn eins da ist, kein Spiel und kein Download laeuft)
 - neustart                         Dave Box neu starten
 Schreib in „antwort“, was du tust („Ich öffne die WLAN-Einstellungen.“) bzw. vorschlaegst. Behaupte nie, etwas
