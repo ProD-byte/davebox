@@ -161,6 +161,17 @@ const SYMBOLE = {
     ".....kgk....k...", ".kkkkggk..k..k..", ".kwwkggk...k.k..", ".kwwkggk...k.k..",
     ".kwwkggk...k.k..", ".kwwkggk...k.k..", ".kkkkggk..k..k..", ".....kgk....k...",
     "......kk...k....", ".......k........", "................", "................"]),
+  // helle Fassung fuer die dunkle Taskleiste
+  ton_leiste: sprite([
+    "................", "................", "......s.........", ".....ss....y....",
+    "....sss..y..y...", ".ssssss...y..y..", ".ssssss.y..y..y.", ".ssssss.y..y..y.",
+    ".ssssss.y..y..y.", ".ssssss...y..y..", "....sss..y..y...", ".....ss....y....",
+    "......s.........", "................", "................", "................"]),
+  stumm_leiste: sprite([
+    "................", "................", "......s.........", ".....ss.........",
+    "....sss.........", ".ssssss..r...r..", ".ssssss...r.r...", ".ssssss....r....",
+    ".ssssss...r.r...", ".ssssss..r...r..", "....sss.........", ".....ss.........",
+    "......s.........", "................", "................", "................"]),
   stumm: sprite([
     "................", "................", ".......k........", "......kk........",
     ".....kgk........", ".kkkkggk.r...r..", ".kwwkggk..r.r...", ".kwwkggk...r....",
@@ -1279,7 +1290,7 @@ function spielTechnik(s) {
 /* ================================================================ Lautstaerke */
 
 function tonSymbol() {
-  $("#ton-knopf").style.backgroundImage = `url(${zustand.lautstaerke > 0 ? SYMBOLE.ton : SYMBOLE.stumm})`;
+  $("#ton-knopf").style.backgroundImage = `url(${zustand.lautstaerke > 0 ? SYMBOLE.ton_leiste : SYMBOLE.stumm_leiste})`;
 }
 
 function tonFenster() {

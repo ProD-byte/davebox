@@ -1614,3 +1614,55 @@ button.live-menue-zeile.still:hover { background: #fff7e6; }
 .ki-limit { white-space: nowrap; font-size: 15px; display: flex; align-items: center; gap: 6px; }
 .ki-limit select { font-size: 15px; padding: 2px 6px; }
 .ki-geteilt { margin-top: 8px; }
+
+/* ================================================================ Taskleiste im Dave-Box-Look (2026-12)
+   dunkel wie der Schreibtisch, runde Pillen wie die Filter oben, Gelb fuer „aktiv“, helle Pixel-Symbole */
+#leiste {
+  height: 76px; gap: 10px; padding: 0 14px;
+  background: linear-gradient(180deg, rgba(20,44,70,.94) 0%, rgba(11,22,38,.98) 100%);
+  border-top: 0; box-shadow: 0 -12px 30px rgba(0,0,0,.35);
+  backdrop-filter: blur(6px);
+}
+#leiste::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px;
+  background: linear-gradient(90deg, var(--rot) 0%, var(--orange) 18%, var(--gelb) 40%, rgba(255,210,63,.25) 70%, transparent 100%); }
+#leiste #dave-knopf { height: 54px; padding: 0 22px 0 8px; border: 0; border-radius: 30px; background: var(--gelb); color: var(--nacht);
+  box-shadow: 0 3px 0 #b8860b, 0 6px 14px rgba(0,0,0,.35); font-size: 26px; }
+#leiste #dave-knopf:hover { background: #ffdd66; }
+#leiste #dave-knopf:active, #leiste #dave-knopf.gedrueckt { transform: translateY(2px); box-shadow: 0 1px 0 #b8860b; }
+#leiste #dave-knopf .mini-logo { width: 38px; height: 38px; border-radius: 50%; background: var(--nacht); color: var(--gelb);
+  box-shadow: none; transform: none; font-size: 24px; }
+#leiste .leiste-eintrag, #leiste-aufgabe .knopf {
+  height: 50px; border-radius: 26px; border: 2px solid rgba(255,255,255,.15); background: rgba(255,255,255,.07);
+  color: #cfe6f0; box-shadow: none; font-size: 19px; font-weight: 700; padding: 0 6px 0 18px; }
+#leiste .leiste-eintrag:hover, #leiste-aufgabe .knopf:hover { background: rgba(255,255,255,.15); }
+#leiste .leiste-eintrag.gedrueckt, #leiste-aufgabe .knopf.gedrueckt {
+  background: rgba(255,210,63,.16); border-color: var(--gelb); color: #fff; box-shadow: inset 0 -3px 0 var(--gelb); }
+#leiste .leiste-eintrag .le-zu { width: 32px; height: 32px; border: 0; border-radius: 50%; background: rgba(255,255,255,.10);
+  color: #cfe6f0; font-size: 15px; }
+#leiste .leiste-eintrag .le-zu:hover { background: var(--rot); color: #fff; }
+#leiste-rechts { height: 54px; gap: 4px; padding: 0 18px 0 6px; border: 2px solid rgba(255,255,255,.12); border-radius: 30px;
+  background: rgba(0,0,0,.28); }
+#leiste .leiste-symbol { width: 44px; height: 44px; border-radius: 50%; background-size: 30px; background-repeat: no-repeat;
+  /* die bunten Symbole (USB, CD, WLAN …) haben schwarze Raender – ein heller Saum macht sie auf Dunkel lesbar */
+  filter: drop-shadow(1px 0 0 rgba(244,240,230,.85)) drop-shadow(-1px 0 0 rgba(244,240,230,.85))
+          drop-shadow(0 1px 0 rgba(244,240,230,.85)) drop-shadow(0 -1px 0 rgba(244,240,230,.85)); }
+#leiste .leiste-symbol.hell { filter: none; }
+#leiste .leiste-symbol:hover { background-color: rgba(255,255,255,.14); }
+#leiste #uhr { color: #fff; font-size: 26px; font-weight: 900; min-width: 82px; letter-spacing: .5px;
+  text-shadow: 0 2px 0 rgba(0,0,0,.55); padding-left: 10px; border-left: 2px solid rgba(255,255,255,.12); }
+/* Freunde-online / Live-Knopf */
+#leiste .live-leiste { height: 40px; border-radius: 22px; border: 2px solid rgba(226,70,43,.7); background: rgba(226,70,43,.16);
+  color: #ffe1d6; font-size: 17px; margin-right: 4px; }
+#leiste .live-leiste:hover { background: rgba(226,70,43,.3); }
+#leiste .live-leiste.nur-online { border-color: rgba(58,155,82,.75); background: rgba(58,155,82,.16); color: #dff5e3; }
+#leiste .live-leiste.nur-online:hover { background: rgba(58,155,82,.3); }
+#leiste .live-leiste.pause { border-color: rgba(201,162,39,.75); background: rgba(201,162,39,.16); color: #fff1c4; }
+/* Sprechfunk: Mikro im Kreis; grau aus, gruen an, blau wenn jemand spricht, rot beim Senden */
+#leiste .funk-leiste { height: 44px; padding: 0 6px; border-radius: 22px; color: #dff5e3; margin-right: 0; }
+#leiste .funk-leiste:hover { background-color: rgba(255,255,255,.14); }
+#leiste .funk-leiste i { width: 36px; height: 36px; border: 0; border-radius: 50%; opacity: .5;
+  background-color: transparent; background-repeat: no-repeat; background-position: center; background-size: 26px 26px; }
+#leiste .funk-leiste.an i { opacity: 1; background-color: rgba(58,155,82,.35); box-shadow: 0 0 0 2px #3a9b52; }
+#leiste .funk-leiste.hoert i { background-color: rgba(47,111,181,.45); box-shadow: 0 0 0 2px #7fd3ef, 0 0 12px #2f6fb5; }
+#leiste .funk-leiste.sendet i { background-color: rgba(226,70,43,.5); box-shadow: 0 0 0 2px #ff8a1f, 0 0 14px #e2462b; }
+#leiste .funk-leiste span { padding-right: 4px; }

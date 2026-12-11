@@ -10,6 +10,12 @@ SYMBOLE.funk = sprite([
   ".k...kwppwk...k.", "k.k..kwppwk..k.k", "k.k..kwwwwk..k.k", "k.k..kwwwwk..k.k",
   ".k..kkwwwwkk..k.", "..k.k.kkkk.k.k..", "....k......k....", ".....kk..kk.....",
   ".......kk.......", ".......kk.......", ".....kkkkkk.....", "................"]);
+// helle Fassung fuer die dunkle Taskleiste
+SYMBOLE.funk_leiste = sprite([
+  "................", "......ssss......", ".....ssssss.....", ".y...sdddds...y.",
+  "y....ssssss....y", "y....sdddds....y", ".y...ssssss...y.", ".....ssssss.....",
+  "...s.ssssss.s...", "...s..ssss..s...", "....s......s....", ".....ssssss.....",
+  ".......ss.......", ".......ss.......", ".....ssssss.....", "................"]);
 MENUE_SYMBOLE.funk = "funk";
 MENUE_AKTIONEN.funk = () => funkFenster();
 
@@ -21,7 +27,7 @@ const funkLeiste = (() => {
     if (!rechts) return;
     if (!k) {
       k = el(`<button id="funk-knopf" class="funk-leiste" title="Sprechfunk"><i></i><span></span></button>`);
-      $("i", k).style.backgroundImage = `url(${SYMBOLE.funk})`;
+      $("i", k).style.backgroundImage = `url(${SYMBOLE.funk_leiste})`;
       k.onclick = () => { klang.klick(); funkFenster(); };
       const vor = $("#ton-knopf");
       rechts.insertBefore(k, vor);
