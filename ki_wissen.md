@@ -134,12 +134,12 @@ beides bekommt der Assistent automatisch dazu.
   freigeben (Knopf im Schicken- bzw. LAN-Party-Fenster, Windows fragt nach Admin-Rechten – das bestätigt der Nutzer).
 - Auf Dave Box übertragen (nur Windows-App): schickt ein Spiel direkt auf den gekoppelten Pi, ohne Rückfrage dort.
 - LAN-Party: Fehlt einem Mitspieler das Spiel (oder hat er eine andere Fassung), holt seine Box es sich beim Gastgeber.
-- Freunde-Netz (übers Internet, Einstellungen → Freunde-Netz): Technik ist ZeroTier. Auf dem Pi ist es eingebaut;
-  in der Windows-App muss ZeroTier One (zerotier.com/download) auf dem PC installiert sein. Einer legt auf
+- Freunde-Netz (übers Internet, Einstellungen → Freunde-Netz): Technik ist ZeroTier. Der Pi installiert ZeroTier
+  mit einem Update selbst (offizielle ZeroTier-Paketquelle); fehlt es noch, im Fenster „Freunde-Netz“ auf
+  „Jetzt installieren“ klicken. In der Windows-App lädt „Jetzt installieren“ ZeroTier One und öffnet den Installer. Einer legt auf
   my.zerotier.com ein Netz an, alle tragen die 16-stellige Netz-ID in der Dave Box ein, der Ersteller setzt dort bei
   jeder Box den Haken „Auth“. Danach finden sich die Boxen in der LAN-Party wie zu Hause.
-  Windows-App: Fehlt ZeroTier One, zeigt das Fenster „Freunde-Netz“ den Knopf „ZeroTier One herunterladen“.
-  Ist es installiert, darf die Box es aber noch nicht steuern (Meldung „Schlüssel fehlt“ / „darf ZeroTier noch
+  Windows-App: Ist ZeroTier One installiert, darf die Box es aber noch nicht steuern (Meldung „Schlüssel fehlt“ / „darf ZeroTier noch
   nicht steuern“), einmal „Freischalten“ klicken und die Windows-Abfrage nach Administratorrechten bestätigen.
 
 ## Raspberry Pi einrichten (SD-Karte)

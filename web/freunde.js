@@ -65,14 +65,23 @@ function freundeFenster() {
   function malen(st) {
     const box = $(".freunde-box", d);
     if (!st.da) {
+      const pc = !!zustand.desktop;          // Windows-App (sonst Pi)
       const texte = {
-        fehlt: ["Auf diesem PC fehlt noch <b>ZeroTier One</b> – das kostenlose Programm hinter dem Freunde-Netz. Einmal herunterladen und installieren, dann ist es da.", "ZeroTier One herunterladen", "zerotier_laden"],
+        fehlt: pc ? ["Auf diesem PC fehlt noch <b>ZeroTier One</b> – das kostenlose Programm hinter dem Freunde-Netz. Die Dave Box lädt es und öffnet den Installer; dort einfach durchklicken.", "Jetzt installieren", "zerotier_laden"]
+                  : ["Auf dieser Dave Box fehlt noch <b>ZeroTier</b> – das kostenlose Programm hinter dem Freunde-Netz. Die Box holt es selbst aus dem Internet (ca. 1–2 Minuten).", "Jetzt installieren", "zerotier_laden"],
+        laedt: ["Lade ZeroTier One herunter …", "", ""],
+        installer_offen: ["Der ZeroTier-Installer ist geöffnet: einfach durchklicken und die Windows-Abfrage mit „Ja“ bestätigen. Danach geht es hier von selbst weiter.", "Installer nochmal öffnen", "zerotier_laden"],
+        installiert: ["ZeroTier wird installiert … (ca. 1–2 Minuten). Danach geht es hier von selbst weiter.", "", ""],
         gesperrt: ["ZeroTier One ist installiert, aber die Dave Box darf es noch nicht steuern. Einmal freischalten – Windows fragt dabei nach Administratorrechten.", "Freischalten", "freischalten"],
         aus: ["ZeroTier One ist installiert, antwortet aber gerade nicht. Läuft der ZeroTier-Dienst? Sonst den PC einmal neu starten.", "", ""],
       };
-      const [text, knopfText, aktion] = texte[st.grund] || ["Der Freunde-Netz-Dienst (ZeroTier) läuft auf dieser Dave Box nicht.", "", ""];
-      if (box.dataset.grund !== (st.grund || "-")) {
-        box.dataset.grund = st.grund || "-";
+      const fehler = (st.vorgang || "").startsWith("fehler: ") ? st.vorgang.slice(8) : "";
+      let [text, knopfText, aktion] = (st.grund === "fehlt" || st.grund === "gesperrt") && texte[st.vorgang] && !(st.grund === "gesperrt" && st.vorgang === "installer_offen")
+        ? texte[st.vorgang] : (texte[st.grund] || ["Der Freunde-Netz-Dienst (ZeroTier) läuft auf dieser Dave Box nicht.", "", ""]);
+      if (fehler) text = fehler;
+      const schluessel = (st.grund || "-") + "|" + (st.vorgang || "");
+      if (box.dataset.grund !== schluessel) {
+        box.dataset.grund = schluessel;
         box.innerHTML = `<div class="freunde-fehlt"><span></span>${knopfText ? '<button class="knopf haupt"></button>' : ""}</div>`;
         $("span", box).innerHTML = text;
         if (knopfText) {
@@ -82,7 +91,7 @@ function freundeFenster() {
             klang.klick();
             k.disabled = true;
             if (aktion === "freischalten") k.textContent = "Bitte bei Windows bestätigen …";
-            try { const neu = await api("/api/freunde", { aktion }); if (aktion === "freischalten") malen(neu); }
+            try { malen(await api("/api/freunde", { aktion })); }
             catch (e) { meldung("Freunde-Netz", e.message, true); }
             k.disabled = false; k.textContent = knopfText;
           };

@@ -6169,7 +6169,9 @@ class Handler(BaseHTTPRequestHandler):
                 if daten.get("aktion") == "freischalten":
                     return self.antwort(FREUNDE.windows_freischalten())
                 if daten.get("aktion") == "zerotier_laden":
-                    return self.antwort(FREUNDE.windows_laden())
+                    if sys.platform == "win32":
+                        return self.antwort(FREUNDE.windows_laden(DATEN / "downloads"))
+                    return self.antwort(FREUNDE.pi_installieren(lambda: UPDATES.nr_bei_bedarf(auch_nach_fehler=True)))
                 raise RuntimeError("Unbekannte Aktion.")
             if url.path == "/api/fern":
                 if not FERN:

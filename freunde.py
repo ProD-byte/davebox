@@ -14,6 +14,7 @@ gibt es nur eine Attrappe zum Ausprobieren der Oberflaeche.
 """
 import ipaddress
 import sys
+import threading
 import json
 import os
 import re
@@ -30,7 +31,7 @@ SCHLUESSEL = [Path("/var/lib/zerotier-one/authtoken.secret"), Path.home() / ".ze
 
 WIN_ORIGINAL = Path(os.environ.get("ProgramData", "C:/ProgramData")) / "ZeroTier" / "One" / "authtoken.secret"
 WIN_KOPIE = Path(os.environ.get("LOCALAPPDATA", "")) / "ZeroTier" / "authtoken.secret"
-DOWNLOAD = "https://www.zerotier.com/download/"
+WIN_INSTALLER = "https://download.zerotier.com/dist/ZeroTier%20One.msi"
 
 
 def windows_grund():
@@ -49,6 +50,7 @@ class FreundeNetz:
     def __init__(self, attrappe=False):
         self.attrappe = attrappe
         self._netze = {}            # nur Attrappe: id -> {"seit": t}
+        self.vorgang = None         # Installation: None / "laedt" / "installer_offen" / "installiert" / "fehler: …"
 
     # ------------------------------------------------------------ ZeroTier-Dienst
     def _token(self):
@@ -68,7 +70,7 @@ class FreundeNetz:
             if sys.platform == "win32":
                 raise RuntimeError("Die Dave Box darf ZeroTier noch nicht steuern. "
                                    "Im Fenster „Freunde-Netz“ einmal auf „Freischalten“ klicken und bei Windows bestätigen.")
-            raise RuntimeError("Der ZeroTier-Dienst ist nicht eingerichtet (Schlüssel fehlt).")
+            raise RuntimeError("Auf dieser Dave Box fehlt ZeroTier noch. Im Fenster „Freunde-Netz“ auf „Jetzt installieren“ klicken.")
         req = urllib.request.Request(API + pfad, method=methode, headers={"X-ZT1-Auth": token},
                                      data=json.dumps(daten).encode() if daten is not None else None)
         with urllib.request.urlopen(req, timeout=4) as r:
@@ -101,6 +103,10 @@ class FreundeNetz:
             aus = {"da": False, "fehler": str(e), "netze": []}
             if sys.platform == "win32":
                 aus["grund"] = windows_grund() if not self._token() else "aus"
+            else:
+                aus["grund"] = "fehlt" if not self._token() else "aus"
+            if self.vorgang:
+                aus["vorgang"] = self.vorgang
             return aus
 
     def windows_freischalten(self):
@@ -125,11 +131,46 @@ class FreundeNetz:
                 raise RuntimeError("Das Freischalten hat nicht geklappt. Bitte nochmal versuchen und bei Windows „Ja“ klicken.")
         return self.status()
 
-    def windows_laden(self):
+    def windows_laden(self, ordner):
+        """ZeroTier One (offizielles MSI) herunterladen und den Installer oeffnen – durchklicken und die
+        Windows-Abfrage bestaetigt der Nutzer selbst."""
         if sys.platform != "win32":
             raise RuntimeError("Nur in der Windows-App.")
-        os.startfile(DOWNLOAD)
-        return {"ok": True}
+        if self.vorgang == "laedt":
+            return self.status()
+        self.vorgang = "laedt"
+
+        def laden():
+            try:
+                ziel = Path(ordner) / "ZeroTierOne.msi"
+                ziel.parent.mkdir(parents=True, exist_ok=True)
+                teil = ziel.with_suffix(".teil")
+                req = urllib.request.Request(WIN_INSTALLER, headers={"User-Agent": "DaveBox"})
+                with urllib.request.urlopen(req, timeout=60) as r, open(teil, "wb") as f:
+                    while True:
+                        b = r.read(1 << 16)
+                        if not b:
+                            break
+                        f.write(b)
+                if teil.stat().st_size < 1_000_000:
+                    raise RuntimeError("Download unvollständig")
+                os.replace(teil, ziel)
+                os.startfile(str(ziel))
+                self.vorgang = "installer_offen"
+            except Exception as e:
+                self.vorgang = f"fehler: Der Download hat nicht geklappt ({e}). Bitte nochmal versuchen."
+        threading.Thread(target=laden, daemon=True).start()
+        return self.status()
+
+    def pi_installieren(self, anstossen):
+        """Pi: den Nachruest-Schritt (ZeroTier aus der offiziellen Paketquelle) anstossen."""
+        if sys.platform == "win32":
+            raise RuntimeError("Nur auf dem Pi.")
+        if not anstossen():
+            raise RuntimeError("Das Installieren ließ sich nicht starten. Bitte erst das neueste Update einspielen "
+                               "(Einstellungen → Updates) und dann nochmal.")
+        self.vorgang = "installiert"
+        return self.status()
 
     def beitreten(self, nid):
         nid = (nid or "").strip().lower()
