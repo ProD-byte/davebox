@@ -67,6 +67,18 @@ beides bekommt der Assistent automatisch dazu.
   (z. B. „Karo · Doom“) – antippen öffnet das Zuschauen, bei mehreren Freunden erst eine kleine Liste.
   Im Fenster „Freunde schauen zu“ steht außerdem die Liste „Freunde spielen gerade“. Eine Minute nach dem
   Spiel schaltet sich das automatische Zuschauen wieder aus.
+- Wer ist online: Jede Dave Box meldet sich alle paar Sekunden im Heimnetz und in den Freunde-Netzen. Rechts in
+  der Taskleiste steht dann grün „Karo online“ bzw. „2 Freunde online“ (rot mit Spiel, wenn jemand spielt).
+  Antippen zeigt die Liste (wer spielt, wer im Funk ist) und „Sprechfunk öffnen“.
+- Sprechfunk (Dave-Menü → „Sprechfunk“ oder Mikrofon-Symbol in der Taskleiste): wie TeamSpeak/Discord. Wer ihn
+  einschaltet, hört alle Freunde, die ihn auch an haben (Heimnetz und Freunde-Netz), auch während des Spiels.
+  Zwei Arten: Push-to-Talk – nur senden, solange die Sprechtaste gehalten wird; „Taste ändern“ und dann die
+  gewünschte Taste drücken (jede Tastatur- oder Maustaste, auch Maus-Seitentasten; wirkt auch mitten im Spiel) –
+  oder Dauersenden (sendet automatisch, sobald man spricht; Rauschen wird ausgefiltert). Dazu „Stumm“, Lautstärke
+  der anderen, Pegelanzeige fürs Mikrofon und die Liste, wer im Funk ist und wer gerade spricht (blau).
+  Taskleiste: Mikrofon grau = aus, grün = an, blau = jemand spricht, rot = du sendest. Headset empfohlen (sonst
+  Echo). Windows nimmt das Standard-Kommunikationsmikrofon; beim ersten Mal die Firewall im Fenster freigeben.
+  Der Sprechfunk bleibt nach einem Neustart an, wenn er vorher an war.
 - Fernsteuern zum Helfen (über „Freunde schauen zu“): Im Zuschau-Fenster beim Freund auf „🎮 Fernsteuern anfragen“.
   Beim Spieler erscheint „X möchte deine Box fernsteuern – Erlauben?“. Nur nach „Erlauben“ kann der Helfer ins
   Bild klicken und Tasten im laufenden Spiel drücken (Tastatur, keine Maus). Windows: Tasten kommen nur an, wenn das

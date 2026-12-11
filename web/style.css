@@ -1509,3 +1509,38 @@ body.erst-modus #schreibtisch, body.erst-modus #leiste { visibility: hidden; }
 .live-menue-zeile:hover { background: #ffe9c7; }
 .live-menue-zeile b { font-size: 17px; }
 .live-menue-zeile small { flex: 1; text-align: right; color: #5d574b; font-size: 15px; }
+.live-leiste.nur-online { background: #eef7ee; }
+.live-leiste.nur-online i { background: #3a9b52; box-shadow: 0 0 6px #3a9b52; animation: none; }
+.live-menue-zeile.still { cursor: default; }
+.live-menue-zeile.still i { background: #3a9b52; box-shadow: none; animation: none; }
+.live-menue-zeile.still:hover { background: none; }
+.live-menue-zeile.funk-zeile { justify-content: center; background: #f3efe3; }
+/* Sprechfunk */
+.funk-leiste { display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 10px; margin-right: 4px; border: none; background: none; font: inherit; font-weight: 800; font-size: 16px; cursor: pointer; }
+.funk-leiste i { width: 20px; height: 26px; border-radius: 10px 10px 8px 8px; border: 3px solid #6f6a5e; background: #b9b3a5; flex: none; }
+.funk-leiste.an i { border-color: #1b1a17; background: #3a9b52; }
+.funk-leiste.hoert i { background: #2f6fb5; box-shadow: 0 0 10px #2f6fb5; }
+.funk-leiste.sendet i { background: #e2462b; box-shadow: 0 0 12px #e2462b; }
+.funk-leiste span { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.funk-leiste span:empty { display: none; }
+.funk-leiste:hover { background-color: rgba(0,0,0,.08); }
+.funk-wahl { display: flex; align-items: center; gap: 12px; margin: 6px 0; padding: 10px 14px; background: #fff; border: 2px solid var(--grau-dunkel); cursor: pointer; }
+.funk-wahl input { width: 22px; height: 22px; flex: none; }
+.funk-wahl > span:first-of-type { display: flex; flex-direction: column; flex: 1; }
+.funk-wahl b { font-size: 18px; }
+.funk-wahl small { font-size: 14px; color: #5d574b; }
+.funk-taste { display: flex; align-items: center; gap: 10px; }
+.funk-taste code { font-size: 17px; font-weight: 800; padding: 4px 10px; background: #f3efe3; border: 2px solid var(--grau-dunkel); }
+.funk-regler { display: flex; align-items: center; gap: 14px; margin: 10px 0; }
+.funk-regler > span { width: 110px; font-weight: 700; }
+.funk-regler input[type=range] { flex: 1; }
+.funk-pegel { flex: 1; height: 18px; background: #e4dccb; border: 2px solid var(--grau-dunkel); }
+.funk-pegel i { display: block; height: 100%; width: 0; background: #3a9b52; transition: width .1s; }
+.funk-pegel.sendet i { background: #e2462b; }
+.funk-leute { display: flex; flex-wrap: wrap; gap: 8px; }
+.funk-person { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: #fff; border: 2px solid var(--grau-dunkel); }
+.funk-person i { width: 12px; height: 12px; border-radius: 50%; background: #3a9b52; }
+.funk-person.spricht { border-color: #2f6fb5; background: #eef5ff; }
+.funk-person.spricht i { background: #2f6fb5; box-shadow: 0 0 10px #2f6fb5; }
+.funk-person small { color: #5d574b; }
+.funk:not(.an) .funk-teil { opacity: .55; }

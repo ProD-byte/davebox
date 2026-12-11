@@ -30,7 +30,7 @@ const zuschauSchild = (() => {
     let st = null;
     try { st = await api("/api/zuschauen"); } catch (e) { /* naechstes Mal */ }
     malen(st);
-    if (st) leisteLive(st.live || []);
+    if (st) leisteLive(st.live || [], st.online || []);
     if (st) { liveMelden(st.live || []); hilfeFrage(st); steuerLeiste(st); liveFensterAuffrischen(st.live || []); }
     zeit = setTimeout(pruefen, 4000);
   }
@@ -52,37 +52,49 @@ function liveMelden(liste) {
 
 /* Taskleiste (rechts, bei den Symbolen): rotes Live-Zeichen, solange Freunde spielen – antippen = zuschauen */
 function liveName(v) { return v.box.replace(/^Dave Box\s*/i, "") || v.box; }
-function leisteLive(liste) {
+function leisteLive(liste, online = []) {
   const rechts = $("#leiste-rechts");
   if (!rechts) return;
   let k = $("#live-freunde");
-  if (!liste.length) { if (k) k.remove(); $$(".live-menue").forEach(m => m.remove()); return; }
+  if (!liste.length && !online.length) { if (k) k.remove(); $$(".live-menue").forEach(m => m.remove()); return; }
   if (!k) {
     k = el(`<button id="live-freunde" class="live-leiste"><i></i><span></span></button>`);
     rechts.prepend(k);
     k.onclick = e => {
       e.stopPropagation(); klang.klick();
-      const l = k._liste || [];
-      if (l.length === 1) return liveAnsehen(l[0]);
+      const l = k._liste || [], on = k._online || [];
+      if (l.length === 1 && on.length <= 1) return liveAnsehen(l[0]);
       const alt = $(".live-menue");
       if (alt) return alt.remove();
-      const m = el(`<div class="live-menue"><div class="live-menue-kopf">Freunde spielen gerade</div></div>`);
+      const m = el(`<div class="live-menue"><div class="live-menue-kopf">Freunde online</div></div>`);
       l.forEach(v => {
         const z = el(`<button class="live-menue-zeile"><i></i><b></b><small></small></button>`);
         $("b", z).textContent = liveName(v);
-        $("small", z).textContent = (v.pause ? "Pause · " : "") + v.spiel;
+        $("small", z).textContent = (v.pause ? "Pause · " : "spielt ") + v.spiel + " – zuschauen";
         z.onclick = () => { klang.klick(); m.remove(); liveAnsehen(v); };
         m.appendChild(z);
       });
+      on.filter(o => !l.some(v => v.ich === o.ich)).forEach(o => {
+        const z = el(`<div class="live-menue-zeile still"><i></i><b></b><small></small></div>`);
+        $("b", z).textContent = liveName(o);
+        $("small", z).textContent = (o.funk ? "🎙 im Funk · " : "") + (o.freunde ? "online" : "im Heimnetz");
+        m.appendChild(z);
+      });
+      const fz = el(`<button class="live-menue-zeile funk-zeile"><b>🎙 Sprechfunk öffnen</b></button>`);
+      fz.onclick = () => { klang.klick(); m.remove(); funkFenster(); };
+      m.appendChild(fz);
       ($("#fenster-ebene") || document.body).appendChild(m);
       setTimeout(() => document.addEventListener("click", () => m.remove(), { once: true }), 0);
     };
   }
-  k._liste = liste;
+  k._liste = liste; k._online = online;
   const v = liste[0];
-  $("span", k).textContent = liste.length === 1 ? `${liveName(v)} · ${v.spiel}` : `${liste.length} Freunde spielen`;
-  k.title = liste.map(x => `${x.box} spielt ${x.spiel}`).join("\n") + "\nAntippen zum Zuschauen";
-  k.classList.toggle("pause", liste.every(x => x.pause));
+  $("span", k).textContent = liste.length === 1 ? `${liveName(v)} · ${v.spiel}` : liste.length ? `${liste.length} Freunde spielen`
+    : online.length === 1 ? `${liveName(online[0])} online` : `${online.length} Freunde online`;
+  k.title = liste.length ? liste.map(x => `${x.box} spielt ${x.spiel}`).join("\n") + "\nAntippen zum Zuschauen"
+    : "Online: " + online.map(x => x.box).join(", ");
+  k.classList.toggle("pause", !!liste.length && liste.every(x => x.pause));
+  k.classList.toggle("nur-online", !liste.length);
 }
 
 function liveHinweis(v) {

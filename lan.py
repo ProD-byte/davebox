@@ -47,6 +47,7 @@ class LanParty:
         self.live_angebot = lambda: None                 # {"spiel","port","k","pause"} solange man zuschauen darf
         self.live = {}                                   # ich -> Box, die gerade live spielt (Freunde schauen zu)
         self.bei_hilfe = lambda d, ip: None              # Fernsteuern zum Helfen: Frage / Antwort (server.py)
+        self.praesenz = lambda: {}                       # Zusatz zur „ich bin da“-Meldung (z. B. Sprechfunk)
 
     # ------------------------------------------------------------ Hintergrund
     def starten(self):
@@ -118,7 +119,16 @@ class LanParty:
             s.close()
 
     def _rufen(self):
+        runde = 0
         while True:
+            runde += 1
+            if runde % 2 == 0:                           # alle 4 s „ich bin da“ (Freunde sehen, wer online ist)
+                try:
+                    extra = self.praesenz() or {}
+                except Exception:
+                    extra = {}
+                self._senden({"dave": 2, "ich": self.ich, "box": self.box_name, "da": 1, "melden": 1,
+                              "version": self.version, "desktop": self.desktop, **extra})
             e = self.eroeffnet
             if e:
                 self._senden({"dave": 1, "ich": self.ich, "box": self.box_name, "spiel": e["spiel"],
@@ -142,13 +152,18 @@ class LanParty:
         if d.get("an") and d.get("an") != self.ich:
             return
         if d.get("frage") == "wer":
+            try:
+                extra = self.praesenz() or {}
+            except Exception:
+                extra = {}
             self._senden({"dave": 2, "ich": self.ich, "box": self.box_name, "da": 1, "an": d.get("ich"),
-                          "version": self.version, "desktop": self.desktop}, ip)
+                          "version": self.version, "desktop": self.desktop, **extra}, ip)
         if d.get("da") or d.get("frage") == "wer":
             with self.sperre:
                 self.boxen[d["ich"]] = {"ich": d["ich"], "box": str(d.get("box") or ip)[:60], "ip": ip,
                                         "desktop": bool(d.get("desktop")), "zuletzt": time.time(),
-                                        "freunde": bool(self.ist_freunde(ip))}
+                                        "freunde": bool(self.ist_freunde(ip)),
+                                        "funk": bool(d.get("funk")), "funk_port": d.get("funk_port")}
         if isinstance(d.get("live"), dict):
             l = d["live"]
             try:
@@ -189,6 +204,13 @@ class LanParty:
         with self.sperre:
             jetzt = time.time()
             return sorted((dict(b) for b in self.boxen.values() if jetzt - b["zuletzt"] < 30),
+                          key=lambda b: b["box"].lower())
+
+    def online(self, sekunden=15):
+        """Andere Dave Boxen, die sich zuletzt gemeldet haben (Heimnetz und Freunde-Netze)."""
+        jetzt = time.time()
+        with self.sperre:
+            return sorted((dict(b) for b in self.boxen.values() if jetzt - b["zuletzt"] < sekunden),
                           key=lambda b: b["box"].lower())
 
     def live_liste(self):

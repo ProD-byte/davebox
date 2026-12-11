@@ -53,6 +53,7 @@ import loesungen
 import updates
 import zuschauen
 import zuschau_steuern
+import funk
 from notausgang import Notausgang
 from padmaus import PadMaus
 import pause
@@ -708,7 +709,8 @@ TEMPO = {"langsam": "3000", "286": "8000", "386": "20000", "486": "60000", "pent
 ROEHRE = {"aus": "sharp", "echt": "crt-auto", "kraeftig": "crt/crt-hyllian:arcade-1080p"}
 EINSTELLUNGEN_DATEI = DATEN / "einstellungen.json"
 EINSTELLUNGEN_STANDARD = {"roehre": "echt", "sprache": "de", "rahmen": "auto", "musik": True, "radio": "zufall", "musik_lautstaerke": 50, "favoriten": [],
-                          "zuschauen_auto": True}
+                          "zuschauen_auto": True, "funk_an": False, "funk_modus": "ptt", "funk_taste": None,
+                          "funk_lautst": 100}
 # Erst Deutsch und Englisch; weitere Sprachen folgen (Texte suchen/uebersetzen koennen schon mehr)
 SPRACHEN = {"de": "Deutsch", "en": "English"}
 
@@ -1498,7 +1500,8 @@ def firewall_frei():
     try:
         r = subprocess.run(["netsh", "advfirewall", "firewall", "show", "rule", f"name={FIREWALL_REGEL}"],
                            capture_output=True, timeout=10, creationflags=0x08000000)
-        frei = r.returncode == 0 and str(zuschauen.PORT) in r.stdout.decode("utf-8", "replace")
+        aus = r.stdout.decode("utf-8", "replace")
+        frei = r.returncode == 0 and str(zuschauen.PORT) in aus and str(funk.PORT) in aus
     except Exception:
         frei = None
     _FIREWALL.update(zeit=time.time(), frei=frei)
@@ -1521,7 +1524,7 @@ def firewall_freigeben():
             befehle.append(f'netsh advfirewall firewall delete rule name=all dir=in program="{prog}"')
     befehle += [
         f'netsh advfirewall firewall add rule name="{FIREWALL_REGEL}" dir=in action=allow protocol=UDP '
-        f'localport={lan.IPX_PORT},{lan.RUF_PORT} remoteip=LocalSubnet profile=any',
+        f'localport={lan.IPX_PORT},{lan.RUF_PORT},{funk.PORT} remoteip=LocalSubnet profile=any',
         f'netsh advfirewall firewall add rule name="{FIREWALL_REGEL}" dir=in action=allow protocol=TCP '
         f'localport={uebertragen.FREIGABE_PORT},{zuschauen.PORT} remoteip=LocalSubnet profile=any']
     r = ctypes.windll.shell32.ShellExecuteW(None, "runas", "cmd.exe", "/c " + " & ".join(befehle), None, 0)
@@ -1721,6 +1724,51 @@ def _zuschau_auto_schleife():
 
 LAN.live_angebot = _zuschau_live
 
+# ---------------------------------------------------------------- Sprechfunk (funk.py)
+FUNK = funk.Funk(LAN, LAN.ich, einstellungen, FREUNDE.ist_freunde_ip)
+LAN.praesenz = lambda: {"funk": True, "funk_port": FUNK.port} if FUNK.an else {}
+
+
+def _einstellung(**werte):
+    e = einstellungen()
+    e.update(werte)
+    EINSTELLUNGEN_DATEI.write_text(json.dumps(e, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def funk_status():
+    return {**FUNK.status(), "firewall": firewall_frei(), "online": _online_liste()}
+
+
+def _online_liste():
+    live = {v["ich"]: v for v in LAN.live_liste()}
+    return [{"ich": b["ich"], "box": b["box"], "freunde": b.get("freunde"), "funk": b.get("funk"),
+             "spiel": (live.get(b["ich"]) or {}).get("spiel")} for b in LAN.online()]
+
+
+def funk_aktion(daten):
+    a = daten.get("aktion")
+    if a == "an":
+        FUNK.einschalten()
+        _einstellung(funk_an=True)
+    elif a == "aus":
+        FUNK.ausschalten()
+        _einstellung(funk_an=False)
+    elif a == "stumm":
+        FUNK.stumm = bool(daten.get("wert"))
+    elif a == "modus" and daten.get("wert") in ("ptt", "dauer"):
+        _einstellung(funk_modus=daten["wert"])
+    elif a == "lautst" and isinstance(daten.get("wert"), (int, float)):
+        _einstellung(funk_lautst=max(0, min(150, int(daten["wert"]))))
+    elif a == "taste_lernen":
+        t = FUNK.taste.lernen(10)
+        if not t:
+            raise RuntimeError("Keine Taste gedrückt – bitte nochmal.")
+        FUNK.taste.taste = t
+        _einstellung(funk_taste=t, funk_modus="ptt")
+    else:
+        raise RuntimeError("Unbekannte Aktion.")
+    return funk_status()
+
 # ---------------------------------------------------------------- Fernsteuern zum Helfen
 # Helfer: „Fernsteuern anfragen“ im Zuschau-Fenster -> Nachricht an die Box des Spielers. Dort erscheint
 # „X moechte deine Box fernsteuern – Erlauben?“. Nur bei „Erlauben“ bekommt der Helfer ein Geheimnis, mit dem
@@ -1791,6 +1839,8 @@ def _zuschau_antwort():
         HILFE["frage"] = f = None
     st = ZUSCHAUEN.steuern_aktiv()
     return {**ZUSCHAUEN.status(), "firewall": firewall_frei(), "auto": bool(e.get("zuschauen_auto", True)),
+            "online": _online_liste(), "funk": {"an": FUNK.an, "sendet": FUNK.an and FUNK.sendet,
+                                                "spricht": [x["box"] for x in FUNK.status()["leute"] if x["spricht"]] if FUNK.an else []},
             "automatisch": _ZUSCHAU_AUTO["an"], "live": live,
             "hilfe_frage": {"box": f["box"]} if f else None, "steuert": st["box"] if st else None,
             "steuern_moeglich": zuschau_steuern.moeglich()}
@@ -6121,6 +6171,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.antwort(FREUNDE.status())
             if url.path == "/api/zuschauen":
                 return self.antwort(_zuschau_antwort())
+            if url.path == "/api/funk":
+                return self.antwort(funk_status())
             if url.path == "/api/anzeige":
                 return self.antwort(ANZEIGE.status(q.get("neu") == "1"))
             if url.path == "/api/ersteinrichtung":
@@ -6274,6 +6326,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.antwort(update_einspielen())
             if url.path == "/api/update/aktion":
                 return self.antwort(update_aktion(daten))
+            if url.path == "/api/funk":
+                return self.antwort(funk_aktion(daten))
             if url.path == "/api/zuschauen":
                 if daten.get("aktion") == "an":
                     try:
@@ -6464,6 +6518,11 @@ def main():
     shutil.rmtree(ARBEIT, ignore_errors=True)
     downloads_fortsetzen()
     LAN.starten()
+    if einstellungen().get("funk_an"):
+        try:
+            FUNK.einschalten()
+        except Exception as e:
+            print("Sprechfunk:", e, flush=True)
     if KOPPLUNG:
         koppeln.dienst_starten(KOPPLUNG)     # Port 8650: PCs bitten hier ums Fernsteuern
     if FERN:
