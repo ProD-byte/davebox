@@ -8,6 +8,7 @@ beides bekommt der Assistent automatisch dazu.
 ## Oberfläche
 
 - Der Schreibtisch zeigt die Spiele als Kacheln (8 pro Seite, blättern mit den Pfeilen, Mausrad, LB/RB).
+  Die erste Kachel unter „Alle“ ist immer „Spiel hinzufügen“ (ZIP, CD, Diskette) – auch mit dem Gamepad anwählbar.
   Oben Filter nach Art (Alle, Neu, Action, Strategie …) und „Weiterspielen“ (zuletzt gespielt).
   Einmal antippen = markieren, noch einmal = Info („Rückseite der Packung“ mit Beschreibung, Cover, Videos, Technik).
   Die Info holt Bildschirmfotos von LaunchBox und ClassicReload, den Text von Wikipedia (sonst Archive.org,

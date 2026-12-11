@@ -409,7 +409,7 @@ const faktor = () => parseFloat($("#buehne").dataset.f || 1);
 // Diese Arten liegen auf dem Schreibtisch gesammelt in einer Ordner-Kachel,
 // damit z.B. viele Demos nicht den ganzen Bildschirm zupflastern.
 const ORDNER_GENRES = ["Demoszene"];
-const ist_pseudo = s => s && (s.ordner_kachel || s.zurueck || s.download);
+const ist_pseudo = s => s && (s.ordner_kachel || s.zurueck || s.download || s.plus);
 
 const ZULETZT = "Weiterspielen";
 
@@ -452,7 +452,8 @@ function gefiltert() {
     }
     ordner[s.genre].inhalt.push(s);
   });
-  return [...aus, ...ordnerKacheln];          // Sammel-Ordner (Demos) ans Ende
+  // „Spiel hinzufügen“ immer ganz vorn (Seite 1), Sammel-Ordner (Demos) ans Ende
+  return [{ plus: true, id: "_plus", name: "Spiel hinzufügen" }, ...aus, ...ordnerKacheln];
 }
 
 function ordnerOeffnen(genre) {
@@ -484,7 +485,7 @@ function ordnerSymbol(s) {
   }
   return d;
 }
-function seitenZahl() { return Math.max(1, Math.ceil((gefiltert().length + (zustand.filter === "Alle" && zustand.suche == null ? 1 : 0)) / PRO_SEITE)); }
+function seitenZahl() { return Math.max(1, Math.ceil(gefiltert().length / PRO_SEITE)); }
 function seitenSpiele() { const a = zustand.seite * PRO_SEITE; return gefiltert().slice(a, a + PRO_SEITE); }
 function gewaehltesSpiel() { return seitenSpiele()[zustand.gewaehlt]; }
 
@@ -530,6 +531,15 @@ function zeichneRaster(richtung) {
       r.appendChild(k);
       return;
     }
+    if (s.plus) {
+      k.classList.add("plus-kachel");
+      k.innerHTML = `<div class="plus-feld"><img src="${SYMBOLE.plus}"></div><div class="name">Spiel hinzufügen</div><div class="neben">ZIP · CD · Diskette</div>`;
+      k.onclick = () => { if (zustand.gewaehlt !== i) { klang.wahl(); waehle(i); } else { klang.klick(); dateiFenster(); } };
+      k.ondblclick = () => dateiFenster();
+      k.oncontextmenu = e => { e.preventDefault(); waehle(i); };
+      r.appendChild(k);
+      return;
+    }
     if (ist_pseudo(s)) {
       // Ordner-Kachel bzw. Zurueck-Kachel
       k.classList.add(s.zurueck ? "zurueck-kachel" : "ordner-kachel");
@@ -566,12 +576,6 @@ function zeichneRaster(richtung) {
     k.oncontextmenu = e => { e.preventDefault(); waehle(i); kontextMenue(e, s); };
     r.appendChild(k);
   });
-  if (liste.length < PRO_SEITE && zustand.filter === "Alle" && zustand.suche == null) {
-    const k = document.createElement("button"); k.className = "kachel plus-kachel";
-    k.innerHTML = `<div class="plus-feld"><img src="${SYMBOLE.plus}"></div><div class="name">Spiel hinzufügen</div><div class="neben">ZIP · CD · Diskette</div>`;
-    k.onclick = () => { klang.klick(); dateiFenster(); };
-    r.appendChild(k);
-  }
   const p = $("#punkte"); p.innerHTML = "";
   for (let i = 0; i < seitenZahl(); i++) {
     const d = document.createElement("span"); if (i === zustand.seite) d.className = "aktiv";
@@ -948,6 +952,7 @@ function gesehen(s, kachel) {
 
 async function starteSpiel(s, modus) {
   menueSchliessen();
+  if (s && s.plus) { klang.klick(); dateiFenster(); return; }
   if (s && !s.ordner_kachel && !s.zurueck) gesehen(s);
   if (s && s.ordner_kachel) { ordnerOeffnen(s.genre); return; }
   if (s && s.zurueck) { ordnerZu(); return; }
