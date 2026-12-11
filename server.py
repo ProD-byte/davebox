@@ -6166,6 +6166,10 @@ class Handler(BaseHTTPRequestHandler):
                     return self.antwort(FREUNDE.beitreten(daten.get("id")))
                 if daten.get("aktion") == "verlassen":
                     return self.antwort(FREUNDE.verlassen(daten.get("id")))
+                if daten.get("aktion") == "freischalten":
+                    return self.antwort(FREUNDE.windows_freischalten())
+                if daten.get("aktion") == "zerotier_laden":
+                    return self.antwort(FREUNDE.windows_laden())
                 raise RuntimeError("Unbekannte Aktion.")
             if url.path == "/api/fern":
                 if not FERN:

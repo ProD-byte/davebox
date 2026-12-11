@@ -138,6 +138,9 @@ beides bekommt der Assistent automatisch dazu.
   in der Windows-App muss ZeroTier One (zerotier.com/download) auf dem PC installiert sein. Einer legt auf
   my.zerotier.com ein Netz an, alle tragen die 16-stellige Netz-ID in der Dave Box ein, der Ersteller setzt dort bei
   jeder Box den Haken „Auth“. Danach finden sich die Boxen in der LAN-Party wie zu Hause.
+  Windows-App: Fehlt ZeroTier One, zeigt das Fenster „Freunde-Netz“ den Knopf „ZeroTier One herunterladen“.
+  Ist es installiert, darf die Box es aber noch nicht steuern (Meldung „Schlüssel fehlt“ / „darf ZeroTier noch
+  nicht steuern“), einmal „Freischalten“ klicken und die Windows-Abfrage nach Administratorrechten bestätigen.
 
 ## Raspberry Pi einrichten (SD-Karte)
 

@@ -65,10 +65,33 @@ function freundeFenster() {
   function malen(st) {
     const box = $(".freunde-box", d);
     if (!st.da) {
-      box.innerHTML = '<div class="freunde-fehlt">Der Freunde-Netz-Dienst (ZeroTier) läuft auf dieser Dave Box nicht.</div>';
+      const texte = {
+        fehlt: ["Auf diesem PC fehlt noch <b>ZeroTier One</b> – das kostenlose Programm hinter dem Freunde-Netz. Einmal herunterladen und installieren, dann ist es da.", "ZeroTier One herunterladen", "zerotier_laden"],
+        gesperrt: ["ZeroTier One ist installiert, aber die Dave Box darf es noch nicht steuern. Einmal freischalten – Windows fragt dabei nach Administratorrechten.", "Freischalten", "freischalten"],
+        aus: ["ZeroTier One ist installiert, antwortet aber gerade nicht. Läuft der ZeroTier-Dienst? Sonst den PC einmal neu starten.", "", ""],
+      };
+      const [text, knopfText, aktion] = texte[st.grund] || ["Der Freunde-Netz-Dienst (ZeroTier) läuft auf dieser Dave Box nicht.", "", ""];
+      if (box.dataset.grund !== (st.grund || "-")) {
+        box.dataset.grund = st.grund || "-";
+        box.innerHTML = `<div class="freunde-fehlt"><span></span>${knopfText ? '<button class="knopf haupt"></button>' : ""}</div>`;
+        $("span", box).innerHTML = text;
+        if (knopfText) {
+          const k = $("button", box);
+          k.textContent = knopfText;
+          k.onclick = async () => {
+            klang.klick();
+            k.disabled = true;
+            if (aktion === "freischalten") k.textContent = "Bitte bei Windows bestätigen …";
+            try { const neu = await api("/api/freunde", { aktion }); if (aktion === "freischalten") malen(neu); }
+            catch (e) { meldung("Freunde-Netz", e.message, true); }
+            k.disabled = false; k.textContent = knopfText;
+          };
+        }
+      }
       $(".freunde-netze", d).innerHTML = "";
       return;
     }
+    box.dataset.grund = "";
     box.innerHTML = `<div class="freunde-adresse"><span>Box-Adresse</span><code></code><small>Daran erkennt ihr diese Dave Box beim Freischalten.</small></div>`;
     $("code", box).textContent = st.adresse || "–";
     const liste = $(".freunde-netze", d);

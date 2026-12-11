@@ -776,7 +776,9 @@ label.check.unten { align-self: end; padding-bottom: 8px; }
 .freunde-adresse span { font-weight: 800; font-size: 18px; }
 .freunde-adresse code { font-size: 24px; letter-spacing: 2px; color: #2f6fb5; font-weight: 800; }
 .freunde-adresse small { color: #6f6a5e; font-size: 14px; }
-.freunde-fehlt { padding: 10px; color: #b02a1e; }
+.freunde-fehlt { padding: 10px; color: #b02a1e; display: flex; align-items: center; gap: 14px; }
+.freunde-fehlt span { flex: 1; }
+.freunde-fehlt .knopf { flex: none; }
 .freunde-netze { display: flex; flex-direction: column; gap: 8px; }
 .freunde-netz { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: #fff;
   border: 3px solid var(--grau-dunkel); animation: lan-rein .4s cubic-bezier(.2, .9, .3, 1.3); }

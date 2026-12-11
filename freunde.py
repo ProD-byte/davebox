@@ -13,6 +13,7 @@ Schnittstelle (http://127.0.0.1:9993, Schluessel aus authtoken.secret). Am PC
 gibt es nur eine Attrappe zum Ausprobieren der Oberflaeche.
 """
 import ipaddress
+import sys
 import json
 import os
 import re
@@ -25,6 +26,19 @@ SCHLUESSEL = [Path("/var/lib/zerotier-one/authtoken.secret"), Path.home() / ".ze
               # Windows: die ZeroTier-App legt eine Kopie fuer den Benutzer an; das Original braucht Admin-Rechte
               Path(os.environ.get("LOCALAPPDATA", "")) / "ZeroTier" / "authtoken.secret",
               Path(os.environ.get("ProgramData", "C:/ProgramData")) / "ZeroTier" / "One" / "authtoken.secret"]
+
+
+WIN_ORIGINAL = Path(os.environ.get("ProgramData", "C:/ProgramData")) / "ZeroTier" / "One" / "authtoken.secret"
+WIN_KOPIE = Path(os.environ.get("LOCALAPPDATA", "")) / "ZeroTier" / "authtoken.secret"
+DOWNLOAD = "https://www.zerotier.com/download/"
+
+
+def windows_grund():
+    """Warum es unter Windows nicht klappt: 'fehlt' (ZeroTier nicht installiert) oder 'gesperrt'
+    (installiert, aber der Schluessel ist nur fuer Administratoren lesbar)."""
+    if not WIN_ORIGINAL.parent.exists():
+        return "fehlt"
+    return "gesperrt"
 
 
 def id_gueltig(text):
@@ -48,6 +62,12 @@ class FreundeNetz:
     def _api(self, pfad, methode="GET", daten=None):
         token = self._token()
         if not token:
+            if sys.platform == "win32" and windows_grund() == "fehlt":
+                raise RuntimeError("Auf diesem PC ist ZeroTier One noch nicht installiert. "
+                                   "Im Fenster „Freunde-Netz“ auf „ZeroTier One herunterladen“ klicken, installieren, dann nochmal.")
+            if sys.platform == "win32":
+                raise RuntimeError("Die Dave Box darf ZeroTier noch nicht steuern. "
+                                   "Im Fenster „Freunde-Netz“ einmal auf „Freischalten“ klicken und bei Windows bestätigen.")
             raise RuntimeError("Der ZeroTier-Dienst ist nicht eingerichtet (Schlüssel fehlt).")
         req = urllib.request.Request(API + pfad, method=methode, headers={"X-ZT1-Auth": token},
                                      data=json.dumps(daten).encode() if daten is not None else None)
@@ -78,7 +98,38 @@ class FreundeNetz:
                       "adressen": n.get("assignedAddresses", [])} for n in self._api("/network")]
             return {"da": True, "online": bool(info.get("online")), "adresse": info.get("address"), "netze": netze}
         except Exception as e:
-            return {"da": False, "fehler": str(e), "netze": []}
+            aus = {"da": False, "fehler": str(e), "netze": []}
+            if sys.platform == "win32":
+                aus["grund"] = windows_grund() if not self._token() else "aus"
+            return aus
+
+    def windows_freischalten(self):
+        """Kopiert den ZeroTier-Schluessel einmal (mit Windows-Abfrage nach Admin-Rechten) in den
+        Benutzerordner – so wie es die ZeroTier-App selbst macht. Danach darf die Dave Box ZeroTier steuern."""
+        if sys.platform != "win32":
+            raise RuntimeError("Nur in der Windows-App.")
+        if windows_grund() == "fehlt":
+            raise RuntimeError("ZeroTier One ist auf diesem PC noch nicht installiert.")
+        if not self._token():
+            import ctypes
+            WIN_KOPIE.parent.mkdir(parents=True, exist_ok=True)
+            befehl = f'/c copy /Y "{WIN_ORIGINAL}" "{WIN_KOPIE}"'
+            r = ctypes.windll.shell32.ShellExecuteW(None, "runas", "cmd.exe", befehl, None, 0)
+            if r <= 32:
+                raise RuntimeError("Das Freischalten wurde nicht erlaubt.")
+            for _ in range(60):
+                if self._token():
+                    break
+                time.sleep(0.5)
+            else:
+                raise RuntimeError("Das Freischalten hat nicht geklappt. Bitte nochmal versuchen und bei Windows „Ja“ klicken.")
+        return self.status()
+
+    def windows_laden(self):
+        if sys.platform != "win32":
+            raise RuntimeError("Nur in der Windows-App.")
+        os.startfile(DOWNLOAD)
+        return {"ok": True}
 
     def beitreten(self, nid):
         nid = (nid or "").strip().lower()
