@@ -1728,3 +1728,6 @@ html:not(.skaliert) #buehne, html:not(.skaliert) #gehaeuse, html:not(.skaliert) 
 .video-raus:hover { opacity: 1; background: rgba(0, 0, 0, .8); }
 .video-rahmen:fullscreen .video-raus, .video-rahmen.vollbild .video-raus { display: block; }
 html.video-vollbild #leiste { visibility: hidden; }
+
+/* Funk: diese Box hoert einen nicht */
+.funk-person.hoert-nicht small { color: #ff9a8a; }

@@ -111,6 +111,9 @@ beides bekommt der Assistent automatisch dazu.
   Taskleiste: Mikrofon grau = aus, grün = an, blau = jemand spricht, rot = du sendest. Headset empfohlen (sonst
   Echo). Windows nimmt das Standard-Kommunikationsmikrofon; beim ersten Mal die Firewall im Fenster freigeben.
   Der Sprechfunk bleibt nach einem Neustart an, wenn er vorher an war.
+  Leise Mikrofone (z. B. Laptop) werden beim Senden automatisch lauter gemacht. Spricht man, steht in der Liste
+  bei jedem „hört dich ✓“ – oder „hört dich nicht“: dann kommt dort nichts an; meist muss diese Box die Firewall
+  im Funk-Fenster freigeben oder den Funk einschalten.
 - Fernsteuern zum Helfen (über „Freunde schauen zu“): Im Zuschau-Fenster beim Freund auf „🎮 Fernsteuern anfragen“.
   Beim Spieler erscheint „X möchte deine Box fernsteuern – Erlauben?“. Nur nach „Erlauben“ kann der Helfer ins
   Bild klicken und Tasten im laufenden Spiel drücken (Tastatur, keine Maus). Windows: Tasten kommen nur an, wenn das

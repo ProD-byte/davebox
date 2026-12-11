@@ -23,6 +23,9 @@ import funk_geraet as geraet
 
 PORT = 21217
 KENNUNG = b"DVF1"
+QUITTUNG = b"DVFQ"              # „ich hoere dich“: kurz zurueck an den Sprecher (4 + 12 Bytes)
+ZIEL_PEGEL = 3500               # automatische Lautstaerke: Sprache wird ungefaehr auf diesen Pegel gebracht
+MAX_VERSTAERKUNG = 8
 SCHWELLE = 900                  # Rauschsperre (Dauersenden): ab diesem Pegel wird gesendet
 NACHLAUF = 0.4                  # so lange nach dem letzten lauten Stueck weitersenden
 
@@ -97,6 +100,11 @@ class Funk:
         self.fehler = ""
         self._nr = 0
         self._laut_bis = 0
+        self._sprachpegel = float(ZIEL_PEGEL)   # gleitender Pegel beim Sprechen (fuer die automatische Lautstaerke)
+        self._gesendet = 0.0                    # wann zuletzt Ton rausging
+        self._gesendet_seit = 0.0               # seit wann ununterbrochen gesendet wird
+        self.hoert = {}                         # ich -> wann diese Box zuletzt „ich hoere dich“ gemeldet hat
+        self._quittiert = {}                    # ich -> wann wir ihr zuletzt quittiert haben
         self._mix_rest = array.array("h")
         self._lauf = 0                  # Durchgang: aus und gleich wieder an -> alte Threads hoeren sicher auf
         self._e = ({}, 0.0)             # Einstellungen, kurz zwischengespeichert (sonst 100-mal pro Sekunde gelesen)
@@ -142,6 +150,7 @@ class Funk:
         with self.sperre:
             self.puffer.clear()
             self.sprecher.clear()
+        self.hoert.clear()
 
     # ------------------------------------------------------------ wer ist im Funk
     def teilnehmer(self):
@@ -151,9 +160,14 @@ class Funk:
         jetzt = time.time()
         e = self.einstellungen()
         leute = []
+        # gerade laenger als 2,5 s gesprochen: dann wissen wir, ob es bei den anderen ankommt
+        frisch = jetzt - self._gesendet < 4 and self._gesendet - self._gesendet_seit > 2.5
         for b in self.teilnehmer():
+            hoert = jetzt - self.hoert.get(b["ich"], 0) < 4
             leute.append({"box": b["box"], "ich": b["ich"], "freunde": b.get("freunde"),
-                          "spricht": jetzt - self.sprecher.get(b["ich"], 0) < 0.35})
+                          "spricht": jetzt - self.sprecher.get(b["ich"], 0) < 0.35,
+                          # True = hoert dich, False = du sprichst, aber dort kommt nichts an, None = weiss nicht
+                          "hoert": True if hoert else (False if frisch else None)})
         return {"an": self.an, "sendet": self.an and self.sendet, "stumm": self.stumm, "pegel": self.pegel,
                 "modus": e.get("funk_modus", "ptt"), "taste": e.get("funk_taste"), "lautst": e.get("funk_lautst", 100),
                 "leute": leute, "fehler": self.fehler}
@@ -187,12 +201,26 @@ class Funk:
                 self.pegel = 0
                 time.sleep(3)
 
+    def _lauter(self, pcm):
+        """Automatische Lautstaerke: leise Mikrofone (Laptop, weit weg) auf Sprachpegel bringen, laute nicht."""
+        if self.pegel > 250:                                    # nur echte Sprache zaehlt, nicht Rauschen
+            self._sprachpegel = self._sprachpegel * 0.97 + self.pegel * 0.03
+        faktor = max(1.0, min(MAX_VERSTAERKUNG, ZIEL_PEGEL / max(1.0, self._sprachpegel)))
+        if faktor < 1.05:
+            return pcm
+        return array.array("h", (max(-32768, min(32767, int(x * faktor))) for x in array.array("h", pcm))).tobytes()
+
     def _senden(self, pcm):
+        war = self.sendet
         self.sendet = self._darf_senden(pcm)
         if not self.sendet or not self.sock:
             return
+        jetzt = time.time()
+        if not war:
+            self._gesendet_seit = jetzt
+        self._gesendet = jetzt
         self._nr = (self._nr + 1) & 0xFFFFFFFF
-        paket = KENNUNG + self.ich + struct.pack("<I", self._nr) + kodieren(pcm)
+        paket = KENNUNG + self.ich + struct.pack("<I", self._nr) + kodieren(self._lauter(pcm))
         for b in self.teilnehmer():
             try:
                 self.sock.sendto(paket, (b["ip"], int(b.get("funk_port") or PORT)))
@@ -206,16 +234,25 @@ class Funk:
             if not s:
                 break
             try:
-                roh, (ip, _) = s.recvfrom(2048)
+                roh, (ip, port) = s.recvfrom(2048)
             except OSError:
                 break
-            if len(roh) != 20 + geraet.BILD or roh[:4] != KENNUNG:
-                continue
             if not (_privat(ip) or self.erlaubt(ip)):
+                continue
+            if len(roh) == 16 and roh[:4] == QUITTUNG:          # eine andere Box hoert uns
+                self.hoert[roh[4:16].decode("ascii", "replace").rstrip("_")] = time.time()
+                continue
+            if len(roh) != 20 + geraet.BILD or roh[:4] != KENNUNG:
                 continue
             wer = roh[4:16].decode("ascii", "replace").rstrip("_")
             if not any(b["ich"] == wer for b in self.teilnehmer()):
                 continue
+            if time.time() - self._quittiert.get(wer, 0) > 0.5:  # dem Sprecher sagen, dass es ankommt
+                self._quittiert[wer] = time.time()
+                try:
+                    s.sendto(QUITTUNG + self.ich, (ip, port))
+                except OSError:
+                    pass
             with self.sperre:
                 q = self.puffer.setdefault(wer, _Puffer())
                 q.append(dekodieren(roh[20:]))

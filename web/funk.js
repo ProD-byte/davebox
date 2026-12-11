@@ -124,7 +124,7 @@ function funkFenster() {
     $(".funk-pegel", d).classList.toggle("sendet", !!st.sendet);
     const liste = $(".funk-leute", d);
     const leute = st.leute || [];
-    const schl = JSON.stringify([st.an, leute.map(x => [x.ich, x.spricht]), (st.online || []).map(x => x.ich + x.funk)]);
+    const schl = JSON.stringify([st.an, leute.map(x => [x.ich, x.spricht, x.hoert]), (st.online || []).map(x => x.ich + x.funk)]);
     if (liste.dataset.s !== schl) {
       liste.dataset.s = schl;
       liste.innerHTML = "";
@@ -137,8 +137,12 @@ function funkFenster() {
       leute.forEach(x => {
         const z = el(`<div class="funk-person"><i></i><b></b><small></small></div>`);
         $("b", z).textContent = x.box;
-        $("small", z).textContent = x.spricht ? "spricht …" : x.freunde ? "Freunde-Netz" : "Heimnetz";
+        $("small", z).textContent = x.spricht ? "spricht …"
+          : x.hoert === true ? "hört dich ✓"
+          : x.hoert === false ? "hört dich nicht – dort die Firewall freigeben (Knopf im Funk-Fenster)"
+          : x.freunde ? "Freunde-Netz" : "Heimnetz";
         z.classList.toggle("spricht", x.spricht);
+        z.classList.toggle("hoert-nicht", x.hoert === false);
         liste.appendChild(z);
       });
     }
