@@ -41,7 +41,8 @@ function fernMenueEintrag() {
   const lan = $('#dave-menue button[data-aktion="lan"]');
   if (!lan || $('#dave-menue button[data-aktion="fern"]')) return;
   const b = el(`<button data-aktion="fern"><i class="sym"></i><span class="m-text"><b>Fernsteuern</b><small>Andere Dave Box bedienen</small></span></button>`);
-  lan.after(b);
+  const ziel = $('#dave-menue button[data-aktion="einstellungen"]');   // gehoert zur Gruppe „Dave Box“
+  if (ziel) ziel.after(b); else lan.after(b);
   const sym = SYMBOLE.netz || SYMBOLE.lan;
   if (sym) $(".sym", b).style.backgroundImage = `url(${sym})`;
   b.onclick = () => { menueSchliessen(); klang.klick(); fernFenster(); };

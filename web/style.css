@@ -1666,3 +1666,43 @@ button.live-menue-zeile.still:hover { background: #fff7e6; }
 #leiste .funk-leiste.hoert i { background-color: rgba(47,111,181,.45); box-shadow: 0 0 0 2px #7fd3ef, 0 0 12px #2f6fb5; }
 #leiste .funk-leiste.sendet i { background-color: rgba(226,70,43,.5); box-shadow: 0 0 0 2px #ff8a1f, 0 0 14px #e2462b; }
 #leiste .funk-leiste span { padding-right: 4px; }
+
+/* Bis skalieren() die Buehne auf den Bildschirm gesetzt hat, nichts zeigen: der Browser malt den Startbildschirm
+   schon, bevor die Skripte am Seitenende geladen sind – dann hing das Intro rechts unten halb aus dem Bild. */
+html:not(.skaliert) #buehne, html:not(.skaliert) #gehaeuse, html:not(.skaliert) #glas { visibility: hidden; }
+
+/* ================================================================ Dave-Menue in Gruppen (2026-12)
+   oben die Spiele gross und einzeln, darunter kleine Ueberschriften und ein Zweier-Raster je Gruppe */
+#dave-menue { width: 660px; }
+#dave-menue .menue-eintraege { padding: 8px 8px 6px; gap: 0; }
+#dave-menue .menue-gruppe { display: flex; flex-direction: column; }
+#dave-menue .menue-spiele > button { padding: 8px 14px; }
+#dave-menue .menue-spiele .m-text b { font-size: 24px; }
+#dave-menue .menue-kopf { margin: 8px 6px 2px; padding: 0 8px 3px; font-size: 13px; font-weight: 900; letter-spacing: 2px;
+  text-transform: uppercase; color: #8b5a1a; border-bottom: 2px solid rgba(139,132,117,.45);
+  display: flex; align-items: center; gap: 8px; }
+#dave-menue .menue-kopf::before { content: ""; width: 8px; height: 8px; background: var(--orange); box-shadow: 2px 2px 0 #6b1a10; }
+#dave-menue .menue-zwei { display: grid; grid-template-columns: 1fr 1fr; column-gap: 4px; }
+#dave-menue .menue-zwei > button { padding: 6px 12px; gap: 12px; min-width: 0; }
+#dave-menue .menue-zwei > button.breit { grid-column: 1 / -1; }
+#dave-menue .menue-zwei .sym { width: 30px; height: 30px; }
+#dave-menue .menue-zwei .m-text b { font-size: 20px; }
+#dave-menue .menue-zwei .m-text small { font-size: 14px; }
+#dave-menue .menue-zwei > button:hover, #dave-menue .menue-zwei > button.fokus { padding-left: 16px; }
+#dave-menue .menue-eintraege button { border-radius: 4px; }
+/* Eintraege fahren gruppenweise herein */
+#dave-menue:not(.versteckt) .menue-eintraege > * { animation: eintrag-rein .28s ease-out backwards; }
+#dave-menue .menue-eintraege > :nth-child(2), #dave-menue .menue-eintraege > :nth-child(3) { animation-delay: .06s; }
+#dave-menue .menue-eintraege > :nth-child(4), #dave-menue .menue-eintraege > :nth-child(5) { animation-delay: .12s; }
+#dave-menue .menue-eintraege > :nth-child(6), #dave-menue .menue-eintraege > :nth-child(7) { animation-delay: .18s; }
+/* kompakter, damit alles ueber die Taskleiste passt (auch mit KI-Eintrag) */
+#dave-menue { width: 640px; }
+#dave-menue .menue-spiele > button { padding: 5px 14px; }
+#dave-menue .menue-spiele .sym { width: 32px; height: 32px; }
+#dave-menue .menue-spiele .m-text b { font-size: 22px; }
+#dave-menue .menue-kopf { margin: 6px 6px 2px; }
+#dave-menue .menue-zwei > button { padding: 4px 12px; }
+#dave-menue .menue-zwei .sym { width: 28px; height: 28px; }
+#dave-menue .menue-strom button[data-aktion="ueber"] { flex: 0 0 auto; padding-left: 16px; padding-right: 16px; }
+#dave-menue { width: 680px; }
+#dave-menue .menue-zwei .m-text b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

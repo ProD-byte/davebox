@@ -42,7 +42,7 @@ function kiChatKnopfBauen() {
     klang.klick(); menueSchliessen(); kiChat();
   };
   const m = el(`<button data-aktion="ki" class="versteckt"><i class="sym"></i><span class="m-text"><b>KI-Assistent</b><small>Fragen & Hilfe zur Dave Box</small></span></button>`);
-  $("#dave-menue .menue-eintraege").prepend(m);
+  ($("#dave-menue .menue-spiele") || $("#dave-menue .menue-eintraege")).prepend(m);
   MENUE_SYMBOLE.ki = "ki";
   MENUE_AKTIONEN.ki = () => kiChat();
   m.onclick = () => { menueSchliessen(); klang.klick(); kiChat(); };

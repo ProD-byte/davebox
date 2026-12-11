@@ -395,6 +395,7 @@ function skalieren() {
   setze($("#glas"), x0 + G.seite * f, y0 + G.oben * f);
   setze($("#gehaeuse"), x0, y0);
   b.dataset.f = f;
+  document.documentElement.classList.add("skaliert");   // erst jetzt sichtbar (siehe style.css #buehne)
 }
 const faktor = () => parseFloat($("#buehne").dataset.f || 1);
 
@@ -781,6 +782,11 @@ function daveMenue() {
     const n = (zustand.spiele || []).length;
     $('[data-unter="alle"]', m).textContent = n ? `${n} ${n === 1 ? "Spiel" : "Spiele"} in deiner Sammlung` : "Noch leer – leg los!";
     $('[data-unter="usb"]', m).textContent = (zustand.usb || []).length ? `${zustand.usb[0].name} · ${zustand.usb[0].groesse}` : "Kein Stick eingesteckt";
+    // ungerade Zahl sichtbarer Eintraege im Zweier-Raster: der letzte geht ueber beide Spalten (keine Luecke)
+    $$(".menue-zwei", m).forEach(g => {
+      const da = [...g.children].filter(b => !b.classList.contains("versteckt"));
+      da.forEach((b, i) => b.classList.toggle("breit", da.length % 2 === 1 && i === da.length - 1));
+    });
     m.classList.remove("versteckt"); $("#dave-knopf").classList.add("gedrueckt"); klang.menueAuf();
     $$("button", m).forEach(b => b.classList.remove("fokus"));
   }
@@ -1432,7 +1438,8 @@ function bewege(dx, dy) {
   // Menue offen? Dann darin navigieren.
   const menue = [$("#dave-menue"), $("#kontext")].find(m => !m.classList.contains("versteckt"));
   if (menue) {
-    const bs = $$("button", menue); let i = bs.findIndex(b => b.classList.contains("fokus"));
+    const bs = $$("button", menue).filter(b => b.offsetParent !== null);   // versteckte Eintraege ueberspringen
+    let i = bs.findIndex(b => b.classList.contains("fokus"));
     if (dy) { i = (i + dy + bs.length) % bs.length; bs.forEach(b => b.classList.remove("fokus")); bs[i].classList.add("fokus"); bs[i].scrollIntoView({ block: "nearest" }); klang.wahl(); }
     return;
   }

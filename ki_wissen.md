@@ -23,7 +23,10 @@ beides bekommt der Assistent automatisch dazu.
   rechts USB-Stick, Diskette, CD (nur wenn gebraucht), Bluetooth, WLAN, Lautstärke, Uhr.
 - Dave-Menü: Alle Spiele, Spiel hinzufügen (USB-Stick oder Ordner), Spiele aus dem Internet (Quellen links:
   ScummVM-Freeware, DOS-Spiele von Archive.org, DOS-Abandonware von MyAbandonware, Demoszene, überall auf
-  Archive.org; findet MyAbandonware nichts, sucht die Box automatisch auf Archive.org weiter), Demoszene, DOS-Musik, LAN-Party, Freunde schauen zu, USB-Stick öffnen, Einstellungen, Über Dave Box, Neu starten, Ausschalten.
+  Archive.org; findet MyAbandonware nichts, sucht die Box automatisch auf Archive.org weiter); darunter in Gruppen
+  „Sehen & Hören“ (Demoszene, DOS-Musik), „Mit Freunden“ (LAN-Party, Nachrichten, Sprechfunk, Freunde schauen zu)
+  und „Dave Box“ (USB-Stick öffnen, Einstellungen; in der Windows-App auch Auf SD-Karte schreiben und Fernsteuern).
+  Ganz unten: „Über“ (Version & Hilfe), Neu starten, Ausschalten (Windows-App: „Dave Box beenden“).
 - Musik auf dem Schreibtisch: Standard ist ein zufälliger Retro-Internetradiosender, bei jedem Start ein anderer
   (SLAY Radio, Nectarine, CVGM, Kohina, Rainwave Chiptune). Unter Lautstärke → „Musik“ kann man einen
   Lieblingssender fest wählen oder die eingebauten Chiptunes. Ohne Internet (oder wenn der Sender nicht
@@ -67,8 +70,7 @@ beides bekommt der Assistent automatisch dazu.
   (z. B. „Karo · Doom“) – antippen öffnet das Zuschauen, bei mehreren Freunden erst eine kleine Liste.
   Im Fenster „Freunde schauen zu“ steht außerdem die Liste „Freunde spielen gerade“. Eine Minute nach dem
   Spiel schaltet sich das automatische Zuschauen wieder aus.
-- Dave-Menü: Demoszene, DOS-Musik, LAN-Party, Fernsteuern, Sprechfunk und „Freunde schauen zu“ stehen
-  zweispaltig in der Mitte. Den Sprechfunk gibt es auch als Kachel in den Einstellungen.
+- Den Sprechfunk gibt es auch als Kachel in den Einstellungen.
 - Spiele aus dem Internet (Suche „Software“): „Command & Conquer“, „C&C“ oder „CnC“ finden dasselbe;
   „&“, „und“/„and“ und „deutsch“ werden beim Suchen ignoriert. Fassungen in der eingestellten Sprache
   (z.B. deutsche Versionen) stehen oben in der Liste. Findest du etwas nicht, hilft oft ein besonderes
@@ -240,7 +242,7 @@ Speicher-Trick (LOADFIX), Gamepad-Belegung, CDs/Disketten, „💿 CD austausche
   Downloads setzen nach Verbindungsabbruch selbst fort; bei einem Fehler zeigt die Download-Kachel, was los ist.
 - Touch trifft daneben: Einstellungen → Bildschirm → Touch kalibrieren. Bild gedreht: dort die Drehung wählen.
 - Spiel hängt: Notausgang F12 zwei Sekunden (Select + Start).
-- Version und Updates: Dave-Menü → „Über Dave Box“ zeigt den installierten Stand (Datum und Kennung) und ob es die
+- Version und Updates: Dave-Menü → „Über“ (unten links) zeigt den installierten Stand (Datum und Kennung) und ob es die
   neueste Version ist – auf dem Pi und in der Windows-App. Auf dem Pi zeigt Einstellungen → Updates zusätzlich, was
   neu ist. Updates kommen von selbst, sobald kein Spiel und kein Download läuft; danach startet die Oberfläche neu.
   Die Box sucht nach jedem Start nach Updates (ist das Netz noch nicht da, alle 2 Minuten erneut), danach jede Stunde.
