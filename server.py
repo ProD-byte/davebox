@@ -706,7 +706,8 @@ TEMPO = {"langsam": "3000", "286": "8000", "386": "20000", "486": "60000", "pent
 # Roehrenmonitor-Look: Stufe -> Shader von DOSBox Staging
 ROEHRE = {"aus": "sharp", "echt": "crt-auto", "kraeftig": "crt/crt-hyllian:arcade-1080p"}
 EINSTELLUNGEN_DATEI = DATEN / "einstellungen.json"
-EINSTELLUNGEN_STANDARD = {"roehre": "echt", "sprache": "de", "rahmen": "auto", "musik": True, "radio": "zufall", "musik_lautstaerke": 50, "favoriten": []}
+EINSTELLUNGEN_STANDARD = {"roehre": "echt", "sprache": "de", "rahmen": "auto", "musik": True, "radio": "zufall", "musik_lautstaerke": 50, "favoriten": [],
+                          "zuschauen_auto": True}
 # Erst Deutsch und Englisch; weitere Sprachen folgen (Texte suchen/uebersetzen koennen schon mehr)
 SPRACHEN = {"de": "Deutsch", "en": "English"}
 
@@ -1671,6 +1672,61 @@ def angebot_antworten(t, annehmen, ersetzen=False):
     return Aufgabe("Spiel annehmen", annehmen_lauf).als_dict()
 LAN.weitere_ziele = FREUNDE.rundruf_ziele
 LAN.ist_freunde = FREUNDE.ist_freunde_ip
+
+
+# ---------------------------------------------------------------- Freunde schauen automatisch zu
+# Laeuft ein Spiel und ist ein Freunde-Netz verbunden (Einstellung „zuschauen_auto“, Standard an), schaltet
+# die Box Zuschauen von selbst ein und ruft alle 2 s „Box X spielt gerade Y“ ins Heimnetz und in die
+# Freunde-Netze (mit Zuschau-Code). Dort erscheint ein Hinweis mit „Zuschauen“ – ohne Link verschicken.
+_ZUSCHAU_AUTO = {"an": False, "seit_ende": None}
+
+
+def _zuschau_live():
+    if not ZUSCHAUEN.server or not ZUSCHAUEN.code:
+        return None
+    s = _zuschau_spiel()
+    if not s:
+        return None
+    if not _ZUSCHAU_AUTO["an"] and not einstellungen().get("zuschauen_auto", True):
+        return None                     # von Hand eingeschaltet, aber nicht im Netz ankuendigen
+    return {"spiel": s[0], "pause": s[2], "port": ZUSCHAUEN.port, "k": ZUSCHAUEN.code}
+
+
+def _zuschau_auto_schleife():
+    while True:
+        time.sleep(2)
+        try:
+            spielt = bool(_zuschau_spiel())
+            auto = einstellungen().get("zuschauen_auto", True)
+            if spielt and auto and not ZUSCHAUEN.server and (ENTWICKLUNG or FREUNDE.rundruf_ziele()):
+                ZUSCHAUEN.an()
+                _ZUSCHAU_AUTO.update(an=True, seit_ende=None)
+            elif _ZUSCHAU_AUTO["an"] and ZUSCHAUEN.server:
+                if spielt and auto:
+                    _ZUSCHAU_AUTO["seit_ende"] = None
+                elif not auto:
+                    ZUSCHAUEN.aus()
+                    _ZUSCHAU_AUTO["an"] = False
+                else:                          # Spiel vorbei: noch kurz offen lassen (naechstes Spiel)
+                    _ZUSCHAU_AUTO["seit_ende"] = _ZUSCHAU_AUTO["seit_ende"] or time.time()
+                    if time.time() - _ZUSCHAU_AUTO["seit_ende"] > 60:
+                        ZUSCHAUEN.aus()
+                        _ZUSCHAU_AUTO.update(an=False, seit_ende=None)
+            elif not ZUSCHAUEN.server:
+                _ZUSCHAU_AUTO["an"] = False
+        except Exception as e:
+            print("Zuschauen automatisch:", e, flush=True)
+
+
+LAN.live_angebot = _zuschau_live
+threading.Thread(target=_zuschau_auto_schleife, daemon=True).start()
+
+
+def _zuschau_antwort():
+    e = einstellungen()
+    live = [dict(v, url=f"http://{v['ip']}:{v['port']}/?k={v['k']}") for v in LAN.live_liste()]
+    return {**ZUSCHAUEN.status(), "firewall": firewall_frei(), "auto": bool(e.get("zuschauen_auto", True)),
+            "automatisch": _ZUSCHAU_AUTO["an"], "live": live}
 
 
 # Fassung eines Spiels fuer die LAN-Party: Im Netz spielen geht nur, wenn beide Boxen dieselbe Fassung
@@ -5997,7 +6053,7 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/api/freunde":
                 return self.antwort(FREUNDE.status())
             if url.path == "/api/zuschauen":
-                return self.antwort({**ZUSCHAUEN.status(), "firewall": firewall_frei()})
+                return self.antwort(_zuschau_antwort())
             if url.path == "/api/anzeige":
                 return self.antwort(ANZEIGE.status(q.get("neu") == "1"))
             if url.path == "/api/ersteinrichtung":
@@ -6159,9 +6215,14 @@ class Handler(BaseHTTPRequestHandler):
                         raise RuntimeError("Der Zuschau-Dienst ließ sich nicht starten (Port belegt?).")
                 elif daten.get("aktion") == "aus":
                     ZUSCHAUEN.aus()
+                    _ZUSCHAU_AUTO.update(an=False, seit_ende=None)
+                elif daten.get("aktion") == "auto" and isinstance(daten.get("wert"), bool):
+                    e = einstellungen()
+                    e["zuschauen_auto"] = daten["wert"]
+                    EINSTELLUNGEN_DATEI.write_text(json.dumps(e, ensure_ascii=False, indent=1), encoding="utf-8")
                 else:
                     raise RuntimeError("Unbekannte Aktion.")
-                return self.antwort({**ZUSCHAUEN.status(), "firewall": firewall_frei()})
+                return self.antwort(_zuschau_antwort())
             if url.path == "/api/freunde":
                 if daten.get("aktion") == "beitreten":
                     return self.antwort(FREUNDE.beitreten(daten.get("id")))

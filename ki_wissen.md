@@ -60,6 +60,11 @@ beides bekommt der Assistent automatisch dazu.
   (192.168…, klappt nur bei einem zu Hause – Freunde mit eigener Fritzbox landen sonst in ihrem eigenen WLAN). Der Link enthält einen Geheimcode,
   der sich bei jedem Einschalten ändert. Solange Zuschauen an ist, steht oben rechts ein rotes LIVE-Schild (mit der
   Zahl der Zuschauer). Windows-App: beim ersten Mal die Firewall einmal freigeben (Knopf im Fenster).
+  Automatisch (Schalter „Freunde dürfen automatisch zuschauen“, Standard an): Sobald man spielt und ein Freunde-Netz
+  verbunden ist, schaltet sich Zuschauen von selbst ein. Freunde im Freunde-Netz (und im Heimnetz) bekommen unten
+  rechts den Hinweis „Box X spielt gerade Y“ mit „Zuschauen“ – das Bild öffnet sich direkt in ihrer Dave Box, ohne
+  Link. Im Fenster „Freunde schauen zu“ steht außerdem die Liste „Freunde spielen gerade“. Eine Minute nach dem
+  Spiel schaltet sich das automatische Zuschauen wieder aus.
 - Taskleiste wie bei Windows: Unten steht alles, was offen ist – jedes Fenster, „DOS-Musik“ (solange der Player offen
   ist oder Musik läuft) und das laufende/pausierte Spiel. Antippen holt es nach vorne, das ✕ daneben beendet es
   (Fenster schließen, Musik aus, Spiel beenden nach Rückfrage).

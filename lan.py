@@ -44,6 +44,8 @@ class LanParty:
         self.boxen = {}                                  # ich -> andere Dave Box, die auf "wer?" geantwortet hat
         self.bei_angebot = lambda angebot, ip, ich: None # Spiel wird uns angeboten (server.py)
         self.bei_antwort = lambda d: None                # Empfaenger hat abgelehnt
+        self.live_angebot = lambda: None                 # {"spiel","port","k","pause"} solange man zuschauen darf
+        self.live = {}                                   # ich -> Box, die gerade live spielt (Freunde schauen zu)
 
     # ------------------------------------------------------------ Hintergrund
     def starten(self):
@@ -122,6 +124,12 @@ class LanParty:
                               "archiv": e.get("archiv"), "port": IPX_PORT, "seit": e["seit"],
                               "fassung": e.get("fassung"), "holen": e.get("holen"),
                               "version": self.version})
+            try:
+                live = self.live_angebot()
+            except Exception:
+                live = None
+            if live:
+                self._senden({"dave": 2, "ich": self.ich, "box": self.box_name, "live": live})
             time.sleep(2)
 
     # ------------------------------------------------------------ Andere Boxen finden, Spiele schicken
@@ -140,6 +148,18 @@ class LanParty:
                 self.boxen[d["ich"]] = {"ich": d["ich"], "box": str(d.get("box") or ip)[:60], "ip": ip,
                                         "desktop": bool(d.get("desktop")), "zuletzt": time.time(),
                                         "freunde": bool(self.ist_freunde(ip))}
+        if isinstance(d.get("live"), dict):
+            l = d["live"]
+            try:
+                port = int(l.get("port"))
+            except (TypeError, ValueError):
+                port = 0
+            if 0 < port < 65536 and re.fullmatch(r"[A-Za-z0-9_-]{4,40}", str(l.get("k") or "")):
+                with self.sperre:
+                    self.live[d["ich"]] = {"ich": d["ich"], "box": str(d.get("box") or ip)[:60], "ip": ip,
+                                           "spiel": str(l.get("spiel") or "")[:80], "pause": bool(l.get("pause")),
+                                           "port": port, "k": l["k"], "zuletzt": time.time(),
+                                           "freunde": bool(self.ist_freunde(ip))}
         if isinstance(d.get("angebot"), dict) and d.get("an") == self.ich:
             try:
                 self.bei_angebot(d["angebot"], ip, d["ich"])
@@ -164,6 +184,14 @@ class LanParty:
             jetzt = time.time()
             return sorted((dict(b) for b in self.boxen.values() if jetzt - b["zuletzt"] < 30),
                           key=lambda b: b["box"].lower())
+
+    def live_liste(self):
+        """Boxen, die gerade live spielen und uns zuschauen lassen."""
+        jetzt = time.time()
+        with self.sperre:
+            for k in [k for k, v in self.live.items() if jetzt - v["zuletzt"] > ABLAUF]:
+                del self.live[k]
+            return sorted((dict(v) for v in self.live.values()), key=lambda v: v["box"].lower())
 
     def anbieten(self, an, ip, angebot):
         """Angebot an genau eine Box (dreimal, falls ein Paket verloren geht)."""

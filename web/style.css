@@ -1475,3 +1475,19 @@ body.erst-modus #schreibtisch, body.erst-modus #leiste { visibility: hidden; }
 .zuschau-schild i { width: 8px; height: 8px; border-radius: 50%; background: #fff; animation: zuschau-puls 1.6s infinite; }
 .zuschau-schild span:empty { display: none; }
 .zuschau-schild span { background: #fff; color: #e2462b; padding: 1px 5px; }
+
+.zuschau-auto { display: flex; gap: 12px; align-items: flex-start; margin: 8px 0 4px; padding: 10px 14px; background: #fff; border: 2px solid var(--grau-dunkel); cursor: pointer; }
+.zuschau-auto input { width: 22px; height: 22px; margin-top: 2px; flex: none; }
+.zuschau-auto span { display: flex; flex-direction: column; }
+.zuschau-auto b { font-size: 17px; }
+.zuschau-auto small { font-size: 14px; color: #5d574b; }
+.live-spiel { flex: 1; font-size: 18px; font-weight: 700; }
+.live-fenster iframe { display: block; width: 100%; height: min(600px, 62vh); border: 0; background: #0b0e1c; }
+.live-hinweis { pointer-events: auto; position: absolute; right: 16px; bottom: 16px; z-index: 950; display: flex; align-items: center; gap: 12px; padding: 12px 14px;
+  background: #fffbea; border: 3px solid #1b1a17; box-shadow: 6px 6px 0 rgba(0,0,0,.35); max-width: 520px; animation: live-rein .3s ease-out; }
+.live-hinweis > i { width: 14px; height: 14px; border-radius: 50%; background: #e2462b; box-shadow: 0 0 8px #e2462b; animation: zuschau-puls 1.6s infinite; flex: none; }
+.live-hinweis > div { display: flex; flex-direction: column; flex: 1; }
+.live-hinweis b { font-size: 18px; }
+.live-hinweis small { font-size: 15px; color: #5d574b; }
+.live-hinweis.geht { opacity: 0; transform: translateY(20px); transition: .3s; }
+@keyframes live-rein { from { opacity: 0; transform: translateY(20px); } }

@@ -30,11 +30,49 @@ const zuschauSchild = (() => {
     let st = null;
     try { st = await api("/api/zuschauen"); } catch (e) { /* naechstes Mal */ }
     malen(st);
-    zeit = setTimeout(pruefen, st && st.an ? 4000 : 30000);
+    if (st) liveMelden(st.live || []);
+    zeit = setTimeout(pruefen, 4000);
   }
   setTimeout(pruefen, 1500);
   return { malen, pruefen };
 })();
+
+/* ---------------------------------------------------------------- Freunde spielen gerade
+   Boxen im Freunde-Netz (und im Heimnetz) rufen „spiele gerade X“ – hier kommt ein Hinweis mit „Zuschauen“. */
+const liveGemeldet = {};
+function liveMelden(liste) {
+  for (const v of liste) {
+    const schl = v.ich + "|" + v.spiel;
+    if (liveGemeldet[schl] || document.querySelector(`.live-fenster[data-ich="${v.ich}"]`)) continue;
+    liveGemeldet[schl] = Date.now();
+    liveHinweis(v);
+  }
+}
+
+function liveHinweis(v) {
+  const h = el(`<div class="live-hinweis"><i></i><div><b></b><small></small></div>
+      <button class="knopf haupt">Zuschauen</button><button class="knopf live-zu" title="Schließen">✕</button></div>`);
+  $("b", h).textContent = v.box;
+  $("small", h).textContent = v.pause ? `macht Pause bei ${v.spiel}` : `spielt gerade ${v.spiel}`;
+  const weg = () => { h.classList.add("geht"); setTimeout(() => h.remove(), 300); };
+  $(".knopf.haupt", h).onclick = () => { klang.klick(); weg(); liveAnsehen(v); };
+  $(".live-zu", h).onclick = () => { klang.klick(); weg(); };
+  document.querySelectorAll(".live-hinweis").forEach(x => x.remove());
+  ($("#fenster-ebene") || document.body).appendChild(h);
+  klang.erfolg && klang.erfolg();
+  setTimeout(weg, 20000);
+}
+
+function liveAnsehen(v) {
+  const offen = document.querySelector(`.live-fenster[data-ich="${v.ich}"]`);
+  if (offen) return offen;
+  const d = el(`<div class="live-fenster"><iframe allow="autoplay; fullscreen" allowfullscreen></iframe></div>`);
+  d.dataset.ich = v.ich;
+  $("iframe", d).src = v.url;
+  const f = fenster({ titel: `${v.box} · ${v.spiel}`, inhalt: d, breite: 1000, knoepfe: [{ text: "Schließen" }] });
+  f.classList.add("live-fenster-rahmen");
+  return f;
+}
 
 function zuschauFenster() {
   const d = el(`<div class="zuschau">
@@ -44,6 +82,9 @@ function zuschauFenster() {
       <div class="lan-firewall versteckt"><span>Die Windows-Firewall lässt Zuschauer noch nicht durch. Einmal freigeben (nur fürs Heimnetz):</span><button class="knopf haupt">Freigeben</button></div>
       <div class="zuschau-schalter"><i class="zuschau-lampe"></i><div><b class="zuschau-zustand"></b><small class="zuschau-zahl"></small></div>
         <button class="knopf haupt zuschau-knopf"></button></div>
+      <label class="zuschau-auto"><input type="checkbox"> <span><b>Freunde dürfen automatisch zuschauen</b>
+        <small>Sobald du spielst, sehen Freunde im Freunde-Netz einen Hinweis und können mit einem Klick zuschauen – ohne Link.</small></span></label>
+      <div class="zuschau-live versteckt"><div class="lan-abschnitt">Freunde spielen gerade</div><div class="zuschau-live-liste"></div></div>
       <div class="zuschau-links versteckt">
         <div class="lan-abschnitt">Links für deine Freunde</div>
         <div class="zuschau-liste"></div>
@@ -62,6 +103,12 @@ function zuschauFenster() {
   };
   const knopf = $(".zuschau-knopf", d);
   let st = null;
+  const auto = $(".zuschau-auto input", d);
+  auto.onchange = async () => {
+    klang.klick();
+    try { malen(await api("/api/zuschauen", { aktion: "auto", wert: auto.checked })); }
+    catch (e) { meldung("Freunde schauen zu", e.message, true); }
+  };
 
   function malen(neu) {
     st = neu;
@@ -70,6 +117,23 @@ function zuschauFenster() {
     $(".zuschau-zahl", d).textContent = !st.an ? "Niemand kann zuschauen."
       : st.zuschauer === 1 ? "1 Freund schaut gerade zu." : st.zuschauer ? `${st.zuschauer} Freunde schauen gerade zu.` : "Noch schaut niemand zu.";
     knopf.textContent = st.an ? "Ausschalten" : "Einschalten";
+    auto.checked = st.auto !== false;
+    if (st.automatisch) $(".zuschau-zahl", d).textContent += " Automatisch eingeschaltet, weil du spielst.";
+    const live = st.live || [];
+    $(".zuschau-live", d).classList.toggle("versteckt", !live.length);
+    const ll = $(".zuschau-live-liste", d), lschl = JSON.stringify(live.map(v => [v.ich, v.spiel, v.pause]));
+    if (ll.dataset.s !== lschl) {
+      ll.dataset.s = lschl;
+      ll.innerHTML = "";
+      live.forEach(v => {
+        const z = el(`<div class="zuschau-link freunde"><div class="zuschau-wofuer"><b></b><small></small></div><span class="live-spiel"></span><button class="knopf haupt">Zuschauen</button></div>`);
+        $("b", z).textContent = v.box;
+        $("small", z).textContent = v.freunde ? "im Freunde-Netz" : "im Heimnetz";
+        $(".live-spiel", z).textContent = (v.pause ? "Pause: " : "") + v.spiel;
+        $("button", z).onclick = () => { klang.klick(); liveAnsehen(v); };
+        ll.appendChild(z);
+      });
+    }
     knopf.classList.toggle("haupt", !st.an);
     $(".lan-firewall", d).classList.toggle("versteckt", !(st.an && st.firewall === false));
     $(".zuschau-links", d).classList.toggle("versteckt", !st.an);
