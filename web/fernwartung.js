@@ -39,6 +39,7 @@ function fernwartungFenster() {
       : "Er wird beim Einrichten des SD-Images eingeschaltet (pi_ssh_einrichten.sh).";
     $(".freunde-status", box).textContent = st.laeuft ? "bereit" : "aus";
     $("code", box).textContent = ip ? `ssh ${st.benutzer}@${ip}` : `ssh ${st.benutzer}@${st.name}.local`;
+    teilbar($("code", box));
     const weitere = (st.adressen || []).filter(a => a !== ip);
     $(".fern-klein", box).textContent = (weitere.length ? `Weitere Adressen: ${weitere.join(", ")} · ` : "") +
       `Mit eingerichtetem Kurznamen am PC einfach: ssh davebox`;

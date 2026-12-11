@@ -1544,3 +1544,12 @@ body.erst-modus #schreibtisch, body.erst-modus #leiste { visibility: hidden; }
 .funk-person.spricht i { background: #2f6fb5; box-shadow: 0 0 10px #2f6fb5; }
 .funk-person small { color: #5d574b; }
 .funk:not(.an) .funk-teil { opacity: .55; }
+/* Teilbares: antippen kopiert */
+code.teilbar { cursor: copy; user-select: all; border-bottom: 2px dotted currentColor; }
+code.teilbar:hover { background: #fff5d6; }
+code.teilbar.kopiert { background: #dff3e3; }
+.kopier-knopf { flex: none; margin-left: 8px; }
+.kopier-knopf.kopiert { background: #3a9b52; color: #fff; }
+.freunde-netz-id { display: flex; align-items: center; gap: 10px; margin-top: 6px; flex-wrap: wrap; }
+.freunde-netz-id span { font-weight: 700; font-size: 14px; color: #5d574b; }
+.freunde-netz-id code { font-size: 22px; letter-spacing: 2px; font-weight: 800; color: #2f6fb5; padding: 2px 8px; background: #fff; }

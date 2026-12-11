@@ -255,17 +255,13 @@ function zuschauFenster() {
       if (st.an && !arten.length) liste.innerHTML = '<div class="lan-leer">Die Box hat gerade keine Netzwerk-Adresse. Ist WLAN oder Kabel verbunden?</div>';
       const mitFreunden = arten.some(a => a.art === "freunde");
       arten.forEach(({ url: l, art }) => {
-        const z = el(`<div class="zuschau-link"><div class="zuschau-wofuer"><b></b><small></small></div><code class="kein-tr"></code><button class="knopf">Kopieren</button></div>`);
+        const z = el(`<div class="zuschau-link"><div class="zuschau-wofuer"><b></b><small></small></div><code class="kein-tr"></code></div>`);
         $("code", z).textContent = l;
         $("b", z).textContent = art === "freunde" ? "Freunde-Netz" : "Nur im selben WLAN";
         $("small", z).textContent = art === "freunde" ? "für Freunde woanders – diesen schicken" : "für Leute bei dir zu Hause";
         if (art === "heim" && mitFreunden) z.classList.add("neben");
         if (art === "freunde") z.classList.add("freunde");
-        $("button", z).onclick = async e => {
-          klang.klick();
-          try { await navigator.clipboard.writeText(l); e.currentTarget.textContent = "Kopiert ✓"; }
-          catch (err) { const r = document.createRange(); r.selectNodeContents($("code", z)); getSelection().removeAllRanges(); getSelection().addRange(r); }
-        };
+        teilbar($("code", z), l);
         liste.appendChild(z);
       });
     }

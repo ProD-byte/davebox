@@ -688,6 +688,48 @@ function meldung(titel, text, fehler) {
   return fenster({ titel, inhalt: d, breite: 620, modal: true });
 }
 
+/* Alles, was man teilen kann (Netz-ID, Adressen, Links, Befehle): Antippen kopiert es in die Zwischenablage.
+   teilbar(codeElement, text) haengt einen „Kopieren“-Knopf an und macht den Text selbst anklickbar. */
+async function kopieren(text) {
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch (e) {
+    const t = document.createElement("textarea");
+    t.value = text; t.style.position = "fixed"; t.style.opacity = "0";
+    document.body.appendChild(t); t.select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch (e2) { ok = false; }
+    t.remove();
+    return ok;
+  }
+}
+
+function teilbar(code, text) {
+  if (!code) return;
+  text = text ?? code.textContent;
+  code.classList.add("teilbar", "kein-tr");
+  code.title = "Antippen zum Kopieren";
+  let k = code.nextElementSibling;
+  if (!k || !k.classList.contains("kopier-knopf")) {
+    k = document.createElement("button");
+    k.className = "knopf kopier-knopf";
+    code.after(k);
+  }
+  k.textContent = "📋 Kopieren";
+  const los = async e => {
+    e.preventDefault(); e.stopPropagation();
+    klang.klick();
+    if (await kopieren(text)) {
+      k.textContent = "Kopiert ✓"; k.classList.add("kopiert"); code.classList.add("kopiert");
+      setTimeout(() => { k.textContent = "📋 Kopieren"; k.classList.remove("kopiert"); code.classList.remove("kopiert"); }, 1800);
+    } else {
+      const r = document.createRange(); r.selectNodeContents(code);
+      getSelection().removeAllRanges(); getSelection().addRange(r);
+      k.textContent = "Markiert – Strg+C";
+    }
+  };
+  code.onclick = los; k.onclick = los;
+}
+
 function frage(titel, text, jaText, aktion) {
   const d = document.createElement("div"); d.textContent = text;
   return fenster({ titel, inhalt: d, breite: 600, modal: true, knoepfe: [

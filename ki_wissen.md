@@ -67,6 +67,9 @@ beides bekommt der Assistent automatisch dazu.
   (z. B. „Karo · Doom“) – antippen öffnet das Zuschauen, bei mehreren Freunden erst eine kleine Liste.
   Im Fenster „Freunde schauen zu“ steht außerdem die Liste „Freunde spielen gerade“. Eine Minute nach dem
   Spiel schaltet sich das automatische Zuschauen wieder aus.
+- Teilen per Klick: Alles, was man an Freunde weitergibt – die Netz-ID des Freunde-Netzes (steht groß bei jedem
+  Netz unter „Netz-ID für Freunde“), die Box-Adresse, die Zuschau-Links und der SSH-Befehl der Fernwartung –
+  hat einen Knopf „📋 Kopieren“; auch Antippen des Textes selbst kopiert ihn. Danach z.B. in WhatsApp einfügen.
 - Wer ist online: Jede Dave Box meldet sich alle paar Sekunden im Heimnetz und in den Freunde-Netzen. Rechts in
   der Taskleiste steht dann grün „Karo online“ bzw. „2 Freunde online“ (rot mit Spiel, wenn jemand spielt).
   Antippen zeigt die Liste (wer spielt, wer im Funk ist) und „Sprechfunk öffnen“.

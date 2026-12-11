@@ -103,20 +103,24 @@ function freundeFenster() {
     box.dataset.grund = "";
     box.innerHTML = `<div class="freunde-adresse"><span>Box-Adresse</span><code></code><small>Daran erkennt ihr diese Dave Box beim Freischalten.</small></div>`;
     $("code", box).textContent = st.adresse || "–";
+    if (st.adresse) teilbar($("code", box));
     const liste = $(".freunde-netze", d);
     liste.innerHTML = "";
     if (!st.netze.length) liste.innerHTML = '<div class="lan-leer">Noch in keinem Freunde-Netz. Netz-ID unten eintragen.</div>';
     st.netze.forEach(n => {
       const [text, art] = FREUNDE_STATUS[n.status] || [n.status, "warten"];
-      const z = el(`<div class="freunde-netz ${art}"><i class="freunde-lampe"></i><div class="freunde-text"><b></b><small></small></div>
-        <span class="freunde-status"></span><button class="knopf">Verlassen</button></div>`);
+      const z = el(`<div class="freunde-netz ${art}"><i class="freunde-lampe"></i><div class="freunde-text"><b></b><small></small>
+        <div class="freunde-netz-id"><span>Netz-ID für Freunde</span><code></code></div></div>
+        <span class="freunde-status"></span><button class="knopf verlassen">Verlassen</button></div>`);
       $("b", z).textContent = n.name || "Freunde-Netz";
       $("b", z).classList.toggle("kein-tr", !!n.name);
       const ip = (n.adressen.find(a => a.includes(".")) || "").split("/")[0];
-      $("small", z).textContent = `ID ${n.id}` + (ip ? ` · deine Adresse darin: ${ip}` : "") +
+      $(".freunde-netz-id code", z).textContent = n.id;
+      teilbar($(".freunde-netz-id code", z), n.id);
+      $("small", z).textContent = (ip ? `Deine Adresse darin: ${ip}` : "Noch keine Adresse") +
         (n.status === "ACCESS_DENIED" ? " · auf my.zerotier.com unter „Members“ den Haken bei „Auth“ setzen" : "");
       $(".freunde-status", z).textContent = text;
-      $("button", z).onclick = async () => {
+      $("button.verlassen", z).onclick = async () => {
         klang.klick();
         try { malen(await api("/api/freunde", { aktion: "verlassen", id: n.id })); } catch (e) { meldung("Freunde-Netz", e.message, true); }
       };
