@@ -19,6 +19,8 @@ import shutil
 import subprocess
 import sys
 import threading
+import ipaddress
+import uuid
 import time
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
@@ -1759,6 +1761,115 @@ LAN.live_angebot = _zuschau_live
 
 # ---------------------------------------------------------------- Sprechfunk (funk.py)
 FUNK = funk.Funk(LAN, LAN.ich, einstellungen, FREUNDE.ist_freunde_ip)
+
+# ---------------------------------------------------------------- Chat mit Freunden
+# Nachrichten gehen direkt von Box zu Box (lan.py, mit Empfangsbestaetigung). Verlauf je Freund in chat.json.
+CHAT_DATEI = DATEN / "chat.json"
+CHAT_SPERRE = threading.Lock()
+CHAT_MAX = 300                         # so viele Nachrichten je Freund aufheben
+
+
+def _chat_laden():
+    try:
+        return json.loads(CHAT_DATEI.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def _chat_speichern(c):
+    tmp = CHAT_DATEI.with_suffix(".tmp")
+    tmp.write_text(json.dumps(c, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(CHAT_DATEI)
+
+
+def _chat_text(text):
+    text = re.sub(r"[\x00-\x09\x0b-\x1f\x7f]", "", str(text or "")).strip()
+    return text[:500]
+
+
+def _chat_rein(d, ip):
+    if not (ipaddress.ip_address(ip).is_private or FREUNDE.ist_freunde_ip(ip)):
+        return
+    c, wer = d["chat"], str(d.get("ich") or "")[:20]
+    text = _chat_text(c.get("text"))
+    if not wer or not text:
+        return
+    with CHAT_SPERRE:
+        alle = _chat_laden()
+        f = alle.setdefault(wer, {"box": "", "nachrichten": [], "ungelesen": 0})
+        f["box"] = str(d.get("box") or ip)[:60]
+        if any(n["id"] == c["id"] for n in f["nachrichten"][-50:]):
+            return                     # Wiederholung eines schon angekommenen Pakets
+        f["nachrichten"].append({"id": c["id"], "von": "du", "text": text, "zeit": int(time.time())})
+        f["nachrichten"] = f["nachrichten"][-CHAT_MAX:]
+        f["ungelesen"] = f.get("ungelesen", 0) + 1
+        _chat_speichern(alle)
+
+
+LAN.bei_chat = _chat_rein
+
+
+def chat_status(mit=None):
+    online = {b["ich"]: b for b in LAN.online()}
+    with CHAT_SPERRE:
+        alle = _chat_laden()
+        if mit and mit in alle and alle[mit].get("ungelesen"):
+            alle[mit]["ungelesen"] = 0
+            _chat_speichern(alle)
+    freunde = {}
+    for wer, f in alle.items():
+        letzte = (f.get("nachrichten") or [{}])[-1]
+        freunde[wer] = {"ich": wer, "box": f.get("box") or wer, "online": wer in online,
+                        "ungelesen": f.get("ungelesen", 0), "letzte": letzte.get("text", ""), "zeit": letzte.get("zeit", 0)}
+    for wer, b in online.items():
+        freunde.setdefault(wer, {"ich": wer, "box": b["box"], "ungelesen": 0, "letzte": "", "zeit": 0})
+        freunde[wer].update(online=True, box=b["box"], freunde=b.get("freunde"))
+    liste = sorted(freunde.values(), key=lambda x: (not x["online"], -x["zeit"], x["box"].lower()))
+    neueste = max((dict(n, wer=w, box=f.get("box")) for w, f in alle.items() for n in f.get("nachrichten", [])[-1:]
+                   if n.get("von") == "du"), key=lambda n: n["zeit"], default=None)
+    antwort = {"freunde": liste, "ungelesen": sum(x["ungelesen"] for x in liste), "neueste": neueste}
+    if mit:
+        antwort["nachrichten"] = (alle.get(mit) or {}).get("nachrichten", [])[-100:]
+    return antwort
+
+
+def chat_aktion(daten):
+    a = daten.get("aktion")
+    if a == "senden":
+        wer, text = str(daten.get("an") or ""), _chat_text(daten.get("text"))
+        if not text:
+            raise RuntimeError("Die Nachricht ist leer.")
+        box = next((b for b in LAN.online() if b["ich"] == wer), None)
+        if not box:
+            raise RuntimeError("Dieser Freund ist gerade nicht online – Nachrichten gehen nur, wenn beide Boxen an sind.")
+        mid = uuid.uuid4().hex[:12]
+        with CHAT_SPERRE:
+            alle = _chat_laden()
+            f = alle.setdefault(wer, {"box": box["box"], "nachrichten": [], "ungelesen": 0})
+            f["box"] = box["box"]
+            f["nachrichten"].append({"id": mid, "von": "ich", "text": text, "zeit": int(time.time()), "ok": None})
+            f["nachrichten"] = f["nachrichten"][-CHAT_MAX:]
+            _chat_speichern(alle)
+
+        def schicken():
+            ok = LAN.chat_senden(wer, box["ip"], text, mid)
+            with CHAT_SPERRE:
+                alle = _chat_laden()
+                for n in (alle.get(wer) or {}).get("nachrichten", [])[::-1]:
+                    if n["id"] == mid:
+                        n["ok"] = ok
+                        break
+                _chat_speichern(alle)
+        threading.Thread(target=schicken, daemon=True).start()
+        return chat_status(wer)
+    if a == "leeren":
+        wer = str(daten.get("mit") or "")
+        with CHAT_SPERRE:
+            alle = _chat_laden()
+            alle.pop(wer, None)
+            _chat_speichern(alle)
+        return chat_status()
+    raise RuntimeError("Unbekannte Aktion.")
 LAN.praesenz = lambda: {"funk": True, "funk_port": FUNK.port} if FUNK.an else {}
 
 
@@ -6236,6 +6347,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.antwort(_zuschau_antwort())
             if url.path == "/api/funk":
                 return self.antwort(funk_status())
+            if url.path == "/api/chat":
+                return self.antwort(chat_status(q.get("mit")))
             if url.path == "/api/anzeige":
                 return self.antwort(ANZEIGE.status(q.get("neu") == "1"))
             if url.path == "/api/ersteinrichtung":
@@ -6391,6 +6504,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.antwort(update_aktion(daten))
             if url.path == "/api/funk":
                 return self.antwort(funk_aktion(daten))
+            if url.path == "/api/chat":
+                return self.antwort(chat_aktion(daten))
             if url.path == "/api/zuschauen":
                 if daten.get("aktion") == "an":
                     try:

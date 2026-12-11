@@ -63,7 +63,7 @@ function leisteLive(liste, online = []) {
     k.onclick = e => {
       e.stopPropagation(); klang.klick();
       const l = k._liste || [], on = k._online || [];
-      if (l.length === 1 && on.length <= 1) return liveAnsehen(l[0]);
+      if (l.length === 1 && on.length <= 1 && !chatStand.ungelesen) return liveAnsehen(l[0]);
       const alt = $(".live-menue");
       if (alt) return alt.remove();
       const m = el(`<div class="live-menue"><div class="live-menue-kopf">Freunde online</div></div>`);
@@ -75,11 +75,15 @@ function leisteLive(liste, online = []) {
         m.appendChild(z);
       });
       on.filter(o => !l.some(v => v.ich === o.ich)).forEach(o => {
-        const z = el(`<div class="live-menue-zeile still"><i></i><b></b><small></small></div>`);
+        const z = el(`<button class="live-menue-zeile still"><i></i><b></b><small></small></button>`);
         $("b", z).textContent = liveName(o);
-        $("small", z).textContent = (o.funk ? "🎙 im Funk · " : "") + (o.freunde ? "online" : "im Heimnetz");
+        $("small", z).textContent = (o.funk ? "🎙 im Funk · " : "") + (o.freunde ? "online" : "im Heimnetz") + " – 💬 schreiben";
+        z.onclick = () => { klang.klick(); m.remove(); chatFenster(o.ich); };
         m.appendChild(z);
       });
+      const cz = el(`<button class="live-menue-zeile funk-zeile"><b>💬 Nachrichten</b></button>`);
+      cz.onclick = () => { klang.klick(); m.remove(); chatFenster(); };
+      m.appendChild(cz);
       const fz = el(`<button class="live-menue-zeile funk-zeile"><b>🎙 Sprechfunk öffnen</b></button>`);
       fz.onclick = () => { klang.klick(); m.remove(); funkFenster(); };
       m.appendChild(fz);

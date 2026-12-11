@@ -79,6 +79,12 @@ beides bekommt der Assistent automatisch dazu.
 - Wer ist online: Jede Dave Box meldet sich alle paar Sekunden im Heimnetz und in den Freunde-Netzen. Rechts in
   der Taskleiste steht dann grün „Karo online“ bzw. „2 Freunde online“ (rot mit Spiel, wenn jemand spielt).
   Antippen zeigt die Liste (wer spielt, wer im Funk ist) und „Sprechfunk öffnen“.
+- Nachrichten (Dave-Menü → „Nachrichten“, oder in der Taskleiste auf „Freunde online“ und dann einen Freund
+  antippen): Chat mit Freunden, deren Dave Box gerade an ist (Heimnetz und Freunde-Netz). Links die Freunde
+  (grüner Punkt = online, rote Zahl = ungelesen), rechts das Gespräch; Enter oder „Senden“ schickt ab. ✓ heißt
+  angekommen, „nicht angekommen“ = die andere Box war nicht erreichbar. Neue Nachrichten zeigt die Box unten
+  rechts mit „Antworten“ an, ungelesene als rote Zahl am Freunde-Knopf. Nachrichten gehen direkt von Box zu
+  Box, nur wenn beide an sind; der Verlauf bleibt auf der Box gespeichert.
 - Sprechfunk (Dave-Menü → „Sprechfunk“ oder Mikrofon-Symbol in der Taskleiste): wie TeamSpeak/Discord. Wer ihn
   einschaltet, hört alle Freunde, die ihn auch an haben (Heimnetz und Freunde-Netz), auch während des Spiels.
   Zwei Arten: Push-to-Talk – nur senden, solange die Sprechtaste gehalten wird; „Taste ändern“ und dann die

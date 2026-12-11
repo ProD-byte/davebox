@@ -47,6 +47,8 @@ class LanParty:
         self.live_angebot = lambda: None                 # {"spiel","port","k","pause"} solange man zuschauen darf
         self.live = {}                                   # ich -> Box, die gerade live spielt (Freunde schauen zu)
         self.bei_hilfe = lambda d, ip: None              # Fernsteuern zum Helfen: Frage / Antwort (server.py)
+        self.bei_chat = lambda d, ip: None               # Chat-Nachricht von einem Freund (server.py)
+        self._chat_ok = set()                            # bestaetigte Chat-Nachrichten (ids)
         self.praesenz = lambda: {}                       # Zusatz zur „ich bin da“-Meldung (z. B. Sprechfunk)
 
     # ------------------------------------------------------------ Hintergrund
@@ -181,6 +183,18 @@ class LanParty:
                 self.bei_hilfe(d, ip)
             except Exception:
                 pass
+        if isinstance(d.get("chat"), dict) and d.get("an") == self.ich:
+            c = d["chat"]
+            if re.fullmatch(r"[A-Za-z0-9]{6,20}", str(c.get("id") or "")) and isinstance(c.get("text"), str):
+                self._senden({"dave": 2, "ich": self.ich, "box": self.box_name, "an": d.get("ich"),
+                              "chat_ok": c["id"]}, ip)           # Empfang bestaetigen
+                try:
+                    self.bei_chat(d, ip)
+                except Exception:
+                    pass
+        if d.get("chat_ok") and d.get("an") == self.ich:
+            with self.sperre:
+                self._chat_ok.add(str(d["chat_ok"]))
         if isinstance(d.get("angebot"), dict) and d.get("an") == self.ich:
             try:
                 self.bei_angebot(d["angebot"], ip, d["ich"])
@@ -226,6 +240,21 @@ class LanParty:
         for _ in range(3):
             self._senden({"dave": 2, "ich": self.ich, "box": self.box_name, "an": an, **felder}, ip)
             time.sleep(0.15)
+
+    def chat_senden(self, an, ip, text, mid):
+        """Chat-Nachricht an genau eine Box; wiederholt, bis sie den Empfang bestaetigt -> True/False."""
+        paket = {"dave": 2, "ich": self.ich, "box": self.box_name, "an": an,
+                 "chat": {"id": mid, "text": text, "zeit": int(time.time())}}
+        for _ in range(5):
+            self._senden(paket, ip)
+            ende = time.time() + 0.7
+            while time.time() < ende:
+                with self.sperre:
+                    if mid in self._chat_ok:
+                        self._chat_ok.discard(mid)
+                        return True
+                time.sleep(0.05)
+        return False
 
     def anbieten(self, an, ip, angebot):
         """Angebot an genau eine Box (dreimal, falls ein Paket verloren geht)."""
