@@ -5695,6 +5695,10 @@ def cover_pruefen(s):
     Findet sich keins, kommt das falsche Bild weg (lieber das Pixel-Symbol als ein falsches Cover).
     Ist es richtig, aber zu klein (unscharf), sucht die Box ein groesseres und behaelt sonst das alte.
     -> "ok" | "verbessert" | "ersetzt" | "entfernt" """
+    try:
+        import PIL.Image  # noqa: F401  – ohne Bildbibliothek nichts bewerten (sonst gilt jedes Cover als unlesbar und wird geloescht)
+    except ImportError:
+        return "ok"       # nicht als geprueft merken: sobald PIL da ist, wird nachgeholt
     bild = _cover_bild(s["id"])
     ok, grund = cover_bewerten(bild)
     if ok:
