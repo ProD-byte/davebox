@@ -17,6 +17,7 @@ int grafik_start(void)
     bildschirm = SDL_SetVideoMode(BREITE, HOEHE, 32, SDL_SWSURFACE);
     if (!bildschirm) return 0;
     SDL_PixelFormat *f = bildschirm->format;
+    if (leinwand) SDL_FreeSurface(leinwand);      /* nach einem Spiel neu anlegen */
     leinwand = SDL_CreateRGBSurface(SDL_SWSURFACE, BREITE, HOEHE, 32, f->Rmask, f->Gmask, f->Bmask, 0);
     return leinwand != NULL;
 }
