@@ -1,0 +1,1 @@
+stb_image.h von https://github.com/nothings/stb (Commit 21866938dc8288aec83f31bb02e655a0d3847cd7), gemeinfrei bzw. MIT – siehe Ende der Datei.
