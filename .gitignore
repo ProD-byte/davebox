@@ -17,3 +17,6 @@ id_*
 .env
 # persoenliche SSH-Schluessel fuer die eigene Box (Vorlage: authorized_keys.beispiel)
 werkzeuge/pi/authorized_keys
+
+# DOSBox-Anpassung fuer den Miyoo (Quellcode, kein fremdes Programm)
+!miyoo/dosbox/
