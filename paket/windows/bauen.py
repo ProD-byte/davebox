@@ -103,6 +103,7 @@ def main():
     gemeinsam.app_kopieren(stamm / "app", "windows")
     gemeinsam.uebersetzer_beilegen(stamm / "app", arbeit.parent / "dl")       # Offline-Uebersetzer en<->de
     gemeinsam.devilutionx_beilegen(stamm / "app", arbeit.parent / "dl")      # Diablo / Hellfire
+    gemeinsam.eduke32_beilegen(stamm / "app", arbeit.parent / "dl")         # Duke Nukem 3D
     if not (stamm / "app" / "dosbox" / "windows" / "dosbox.exe").exists():
         raise SystemExit("dosbox/windows/dosbox.exe fehlt (DOSBox Staging >= 0.83 mit Webserver hineinlegen)")
     subprocess.run([str(stamm / "python" / "python.exe"), "-m", "compileall", "-q", "-j", "0", str(stamm / "app"),

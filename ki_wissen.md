@@ -244,6 +244,11 @@ beides bekommt der Assistent automatisch dazu.
   X groß/klein, Y Leerzeichen, Start fertig) → WLAN (Netz suchen, Kennwort eintippen; „Ohne WLAN weiter“ geht auch)
   → Tastenübersicht. Dave-Menü → Einstellungen: Sprache, Dein Name, WLAN, Ersteinrichtung wiederholen.
   „Ausschalten“ fragt jetzt erst nach (Ja/Nein).
+- Duke Nukem 3D läuft auf allen Dave Boxen mit EDuke32 (Nachbau der Build-Engine) statt in DOSBox – deutlich
+  flüssiger, auch auf dem Miyoo. Egal, wie es installiert wurde: Liegt im Spiel eine DUKE3D.GRP, nimmt die Box
+  EDuke32. Einstellungen und Spielstände liegen je Spiel unter spielstaende/<spiel>/eduke32. Miyoo-Tasten: Steuerkreuz
+  laufen/drehen, Y schießen, B springen, A ducken, X öffnen, L/R seitwärts, R2 Tritt, L2 letzte Waffe,
+  Select + links/rechts Waffe wechseln, Select + L Karte, Select + Start beenden. Setup (SETUP.EXE) läuft weiter in DOSBox.
 - Diablo läuft auf dem Miyoo mit der offiziellen Miyoo-Mini-Fassung von DevilutionX (wie am PC/Pi). Tasten:
   Steuerkreuz laufen, A angreifen/sprechen/aufheben, B Zauber wählen bzw. zurück, X Gegenstände aufheben,
   Türen und Truhen öffnen, Y Zauber wirken, L Heiltrank, R Manatrank, L2 Charakter, R2 Inventar, Menü = Spielmenü.

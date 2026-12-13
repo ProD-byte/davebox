@@ -968,7 +968,7 @@ static int emulator_laeuft(void)
         if (!f) continue;
         if (fgets(name, sizeof name, f)) name[strcspn(name, "\n")] = 0;
         fclose(f);
-        da = !strcmp(name, "dosbox") || !strcmp(name, "scummvm") || !strcmp(name, "davepure") || !strcmp(name, "devilutionx");
+        da = !strcmp(name, "dosbox") || !strcmp(name, "scummvm") || !strcmp(name, "davepure") || !strcmp(name, "devilutionx") || !strcmp(name, "eduke32");
     }
     closedir(d);
     return da;

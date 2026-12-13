@@ -24,6 +24,7 @@ DAVEBOX = HIER.parent.parent
 GERAETEDATEIEN = Path(r"D:\Projekte\Miyoo Mini Plus\geraetedateien")
 ONION = GERAETEDATEIEN / "onion-tmp_update"
 DEVILUTIONX_PAKET = Path(r"D:\Projekte\Miyoo Mini Plus\werkzeuge\download\devilutionx\auspack\Roms\PORTS\Games\Diablo (DevilutionX)")
+EDUKE32_PAKET = Path(r"D:\Projekte\Miyoo Mini Plus\werkzeuge\download\eduke32\miyoo\Roms\PORTS\Games\Duke nukem 3D (eduke32)")
 SCUMMVM_PAKET = Path(r"D:\Projekte\Miyoo Mini Plus\werkzeuge\download\scummvm\auspack\App\scummvm")
 
 # Onion-Helfer, die Dave OS (noch) mitbenutzt
@@ -74,6 +75,9 @@ def plan(ziel):
     # Diablo: offizielle Miyoo-Mini-Fassung von DevilutionX (github.com/diasurgical/DevilutionX), dazu unser Startskript
     ordner(DEVILUTIONX_PAKET, d / "devilutionx")
     p.append((DAVEBOX / "miyoo" / "devilutionx" / "diablo_start.sh", d / "devilutionx" / "diablo_start.sh", True))
+    # Duke Nukem 3D: EDuke32 aus der Onion-Ports-Sammlung (github.com/OnionUI/Ports-Collection), dazu unser Startskript
+    ordner(EDUKE32_PAKET, d / "eduke32", weg={"_required_files.txt"})
+    p.append((DAVEBOX / "miyoo" / "eduke32" / "eduke32_start.sh", d / "eduke32" / "eduke32_start.sh", True))
     for e in sorted(DAVEBOX.iterdir()):
         if e.name in CODE_WEG or e.name.startswith("."):
             continue

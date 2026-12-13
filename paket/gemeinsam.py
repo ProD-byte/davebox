@@ -67,6 +67,7 @@ def app_kopieren(ziel, plattform):
         "  ScummVM (GPL-3.0+):        https://github.com/scummvm/scummvm\n"
         "  7-Zip (LGPL/BSD):          https://www.7-zip.org/\n"
         "  DevilutionX (Sustainable Use License, nicht-kommerziell): https://github.com/diasurgical/devilutionX\n"
+        "  EDuke32 (GPL-2.0 + BUILD-Lizenz, nicht-kommerziell): https://www.eduke32.com\n"
         "  Argos-Translate-Modelle (OPUS-MT, CC BY 4.0): https://github.com/argosopentech/argos-translate\n"
         "  CTranslate2 (MIT), SentencePiece (Apache-2.0)\n"
         "  Python (PSF):              https://www.python.org/\n", encoding="utf-8")
@@ -133,6 +134,21 @@ def uebersetzer_beilegen(app, cache):
                     continue
                 (ziel / rest).parent.mkdir(parents=True, exist_ok=True)
                 (ziel / rest).write_bytes(z.read(n))
+
+
+def eduke32_beilegen(app, cache):
+    """Windows: EDuke32 (Duke Nukem 3D mit Original-Daten) nach <app>/eduke32/ (nur das Spielprogramm)."""
+    sys.path.insert(0, str(QUELLE))
+    import duke
+    ziel = Path(app) / "eduke32"
+    shutil.rmtree(ziel, ignore_errors=True)
+    ziel.mkdir(parents=True)
+    archiv = _laden_geprueft(duke.WIN_URL, duke.WIN_SHA256, cache)
+    sieben = QUELLE / "7zip" / "windows" / "7z.exe"
+    subprocess.run([str(sieben), "x", "-y", f"-o{ziel}", str(archiv), "eduke32.exe", "buildlic.txt", "gpl-2.0.txt",
+                    "gamecontrollerdb.txt"], check=True, stdout=subprocess.DEVNULL)
+    if not (ziel / "eduke32.exe").exists():
+        raise SystemExit("eduke32.exe fehlt im Archiv")
 
 
 def devilutionx_beilegen(app, cache):

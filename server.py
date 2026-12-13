@@ -46,6 +46,7 @@ import scummvm_frei
 import eigene as eigene_quelle
 import mya
 import diablo
+import duke
 import classicreload
 import radio_titel
 import jukebox
@@ -360,6 +361,14 @@ class Spielstarter:
             return self._starte_scummvm(eintrag)
         if eintrag.get("engine") == "devilutionx":
             return self._starte_devilutionx(eintrag)
+        # Duke Nukem 3D: egal woher installiert – mit EDuke32 statt DOSBox (flüssig, auch auf dem Miyoo)
+        if not eintrag.get("windows") and eintrag.get("c_ordner") and befehl == eintrag.get("start") \
+                and not (mounts_extra or lan_rolle or fern or desktop) and eintrag.get("status") != "installieren" \
+                and einstellungen().get("eduke32", True):
+            grp = duke.grp_finden(c_wurzel(eintrag))
+            prog = duke.programm(programm_suchen) if grp else None
+            if prog:
+                return self._starte_eduke32(eintrag, prog, grp)
         if eintrag.get("windows"):
             if not windows_bereit():
                 raise RuntimeError("Für dieses Spiel braucht die Dave Box Windows 3.11. "
@@ -445,6 +454,22 @@ class Spielstarter:
             self.prozess = subprocess.Popen(befehl, stdout=log, stderr=subprocess.STDOUT, cwd=str(DATEN))
         self.notausgang.start()
 
+
+    def _starte_eduke32(self, eintrag, prog, grp):
+        spielordner = SPIELSTAENDE / eintrag["id"] / "eduke32"   # Einstellungen + Spielstände
+        spielordner.mkdir(parents=True, exist_ok=True)
+        cfg = spielordner / "eduke32.cfg"
+        if not MIYOO and not cfg.exists():                       # Grundeinstellung: Vollbild, Fensterauflösung
+            cfg.write_text("[Screen Setup]\n"
+                           f"ScreenMode = {1 if VOLLBILD else 0}\n"
+                           "ScreenWidth = 1280\nScreenHeight = 720\nScreenBPP = 32\n", encoding="utf-8")
+        befehl = duke.befehl(prog, grp, spielordner)
+        with self.sperre:
+            self.laeuft = {"id": eintrag.get("id"), "name": eintrag.get("name"), "seit": time.time(), "modus": "spiel",
+                           "engine": "eduke32"}
+            log = open(DATEN / "eduke32.log", "w", encoding="utf-8", errors="replace")
+            self.prozess = subprocess.Popen(befehl, stdout=log, stderr=subprocess.STDOUT, cwd=str(spielordner))
+        self.notausgang.start()
 
     def _starte_devilutionx(self, eintrag):
         prog = diablo.programm(DATEN, programm_suchen)
