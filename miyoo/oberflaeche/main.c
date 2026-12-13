@@ -830,6 +830,26 @@ static void musik_an(void)
    anders gestartet wurde: Handy, Absturz-Hilfe ...). */
 /* Läuft ein Emulator? Direkt in /proc nachsehen: weckt den (ausgelagerten) Server nicht auf,
    der sonst dem Spiel Speicher wegnimmt. */
+static int prozess_da(const char *gesucht)
+{
+    DIR *d = opendir("/proc");
+    if (!d) return 0;
+    struct dirent *e;
+    int da = 0;
+    while (!da && (e = readdir(d))) {
+        if (e->d_name[0] < '0' || e->d_name[0] > '9') continue;
+        char pfad[64], name[32] = "";
+        snprintf(pfad, sizeof pfad, "/proc/%s/comm", e->d_name);
+        FILE *f = fopen(pfad, "r");
+        if (!f) continue;
+        if (fgets(name, sizeof name, f)) name[strcspn(name, "\n")] = 0;
+        fclose(f);
+        da = !strcmp(name, gesucht);
+    }
+    closedir(d);
+    return da;
+}
+
 static int emulator_laeuft(void)
 {
     DIR *d = opendir("/proc");
@@ -1078,6 +1098,9 @@ static void cd_zustand(int einlegen, double t, double *auf, double *hoch, int *l
 /* Geräusch über davemusik (-w) abspielen, losgelöst; Lautstärke wie die Musik-Einstellung */
 static void geraeusch(const char *datei)
 {
+    /* nach einem Spiel startet das Tonprogramm des Geräts erst wieder: kurz darauf warten */
+    if (access("/mnt/SDCARD/miyoo/lib/libpadsp.so", F_OK) == 0)
+        for (int i = 0; i < 30 && !prozess_da("audioserver"); i++) usleep(100000);
     char *t = netz_holen("/api/einstellungen", NULL, NULL, 3);
     JWert *e = json_lesen(t);
     free(t);

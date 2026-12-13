@@ -23,6 +23,7 @@ HIER = Path(__file__).resolve().parent
 DAVEBOX = HIER.parent.parent
 GERAETEDATEIEN = Path(r"D:\Projekte\Miyoo Mini Plus\geraetedateien")
 ONION = GERAETEDATEIEN / "onion-tmp_update"
+SCUMMVM_PAKET = Path(r"D:\Projekte\Miyoo Mini Plus\werkzeuge\download\scummvm\auspack\App\scummvm")
 
 # Onion-Helfer, die Dave OS (noch) mitbenutzt
 HELFER_BIN = ["keymon", "batmon", "shutdown", "dropbear", "bftpd", "bftpdutmp", "ntpdate", "axp", "read_uuid", "iw", "cpuclock"]
@@ -66,6 +67,9 @@ def plan(ziel):
     ordner(DAVEBOX / "miyoo" / "dosbox" / "paket" / "DaveOS" / "dosbox", d / "dosbox")
     ordner(DAVEBOX / "miyoo" / "musik" / "paket" / "DaveOS" / "musik", d / "musik")
     ordner(DAVEBOX / "miyoo" / "klang", d / "klang")                    # Geräusche (CD-Laufwerk)
+    # ScummVM: offizielle Miyoo-Mini-Fassung (scummvm.org, GPL), dazu unser Startskript
+    ordner(SCUMMVM_PAKET, d / "scummvm")
+    p.append((DAVEBOX / "miyoo" / "scummvm" / "scummvm_start.sh", d / "scummvm" / "scummvm_start.sh", True))
     for e in sorted(DAVEBOX.iterdir()):
         if e.name in CODE_WEG or e.name.startswith("."):
             continue

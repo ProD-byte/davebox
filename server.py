@@ -436,6 +436,9 @@ class Spielstarter:
         befehl = [prog, f"--config={scummvm_ini()}", f"--path={ordner}", f"--savepath={spielstand}",
                   "--fullscreen" if VOLLBILD else "--no-fullscreen", "--joystick=0",
                   eintrag["scummvm_id"].split(":")[-1]]
+        if MIYOO:   # Bildschirm, Tasten und Maus regelt die Miyoo-Fassung selbst
+            befehl = ["sh", prog] + [b for b in befehl[1:-1] if b not in ("--fullscreen", "--no-fullscreen", "--joystick=0")]
+            befehl.append(eintrag["scummvm_id"])   # ScummVM 2.9 will „engine:spiel“ (z. B. sword1:sword1)
         with self.sperre:
             self.laeuft = {"id": eintrag.get("id"), "name": eintrag.get("name"), "seit": time.time(), "modus": "spiel"}
             log = open(DATEN / "scummvm.log", "w", encoding="utf-8", errors="replace")
@@ -471,6 +474,9 @@ DIRECTOR_ENDUNGEN = (".dxr", ".dir", ".dcr", ".cxt", ".cst", ".cct")
 
 
 def scummvm_programm():
+    if MIYOO:   # offizielle Miyoo-Mini-Fassung, gestartet über ein Skript (Ton, Takt, losgelöst)
+        skript = HIER.parent / "scummvm" / "scummvm_start.sh"
+        return str(skript) if skript.exists() else None
     mitgeliefert = HIER / "scummvm" / ("windows/scummvm.exe" if sys.platform == "win32" else "linux/scummvm")
     if mitgeliefert.exists():
         return str(mitgeliefert)
