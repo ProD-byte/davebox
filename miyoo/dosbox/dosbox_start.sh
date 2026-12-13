@@ -7,8 +7,15 @@ export LD_LIBRARY_PATH=/customer/lib:/config/lib:/lib
 if pidof audioserver >/dev/null 2>&1 && [ -f /mnt/SDCARD/miyoo/lib/libpadsp.so ]; then
     export LD_PRELOAD=/mnt/SDCARD/miyoo/lib/libpadsp.so
 fi
-# Onions Tastenwächter beendet Programme bei der Menü-Taste: solange anhalten
-killall -STOP keymon 2>/dev/null
+# Der Tastenwächter keymon (regelt auch Lautstärke und Power) ruft bei der Menü-Taste
+# /customer/kill_apps.sh auf: das beendet das unterste Programm unter /tmp/cmd_to_run.sh.
+# Deshalb läuft DOSBox losgelöst (doppelter Start, Elternprozess wird init; setsid geht nicht,
+# dann fehlt SDL das Terminal für den Bildschirmwechsel). Hier wartet nur eine
+# Schleife, deren "sleep" das Menü gefahrlos treffen darf.
 cd $HIER
-./dosbox -conf $HIER/dosbox-miyoo.conf -conf "$1" > /mnt/SDCARD/DaveOS/dosbox.log 2>&1
-killall -CONT keymon 2>/dev/null
+( ./dosbox -conf $HIER/dosbox-miyoo.conf -conf "$1" > /mnt/SDCARD/DaveOS/dosbox.log 2>&1 & )
+sleep 1
+D=$(pidof dosbox)
+while [ -n "$D" ] && kill -0 $D 2>/dev/null; do
+    sleep 1
+done
