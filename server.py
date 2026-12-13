@@ -424,7 +424,12 @@ class Spielstarter:
                 befehl_dosbox = (["sh", dosbox_programm(), str(pfad)] if MIYOO else
                                  [dosbox_programm(), "-noprimaryconf", "-nolocalconf", "-conf", str(pfad)])
                 # Miyoo: Maus-Spiele bekommen den Mausmodus von DOSBox (Steuerkreuz = Mauszeiger, A/B = Tasten)
-                umgebung = dict(os.environ, DAVEOS_MAUS="1") if MIYOO and braucht_padmaus(eintrag) else None
+                umgebung = None
+                if MIYOO:   # Pause-Menü (Select + Menü) braucht Spiel und Sprache (Handbuch, Texte)
+                    umgebung = dict(os.environ, DAVEOS_SPIEL=str(eintrag.get("id", "")),
+                                    DAVEOS_EN="1" if einstellungen().get("sprache") == "en" else "0")
+                    if braucht_padmaus(eintrag):
+                        umgebung["DAVEOS_MAUS"] = "1"
                 self.prozess = subprocess.Popen(befehl_dosbox, stdout=log, stderr=subprocess.STDOUT, cwd=str(DATEN),
                                                 env=umgebung)
         self.notausgang.start(self.prozess.pid if self.prozess else None)
@@ -6853,6 +6858,22 @@ class Handler(BaseHTTPRequestHandler):
                 if not re.fullmatch(r"[a-z0-9_\-]+", sid):
                     raise RuntimeError("Ungültige Spiel-ID.")
                 return self.antwort(handbuch.liste(HANDBUECHER / sid))
+            if url.path == "/api/handbuch/spielseite":       # Pause in DOSBox (Miyoo): erstes Handbuch als BMP
+                sid = q.get("id", "")
+                if not re.fullmatch(r"[a-z0-9_\-]+", sid):
+                    raise RuntimeError("Ungültige Spiel-ID.")
+                name = handbuch.erstes_bilderbuch(HANDBUECHER / sid)
+                if not name:
+                    return self.antwort({"fehler": "Kein Handbuch."}, 404)
+                roh = handbuch.seite_als_jpeg(HANDBUECHER / sid, name, int(q.get("nr") or 0),
+                                              min(int(q.get("w") or 640), 1600), min(int(q.get("h") or 454), 1800), "BMP")
+                self.send_response(200)
+                self.send_header("Content-Type", "image/bmp")
+                self.send_header("Content-Length", str(len(roh)))
+                self.send_header("X-Seiten", str(handbuch.seiten_anzahl(HANDBUECHER / sid, name)))
+                self.end_headers()
+                self.wfile.write(roh)
+                return
             if url.path in ("/api/handbuch/seiten", "/api/handbuch/seite"):   # Seiten als Bild (Miyoo)
                 sid = q.get("id", "")
                 if not re.fullmatch(r"[a-z0-9_\-]+", sid):

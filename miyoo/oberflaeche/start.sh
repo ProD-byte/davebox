@@ -11,7 +11,9 @@ export DAVEBOX_DATEN=$DAVEOS/daten
 export DAVEBOX_ATTRAPPE=1                       # kein Pi-Zubehör (WLAN-, Bluetooth-, Anzeige-Steuerung)
 export DAVEBOX_MIYOO=1                          # aber echtes DOSBox (DaveOS/dosbox)
 export HOME=$DAVEOS/daten
-mkdir -p "$DAVEBOX_DATEN"
+# Spiele zum Hinzufügen: Ordner „Eingang“ ganz oben auf der SD-Karte (am PC leicht zu finden)
+export DAVEBOX_EINGANG=/mnt/SDCARD/Eingang
+mkdir -p "$DAVEBOX_DATEN" "$DAVEBOX_EINGANG"
 
 # Uhr stellen: ohne richtige Zeit lehnt HTTPS jedes Zertifikat ab
 if [ "$(date +%Y)" -lt 2025 ]; then

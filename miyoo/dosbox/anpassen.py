@@ -375,6 +375,222 @@ alt = "\twhile (SDL_PollEvent(&event)) {\n#if SDL_XORG_FIX\n"
 assert alt in t, "Ereignisschleife nicht gefunden"
 t = t.replace(alt, "\twhile (SDL_PollEvent(&event)) {\n\t\tif (miyoo_tastatur_ereignis(&event) || miyoo_maus_ereignis(&event)) continue;   /* MIYOO_DAVEOS */\n#if SDL_XORG_FIX\n", 1)
 
+# 6. Pause-Menü (Select + Menü oder Select + Y): Weiterspielen, Handbuch (Seiten vom Dave-Box-Server), Bildschirmtastatur,
+#    Maus/Pfeiltasten, nächste CD/Diskette, Spiel beenden. Das Spiel steht solange still, der Ton auch.
+PAUSE = r"""
+/* ---- MIYOO_DAVEOS: Pause-Menü (Select + Menü) ---- */
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
+void swapInNextDisk(bool pressed);
+static int miyoo_en = -1;
+#define MIYOO_T(de, en) (miyoo_en ? (en) : (de))
+
+static void miyoo_text_s(SDL_Surface *z, int x, int y, const char *t, Uint32 farbe, int s) {
+	for (; *t; t++) {
+		unsigned char c = (unsigned char)*t;
+		for (int j = 0; j < 16; j++) {
+			Bit8u b = int10_font_16[c * 16 + j];
+			for (int i = 0; i < 8; i++) if (b & (0x80 >> i)) miyoo_kasten(z, x + i * s, y + j * s, s, s, farbe);
+		}
+		x += 8 * s;
+	}
+}
+
+/* GET beim Dave-Box-Server (127.0.0.1:8642) -> Inhalt (malloc), Länge, Kopfzeile X-Seiten */
+static char *miyoo_http(const char *pfad, size_t *laenge, int *seiten) {
+	int fd = socket(AF_INET, SOCK_STREAM, 0);
+	if (fd < 0) return NULL;
+	struct sockaddr_in a; memset(&a, 0, sizeof a);
+	a.sin_family = AF_INET; a.sin_port = htons(8642); a.sin_addr.s_addr = inet_addr("127.0.0.1");
+	struct timeval tz = {60, 0};
+	setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tz, sizeof tz);
+	if (connect(fd, (struct sockaddr *)&a, sizeof a) < 0) { close(fd); return NULL; }
+	char anf[1024];
+	snprintf(anf, sizeof anf, "GET %s HTTP/1.0\r\nHost: 127.0.0.1\r\n\r\n", pfad);
+	send(fd, anf, strlen(anf), 0);
+	size_t n = 0, platz = 1 << 20;
+	char *d = (char *)malloc(platz + 1);
+	for (;;) {
+		if (n == platz) { platz *= 2; d = (char *)realloc(d, platz + 1); }
+		ssize_t r = recv(fd, d + n, platz - n, 0);
+		if (r <= 0) break;
+		n += r;
+	}
+	close(fd);
+	d[n] = 0;
+	char *kopf_ende = strstr(d, "\r\n\r\n");
+	if (!kopf_ende || strncmp(d + 9, "200", 3) != 0) { free(d); return NULL; }
+	char *x = strstr(d, "X-Seiten: ");
+	if (x && x < kopf_ende && seiten) *seiten = atoi(x + 10);
+	size_t kopf = kopf_ende + 4 - d;
+	memmove(d, d + kopf, n - kopf);
+	*laenge = n - kopf;
+	return d;
+}
+
+/* Bild aus dem Server-BMP gedreht auf den Schirm (der Bildschirm steckt kopfüber im Gerät) */
+static void miyoo_bild(SDL_Surface *z, SDL_Surface *b, int px, int py) {
+	SDL_Surface *c = SDL_ConvertSurface(b, z->format, SDL_SWSURFACE);
+	if (!c) return;
+	int W = z->w, H = z->h, bpp = z->format->BytesPerPixel;
+	int ox = c->w < W ? (W - c->w) / 2 : -px, oy = c->h < H - 26 ? (H - 26 - c->h) / 2 : -py;
+	SDL_LockSurface(z);
+	for (int y = 0; y < c->h; y++) {
+		int zy = y + oy;
+		if (zy < 0 || zy >= H - 26) continue;
+		Bit8u *q = (Bit8u *)c->pixels + y * c->pitch, *zz = (Bit8u *)z->pixels + (H - 1 - zy) * z->pitch;
+		for (int x = 0; x < c->w; x++) {
+			int zx = x + ox;
+			if (zx < 0 || zx >= W) continue;
+			if (bpp == 4) ((Bit32u *)zz)[W - 1 - zx] = ((Bit32u *)q)[x];
+			else if (bpp == 2) ((Bit16u *)zz)[W - 1 - zx] = ((Bit16u *)q)[x];
+		}
+	}
+	SDL_UnlockSurface(z);
+	SDL_FreeSurface(c);
+}
+
+static void miyoo_handbuch(void) {
+	SDL_Surface *z = miyoo_echt;
+	if (!z || (z->format->BytesPerPixel != 4 && z->format->BytesPerPixel != 2)) return;
+	const char *id = getenv("DAVEOS_SPIEL");
+	SDL_PixelFormat *f = z->format;
+	Uint32 schwarz = SDL_MapRGB(f, 16, 16, 16), leiste = SDL_MapRGB(f, 11, 22, 38),
+	       gelb = SDL_MapRGB(f, 255, 210, 63), grau = SDL_MapRGB(f, 200, 200, 190);
+	int nr = 0, seiten = 0, lupe = 0, px = 0, py = 0;
+	SDL_Surface *b = NULL;
+	bool neu_laden = true;
+	for (;;) {
+		if (neu_laden) {
+			SDL_LockSurface(z); miyoo_kasten(z, 0, 0, z->w, z->h, schwarz); SDL_UnlockSurface(z);
+			SDL_LockSurface(z); miyoo_text_s(z, 220, 220, MIYOO_T("Lade Seite ...", "Loading page ..."), grau, 1); SDL_UnlockSurface(z);
+			SDL_Flip(z);
+			if (b) { SDL_FreeSurface(b); b = NULL; }
+			char pfad[300];
+			snprintf(pfad, sizeof pfad, "/api/handbuch/spielseite?id=%s&nr=%d&w=%d&h=%d", id ? id : "", nr,
+			         lupe ? 1240 : z->w, lupe ? 1754 : z->h - 26);
+			size_t n = 0;
+			char *d = id ? miyoo_http(pfad, &n, &seiten) : NULL;
+			if (d) { b = SDL_LoadBMP_RW(SDL_RWFromMem(d, (int)n), 1); free(d); }
+			px = py = 0;
+			neu_laden = false;
+		}
+		SDL_LockSurface(z);
+		miyoo_kasten(z, 0, 0, z->w, z->h, schwarz);
+		SDL_UnlockSurface(z);
+		if (b) miyoo_bild(z, b, px, py);
+		SDL_LockSurface(z);
+		miyoo_kasten(z, 0, z->h - 26, z->w, 26, leiste);
+		char zeile[120];
+		if (b) snprintf(zeile, sizeof zeile, MIYOO_T("Handbuch  Seite %d/%d", "Manual  page %d/%d"), nr + 1, seiten);
+		else snprintf(zeile, sizeof zeile, "%s", MIYOO_T("Zu diesem Spiel ist kein Handbuch da.", "No manual for this game."));
+		miyoo_text_s(z, 8, z->h - 21, zeile, gelb, 1);
+		const char *hilfe = lupe ? MIYOO_T("Kreuz schieben  L/R bl\x84ttern  A Lupe  B zur\x81" "ck", "D-pad move  L/R page  A zoom  B back")
+		                         : MIYOO_T("\x1b\x1a bl\x84ttern  A Lupe  B zur\x81" "ck", "\x1b\x1a page  A zoom  B back");
+		miyoo_text_s(z, z->w - 8 - 8 * (int)strlen(hilfe), z->h - 21, hilfe, grau, 1);
+		SDL_UnlockSurface(z);
+		SDL_Flip(z);
+		SDL_Event e;
+		SDL_WaitEvent(&e);
+		if (e.type == SDL_QUIT) { if (b) SDL_FreeSurface(b); throw(0); }
+		if (e.type != SDL_KEYDOWN) continue;
+		SDLKey k = e.key.keysym.sym;
+		int mx = b && b->w > z->w ? b->w - z->w : 0, my = b && b->h > z->h - 26 ? b->h - (z->h - 26) : 0;
+		bool vor = lupe ? (k == SDLK_t || k == SDLK_BACKSPACE) : (k == SDLK_RIGHT || k == SDLK_DOWN || k == SDLK_t || k == SDLK_BACKSPACE);
+		bool zur = lupe ? (k == SDLK_e || k == SDLK_TAB) : (k == SDLK_LEFT || k == SDLK_UP || k == SDLK_e || k == SDLK_TAB);
+		if (vor && nr + 1 < seiten) { nr++; neu_laden = true; }
+		else if (zur && nr > 0) { nr--; neu_laden = true; }
+		else if (k == SDLK_SPACE && b) { lupe = !lupe; neu_laden = true; }
+		else if (lupe && k == SDLK_DOWN) py = py + 120 < my ? py + 120 : my;
+		else if (lupe && k == SDLK_UP) py = py > 120 ? py - 120 : 0;
+		else if (lupe && k == SDLK_RIGHT) px = px + 120 < mx ? px + 120 : mx;
+		else if (lupe && k == SDLK_LEFT) px = px > 120 ? px - 120 : 0;
+		else if (k == SDLK_LCTRL || k == SDLK_ESCAPE || k == SDLK_RCTRL) break;
+	}
+	if (b) SDL_FreeSurface(b);
+}
+
+static void miyoo_pause_malen(int wahl, const char **e, int n, const char *meldung) {
+	SDL_Surface *z = miyoo_echt;
+	if (!z) return;
+	miyoo_zeigen();                                    /* Spielbild als Hintergrund */
+	SDL_PixelFormat *f = z->format;
+	Uint32 rahmen = SDL_MapRGB(f, 216, 210, 196), grund = SDL_MapRGB(f, 16, 38, 61), titel = SDL_MapRGB(f, 255, 138, 31),
+	       weiss = SDL_MapRGB(f, 255, 255, 255), wahlf = SDL_MapRGB(f, 255, 138, 31), hell = SDL_MapRGB(f, 244, 240, 230),
+	       gelb = SDL_MapRGB(f, 255, 210, 63);
+	int w = 440, h = 64 + n * 40 + 34, x = (z->w - w) / 2, y = (z->h - h) / 2;
+	SDL_LockSurface(z);
+	miyoo_kasten(z, x, y, w, h, rahmen);
+	miyoo_kasten(z, x + 4, y + 4, w - 8, 34, titel);
+	miyoo_text_s(z, x + 16, y + 5, "Pause", weiss, 2);
+	miyoo_kasten(z, x + 8, y + 42, w - 16, h - 50, grund);
+	for (int i = 0; i < n; i++) {
+		int zy = y + 50 + i * 40;
+		if (i == wahl) miyoo_kasten(z, x + 16, zy, w - 32, 36, wahlf);
+		miyoo_text_s(z, x + 28, zy + 2, e[i], i == wahl ? weiss : hell, 2);
+	}
+	miyoo_text_s(z, x + 20, y + h - 26, meldung ? meldung : MIYOO_T("A w\x84hlen  B/Men\x81: weiterspielen", "A select  B/Menu: resume"),
+	             meldung ? gelb : rahmen, 1);
+	SDL_UnlockSurface(z);
+	SDL_Flip(z);
+}
+
+static void miyoo_pause(void) {
+	if (miyoo_en < 0) { const char *v = getenv("DAVEOS_EN"); miyoo_en = v && v[0] == '1'; }
+	SDL_PauseAudio(1);
+	KEYBOARD_ClrBuffer();
+	int wahl = 0;
+	const char *meldung = NULL;
+	SDL_Event e;
+	while (SDL_PollEvent(&e)) {}
+	for (;;) {
+		const char *eintraege[6] = {MIYOO_T("Weiterspielen", "Resume"), MIYOO_T("Handbuch", "Manual"),
+			MIYOO_T("Bildschirmtastatur", "On-screen keyboard"),
+			miyoo_maus > 0 ? MIYOO_T("Kreuz: Pfeiltasten", "D-pad: arrow keys") : MIYOO_T("Kreuz: Maus", "D-pad: mouse"),
+			MIYOO_T("N\x84" "chste CD/Diskette", "Next CD/disk"), MIYOO_T("Spiel beenden", "Quit game")};
+		miyoo_pause_malen(wahl, eintraege, 6, meldung);
+		SDL_WaitEvent(&e);
+		if (e.type == SDL_QUIT) throw(0);
+		if (e.type != SDL_KEYDOWN) continue;
+		SDLKey k = e.key.keysym.sym;
+		meldung = NULL;
+		if (k == SDLK_UP) wahl = (wahl + 5) % 6;
+		else if (k == SDLK_DOWN) wahl = (wahl + 1) % 6;
+		else if (k == SDLK_LCTRL || k == SDLK_ESCAPE) break;
+		else if (k == SDLK_SPACE || k == SDLK_RETURN) {
+			if (wahl == 0) break;
+			if (wahl == 1) miyoo_handbuch();
+			if (wahl == 2) { miyoo_tast_an = 1; break; }
+			if (wahl == 3) { miyoo_maus = miyoo_maus > 0 ? 0 : 1; miyoo_hoch = miyoo_runter = miyoo_links = miyoo_rechts = 0;
+			                 meldung = miyoo_maus ? MIYOO_T("Das Steuerkreuz ist jetzt die Maus.", "The d-pad is now the mouse.")
+			                                      : MIYOO_T("Das Steuerkreuz sind jetzt die Pfeiltasten.", "The d-pad is now the arrow keys."); }
+			if (wahl == 4) { swapInNextDisk(true); meldung = MIYOO_T("N\x84" "chste CD/Diskette ist eingelegt.", "Next CD/disk inserted."); }
+			if (wahl == 5) throw(0);
+		}
+	}
+	while (SDL_PollEvent(&e)) {}
+	KEYBOARD_ClrBuffer();
+	miyoo_zeigen();
+	SDL_PauseAudio(0);
+}
+
+static bool miyoo_pause_ereignis(SDL_Event *e) {
+	/* Select + Menü oder Select + Y (wie das Gamepad am PC) */
+	if (e->type != SDL_KEYDOWN || (e->key.keysym.sym != SDLK_ESCAPE && e->key.keysym.sym != SDLK_LALT) ||
+	    !(SDL_GetModState() & KMOD_RCTRL)) return false;
+	miyoo_pause();
+	return true;
+}
+/* ---- Ende Pause-Menü ---- */
+"""
+anker = "/* ---- Ende Bildschirmtastatur ---- */\n"
+assert anker in t
+t = t.replace(anker, anker + PAUSE, 1)
+alt = "if (miyoo_tastatur_ereignis(&event) || miyoo_maus_ereignis(&event)) continue;"
+assert alt in t
+t = t.replace(alt, "if (miyoo_pause_ereignis(&event) || miyoo_tastatur_ereignis(&event) || miyoo_maus_ereignis(&event)) continue;", 1)
+
 quelle.write_text(t, encoding="latin-1")
 print("angepasst:", quelle)
 

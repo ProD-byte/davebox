@@ -365,8 +365,8 @@ def seiten_anzahl(ordner, name):
     return len(_bild_pfade(ordner, name))
 
 
-def seite_als_jpeg(ordner, name, nr, breite=640, hoehe=480):
-    """Seite nr als verkleinertes JPEG (bytes)."""
+def seite_als_jpeg(ordner, name, nr, breite=640, hoehe=480, art="JPEG"):
+    """Seite nr als verkleinertes JPEG (bytes); art="BMP" für die Pause in DOSBox (Miyoo)."""
     import io
     from PIL import Image
     seiten = _bild_pfade(ordner, name)
@@ -384,5 +384,17 @@ def seite_als_jpeg(ordner, name, nr, breite=640, hoehe=480):
         b = b.convert("RGB")
         b.thumbnail((breite, hoehe))
         aus = io.BytesIO()
-        b.save(aus, "JPEG", quality=85)
+        b.save(aus, art, **({"quality": 85} if art == "JPEG" else {}))
         return aus.getvalue()
+
+
+def erstes_bilderbuch(ordner):
+    """Name des ersten Handbuchs mit Seiten-Bildern (PDF-Scan oder Bilder-Ordner) oder None."""
+    for e in liste(ordner) if Path(ordner).is_dir() else []:
+        if e.get("art") in ("pdf", "bilder"):
+            try:
+                if seiten_anzahl(ordner, e["name"]):
+                    return e["name"]
+            except Exception:
+                pass
+    return None

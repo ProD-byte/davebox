@@ -1848,6 +1848,7 @@ static int ersteinrichtung_offen(void)
 
 /* Dave-Menü → Einstellungen */
 #include "funktionen.c"
+#include "hinzufuegen.c"
 
 static void einstellungen_fenster(void)
 {
@@ -1891,6 +1892,8 @@ static void taste(int t)
             menue_offen = 0;
             if (!strcmp(n, "Alle Spiele")) { filter_wahl = 1; pthread_mutex_lock(&sperre); sichtbar_neu(); pthread_mutex_unlock(&sperre); wahl = 0; }
             else if (!strcmp(n, "Einstellungen")) einstellungen_fenster();
+            else if (!strcmp(n, "Spiel hinzufügen")) spiel_hinzufuegen_fenster();
+            else if (!strcmp(n, "Spiele aus dem Internet")) internet_fenster();
             else if (!strcmp(n, "Ausschalten")) frage(T("Die Dave Box jetzt ausschalten?"), ausschalten);
             else if (!strcmp(n, "Über")) {
                 char m[96];
@@ -1979,7 +1982,7 @@ static void taste(int t)
     case T_A: case T_START:
         if (wahl < anzahl_sichtbar) {
             int k = sichtbar[wahl];
-            if (k < 0) melde(T("Spiele hinzufügen kommt in einem der nächsten Schritte."));
+            if (k < 0) spiel_hinzufuegen_fenster();
             else if (t == T_A) info_oeffnen(&spiele[k]);
             else spiel_starten(spiele[k].id);
         }
