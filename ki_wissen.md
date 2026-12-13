@@ -274,9 +274,14 @@ beides bekommt der Assistent automatisch dazu.
 - Spiel hinzufügen (Miyoo): Dave-Menü → Spiel hinzufügen oder die Kachel „+“. Quellen: Downloads, „Spiele aus dem
   Internet“ (Freeware, Shareware, Demos, Archive.org-Suche) und der Ordner „Eingang“ auf der SD-Karte (Dateien per
   Kartenleser dort hineinlegen). Danach schlägt die Box Name, Art und Startprogramm vor, wie am PC.
-- Dave-Menü auf dem Miyoo: Demoszene (berühmte PC-Demos holen und ansehen), DOS-Musik (Soundtracks von zophar.net,
-  Archive.org-Suche, Musik der eigenen Spiele inkl. CD-Spuren, eigene MP3s in DaveOS/daten/musik; der Lauftext
-  zeigt das Album, anhalten über DOS-Musik → Musik anhalten), Nachrichten an Freunde (wenn beide Boxen an sind),
+- DOS-Musik auf dem Miyoo ist derselbe Player wie am PC: links Quellen (Zophar, Archive, Spiele, Eigene), Suche und
+  Alben, rechts Cover, Titel, ⏮ ▶/‖ ⏭, Spulleiste mit Zeit, Visualisierung und Titelliste. Tasten: Steuerkreuz
+  bewegt, A wählt/spielt, Start = Abspielen/Pause, L/R = Quelle, L2/R2 = Titel zurück/vor, X = Suchen,
+  Y = Visualisierung wählen, Select = Vollbild (dort ◀ ▶ andere Ansicht), Menü = Stopp, B = Fenster zu (die Musik
+  läuft weiter, unten im Lauftext). Auf der Spulleiste springen ◀ ▶ 10 Sekunden. Alle Visualisierungen wie am PC.
+  Eigene Musik: MP3- oder WAV-Dateien nach DaveOS/daten/musik (Unterordner = Alben; OGG/FLAC spielt der Miyoo
+  nicht und überspringt sie). Startet ein Spiel, hört die Musik auf.
+- Dave-Menü auf dem Miyoo: Demoszene (berühmte PC-Demos holen und ansehen), DOS-Musik (s. o.), Nachrichten an Freunde (wenn beide Boxen an sind),
   KI-Assistent (nur, wenn an der großen Box eine KI eingerichtet oder geteilt ist), Einstellungen (Ton & Musik mit
   Musik-Lautstärke, Sender und Geräusch-Lautstärke; Sprache; Dein Name; WLAN; Nach Updates suchen;
   Ersteinrichtung; Neu starten), Über (Version, Spiele, freier Platz, WLAN/IP).

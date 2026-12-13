@@ -7,6 +7,7 @@
  *
  * Teil der Dave Box, GPL-3.0.
  */
+#define _GNU_SOURCE                 /* strcasestr */
 #include "grafik.h"
 #include "json.h"
 #include "netz.h"
@@ -832,6 +833,8 @@ static char jb_album[160];
 static char *jb_url[JB_MAX], *jb_name[JB_MAX];
 static int jb_anzahl;
 static char jb_spur[200];
+static int jb_nr = -1;                        /* laufender Titel (jukebox_kern.c), -1 = keiner */
+static pid_t jb_pid;
 
 static int sender_jetzt(void)
 {
@@ -843,12 +846,11 @@ static int sender_jetzt(void)
     url[strcspn(url, "\r\n")] = 0;
     for (int i = 0; i < SENDER_ANZAHL; i++)
         if (!strcmp(url, SENDER[i][1]) || !strcmp(url, SENDER[i][2])) return i;
+    if (jb_pid <= 0 || !url[0]) return -1;          /* DOS-Musik läuft */
     pthread_mutex_lock(&lauf_sperre);
-    int j = 0;
-    while (j < jb_anzahl && strcmp(url, jb_url[j])) j++;
-    if (url[0] && jb_album[0]) kopiere(jb_spur, sizeof jb_spur, j < jb_anzahl ? jb_name[j] : "");
+    kopiere(jb_spur, sizeof jb_spur, jb_nr >= 0 && jb_nr < jb_anzahl ? jb_name[jb_nr] : "");
     pthread_mutex_unlock(&lauf_sperre);
-    return url[0] && jb_album[0] ? 99 : -1;
+    return 99;
 }
 
 static void *titel_holer(void *x)
@@ -913,7 +915,7 @@ static int lauf_zeichnen(void)
     pthread_mutex_lock(&lauf_sperre);
     int k = lauf_sender;
     if (k == 99)
-        snprintf(t, sizeof t, "%s  ·  ♪ %s%s%s", T("DOS-Musik"), jb_album, jb_spur[0] ? " – " : "", jb_spur);
+        snprintf(t, sizeof t, "♫ %s%s%s", jb_album, jb_spur[0] ? "  ·  " : "", jb_spur);   /* wie jukeboxJetzt() am PC */
     else if (k >= 0)
         snprintf(t, sizeof t, "%s  ·  %s%s", SENDER_NAME[k][0], lauf_titel[0] ? "♪ " : "",
                  lauf_titel[0] ? lauf_titel : SENDER_NAME[k][1]);
@@ -954,7 +956,6 @@ static void musik_aus(void)
 static void musik_an(void)
 {
     if (musik_pid > 0) return;
-    jb_album[0] = 0;                                 /* Radio statt DOS-Musik */
     char *t = netz_holen("/api/einstellungen", NULL, NULL, 5);
     JWert *e = json_lesen(t);
     free(t);
@@ -993,6 +994,8 @@ static void musik_an(void)
     }
     musik_pid = p > 0 ? p : 0;
 }
+
+#include "jukebox_kern.c"
 
 /* --- Spiel starten -------------------------------------------------------- */
 /* Läuft ein Spiel, gibt die Oberfläche den Bildschirm frei, bis es vorbei ist (auch wenn es
@@ -1474,6 +1477,7 @@ static int modal_taste(void)
             grafik_foto(p);
         }
         if (!laeuft) return T_MENUE;
+        jb_tick();
         SDL_Delay(15);
     }
 }
@@ -1899,6 +1903,7 @@ static int ersteinrichtung_offen(void)
 #include "funktionen.c"
 #include "hinzufuegen.c"
 #include "sehen_freunde.c"
+#include "jukebox.c"
 
 static void einstellungen_fenster(void)
 {
@@ -2150,6 +2155,7 @@ int main(int argc, char **argv)
             }
         }
         fernbedienung(ordner);
+        jb_tick();                                   /* DOS-Musik: nächster Titel */
         Uint32 jetzt = SDL_GetTicks();
         if (spiel_von_aussen) {          /* z. B. vom Handy gestartet: Bildschirm freigeben */
             spiel_von_aussen = 0;

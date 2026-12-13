@@ -13,6 +13,6 @@ mkdir -p "$HIER/paket/DaveOS/musik" "$BAU"
 sed -e 's/# define FPM_64BIT/# define FPM_DEFAULT/' -e 's/# define SIZEOF_LONG 8/# define SIZEOF_LONG 4/' /usr/include/mad.h > "$BAU/mad.h"
 $TC/bin/arm-linux-gnueabihf-gcc -O2 -marm -mtune=cortex-a7 -mfpu=neon-vfpv4 -mfloat-abi=hard -Wall \
     -I$SYS/include -I"$BAU" -o "$HIER/paket/DaveOS/musik/davemusik" "$HIER/davemusik.c" \
-    -L$SYS/lib "$GERAET/libmad.so.0" -lSDL -lpthread
+    -L$SYS/lib "$GERAET/libmad.so.0" -lSDL -lpthread -lm
 $TC/bin/arm-linux-gnueabihf-strip "$HIER/paket/DaveOS/musik/davemusik"
 ls -l "$HIER/paket/DaveOS/musik/davemusik"

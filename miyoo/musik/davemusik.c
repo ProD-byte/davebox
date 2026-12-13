@@ -3,6 +3,8 @@
  *
  * Spielt einen MP3-Stream über HTTP ab (wie das Radio der Dave Box im Browser).
  * Aufruf: davemusik <lautstärke 0-128> <url> [url ...]
+ *         davemusik -j <lautstärke> <url> [ab_sekunde]   – DOS-Musik: ein Stück (MP3 oder WAV), meldet Zeit
+ *                   und Spektrum in /tmp/davemusik_status und /tmp/davemusik_vis; SIGUSR1 = Pause an/aus
  * Die Adressen werden reihum probiert; bricht ein Sender ab, kommt nach kurzer Pause der nächste.
  * SIGTERM/SIGINT: leise ausblenden und beenden.
  *
@@ -49,7 +51,18 @@ static int16_t *pcm;
 static long pcm_lese, pcm_schreib;
 static int dekoder_ende, rate;
 static volatile int laut_jetzt;
-static long dekoder_vorlauf;               /* schon gelesene Bytes am Anfang von ein[] */            /* 0..128, für Ein-/Ausblenden */
+static long dekoder_vorlauf;
+/* DOS-Musik (-j) */
+static long long strom_gesamt;             /* ganze Dateigröße laut Server (0 = unbekannt) */
+static long long range_ab;                 /* Range-Anfang für die nächste Verbindung */
+static int range_ok;                       /* Server hat 206 geschickt */
+static int roh_rate, roh_kanaele;          /* >0: Strom ist rohes PCM (WAV, schon ab Datenteil) */
+static long dauer_ms, start_ms;
+static volatile long long gespielt;        /* ausgegebene Rahmen */
+static int16_t vis_ring[2048];
+static volatile unsigned vis_pos;
+static volatile int pause_umschalten;
+static void signal_pause(int s) { (void)s; pause_umschalten = 1; }               /* schon gelesene Bytes am Anfang von ein[] */            /* 0..128, für Ein-/Ausblenden */
 
 static void warte(void)
 {
@@ -106,9 +119,10 @@ static void wav_dekodieren(const unsigned char *kopf, long da)
     int kanaele = 2, hz = 44100;
     long p = 12;                                       /* nach „RIFF....WAVE“ */
     unsigned char k[8];
-    unsigned char *anfang = malloc(da);
+    unsigned char *anfang = malloc(da > 0 ? da : 1);
     memcpy(anfang, kopf, da);
     long a_pos = 12, a_len = da;
+    if (roh_rate) { kanaele = roh_kanaele; hz = roh_rate; a_pos = 0; goto daten; }   /* nach dem Spulen: kein Kopf */
     for (;;) {                                         /* Blöcke bis „data“ */
         for (int i = 0; i < 8; i++) {
             if (a_pos < a_len) k[i] = anfang[a_pos++];
@@ -124,8 +138,11 @@ static void wav_dekodieren(const unsigned char *kopf, long da)
             else if (mp3_holen(&c, 1) != 1) { free(anfang); return; }
             if (i < 16) f[i] = c;
         }
+        p += l;
         if (!memcmp(k, "fmt ", 4) && l >= 16) { kanaele = f[2] | f[3] << 8; hz = f[4] | f[5] << 8 | f[6] << 16 | f[7] << 24; }
     }
+    if (strom_gesamt > p && hz > 0 && kanaele > 0) dauer_ms = (long)((strom_gesamt - p) * 1000 / ((long long)hz * kanaele * 2));
+daten:
     pthread_mutex_lock(&sperre);
     rate = hz; pthread_cond_broadcast(&neu);
     pthread_mutex_unlock(&sperre);
@@ -160,6 +177,13 @@ static void *dekoder_faden(void *x)
 {
     (void)x;
     static unsigned char ein[16384 + MAD_BUFFER_GUARD];
+    if (roh_rate) {                                    /* gespultes WAV: gleich PCM */
+        wav_dekodieren(NULL, 0);
+        pthread_mutex_lock(&sperre);
+        dekoder_ende = 1; pthread_cond_broadcast(&neu);
+        pthread_mutex_unlock(&sperre);
+        return NULL;
+    }
     {   /* Erst schauen: WAV oder MP3? */
         unsigned char k[12];
         long n = 0;
@@ -193,6 +217,8 @@ static void *dekoder_faden(void *x)
             if (MAD_RECOVERABLE(st.error) || st.error == MAD_ERROR_BUFLEN) continue;
             break;
         }
+        if (!dauer_ms && strom_gesamt && fr.header.bitrate)
+            dauer_ms = (long)(strom_gesamt * 8000 / fr.header.bitrate);
         mad_synth_frame(&sy, &fr);
         int n = sy.pcm.length, zwei = sy.pcm.channels == 2;
         pthread_mutex_lock(&sperre);
@@ -229,9 +255,19 @@ static void ton_ausgabe(void *u, Uint8 *aus, int len)
     pcm_lese += da;
     pthread_cond_broadcast(&neu);
     pthread_mutex_unlock(&sperre);
+    gespielt += da;
+    for (long i = 0; i < da; i++) vis_ring[(vis_pos + i) & 2047] = (int16_t)((o[2 * i] + o[2 * i + 1]) / 2);
+    vis_pos += da;
     if (da < n) { memset(o + 2 * da, 0, (n - da) * 4); if (!dekoder_ende) luecken++; }
     int v = laut_jetzt;
     for (long i = 0; i < 2 * da; i++) o[i] = (int16_t)((o[i] * v) >> 7);
+}
+
+static const char *range_kopf(void)
+{
+    static char r[64];
+    if (range_ab > 0) snprintf(r, sizeof r, "Range: bytes=%lld-\r\n", range_ab); else r[0] = 0;
+    return r;
 }
 
 /* http://host[:port]/pfad -> verbundener Socket, Kopfzeilen schon gelesen; -1 bei Fehler.
@@ -261,7 +297,8 @@ static int verbinden(const char *url, int tiefe)
     freeaddrinfo(ai);
     char anfrage[1600];
     int n = snprintf(anfrage, sizeof anfrage,
-                     "GET %s HTTP/1.0\r\nHost: %s\r\nUser-Agent: DaveBox-Radio (Dave OS)\r\nAccept: */*\r\n\r\n", pfad, host);
+                     "GET %s HTTP/1.0\r\nHost: %s\r\nUser-Agent: DaveBox-Radio (Dave OS)\r\nAccept: */*\r\n%s\r\n", pfad, host,
+                     range_kopf());
     if (send(fd, anfrage, n, 0) != n) { close(fd); return -1; }
 
     /* Kopf zeichenweise lesen (danach beginnen die MP3-Daten) */
@@ -284,7 +321,11 @@ static int verbinden(const char *url, int tiefe)
         neu[i] = 0;
         return verbinden(neu, tiefe + 1);
     }
-    if (status != 200) { close(fd); return -1; }
+    if (status != 200 && status != 206) { close(fd); return -1; }
+    range_ok = status == 206;
+    char *cl = strcasestr(kopf, "\nContent-Length:"), *cr = strcasestr(kopf, "\nContent-Range:");
+    strom_gesamt = cl ? atoll(cl + 16) : 0;
+    if (cr && range_ok) { char *st = strchr(cr, '/'); if (st && st[1] != '*') strom_gesamt = atoll(st + 1); }
     return fd;
 }
 
@@ -330,9 +371,138 @@ static int wav_spielen(const char *datei, int laut)
     return 0;
 }
 
+/* ---------------- DOS-Musik (-j): ein Stück mit Zeit, Spulen, Pause und Spektrum ---------------- */
+#include <math.h>
+
+static void status_schreiben(int pausiert)
+{
+    long pos = start_ms + (rate ? (long)(gespielt * 1000 / rate) : 0);
+    FILE *f = fopen("/tmp/davemusik_status.neu", "w");
+    if (!f) return;
+    fprintf(f, "%ld %ld %d\n", pos, dauer_ms, pausiert);
+    fclose(f);
+    rename("/tmp/davemusik_status.neu", "/tmp/davemusik_status");
+}
+
+/* Die letzten 2048 gehörten Samples (mono, int16) für die Visualisierung der Oberfläche;
+   das Spektrum rechnet die Oberfläche wie die Web-Audio-AnalyserNode am PC. still: Nullen. */
+static void vis_schreiben(int still)
+{
+    static int16_t z[2048];
+    unsigned p = vis_pos;
+    for (int i = 0; i < 2048; i++) z[i] = still ? 0 : vis_ring[(p + i) & 2047];
+    FILE *f = fopen("/tmp/davemusik_vis.neu", "w");
+    if (!f) return;
+    fwrite(z, 2, 2048, f);
+    fclose(f);
+    rename("/tmp/davemusik_vis.neu", "/tmp/davemusik_vis");
+}
+
+static int jukebox_spielen(int laut, const char *url, double ab)
+{
+    long long byte = 0;
+    if (ab > 0.5) {                                    /* Spulen: Format und Größe erkunden, dann mit Range holen */
+        range_ab = 0;
+        int f = verbinden(url, 0);
+        if (f < 0) return 3;
+        static unsigned char b[65536];
+        long n = 0;
+        while (n < (long)sizeof b) { long r = recv(f, b + n, sizeof b - n, 0); if (r <= 0) break; n += r; }
+        close(f);
+        long long gesamt = strom_gesamt;
+        if (n >= 12 && !memcmp(b, "RIFF", 4) && !memcmp(b + 8, "WAVE", 4)) {
+            long p = 12; int ch = 2, hz = 44100, gefunden = 0;
+            while (p + 8 <= n) {
+                unsigned long l = b[p + 4] | b[p + 5] << 8 | b[p + 6] << 16 | (unsigned long)b[p + 7] << 24;
+                if (!memcmp(b + p, "data", 4)) { p += 8; gefunden = 1; break; }
+                if (!memcmp(b + p, "fmt ", 4) && p + 16 <= n) { ch = b[p + 10] | b[p + 11] << 8; hz = b[p + 12] | b[p + 13] << 8 | b[p + 14] << 16 | b[p + 15] << 24; }
+                p += 8 + l;
+            }
+            if (gefunden && ch > 0 && hz > 0) {
+                long long bps = (long long)hz * ch * 2;
+                byte = p + (long long)(ab * hz) * ch * 2;
+                dauer_ms = gesamt > p ? (long)((gesamt - p) * 1000 / bps) : 0;
+                roh_rate = hz; roh_kanaele = ch;
+            }
+        } else {
+            struct mad_stream st; struct mad_header h;
+            mad_stream_init(&st); mad_header_init(&h);
+            mad_stream_buffer(&st, b, n);
+            long br = 0;
+            for (int i = 0; i < 200; i++) {
+                if (mad_header_decode(&h, &st) == 0) { br = h.bitrate; break; }
+                if (!MAD_RECOVERABLE(st.error)) break;
+            }
+            mad_stream_finish(&st);
+            if (br > 0) { byte = (long long)(ab * br / 8); if (gesamt) dauer_ms = (long)(gesamt * 8000 / br); }
+        }
+        if (gesamt && byte >= gesamt) return 0;
+        if (byte > 0) start_ms = (long)(ab * 1000);
+    }
+    range_ab = byte;
+    fd = verbinden(url, 0);
+    if (fd < 0) return 3;
+    if (byte > 0 && !range_ok) { roh_rate = 0; start_ms = 0; }   /* Server kann nicht springen: von vorn */
+    if (byte > 0) strom_gesamt = 0;                    /* Dauer steht schon fest */
+    pthread_t tn, td;
+    pthread_create(&tn, NULL, netz_faden, NULL);
+    pthread_create(&td, NULL, dekoder_faden, NULL);
+    int ok = 0;
+    for (int i = 0; i < 150 && !ende; i++) {
+        pthread_mutex_lock(&sperre);
+        int r = rate, fertig = dekoder_ende;
+        long vorrat = pcm_schreib - pcm_lese;
+        pthread_mutex_unlock(&sperre);
+        if (r && (vorrat >= r / 2 || fertig)) { ok = vorrat > 0; break; }
+        if (fertig) break;
+        status_schreiben(0);
+        SDL_Delay(100);
+    }
+    int pausiert = 0;
+    if (ok && ton_oeffnen(rate)) {
+        laut_jetzt = laut;
+        SDL_PauseAudio(0);
+        for (int t = 0; !ende; t++) {
+            SDL_Delay(33);
+            if (pause_umschalten) {
+                pause_umschalten = 0;
+                pausiert = !pausiert;
+                SDL_PauseAudio(pausiert);
+            }
+            pthread_mutex_lock(&sperre);
+            int aus = dekoder_ende && pcm_schreib == pcm_lese;
+            pthread_mutex_unlock(&sperre);
+            if (aus) break;
+            if (t % 3 == 0) status_schreiben(pausiert);
+            vis_schreiben(pausiert);           /* etwa 30-mal pro Sekunde, wie am PC */
+        }
+        SDL_PauseAudio(1);
+    }
+    pthread_mutex_lock(&sperre);
+    strom_stop = 1; pthread_cond_broadcast(&neu);
+    pthread_mutex_unlock(&sperre);
+    shutdown(fd, SHUT_RDWR);
+    pthread_join(tn, NULL);
+    pthread_join(td, NULL);
+    close(fd);
+    vis_schreiben(1);
+    return ok ? 0 : 3;
+}
+
 int main(int argc, char **argv)
 {
     if (argc == 4 && !strcmp(argv[1], "-w")) { signal(SIGTERM, signal_ende); return wav_spielen(argv[2], atoi(argv[3])); }
+    if (argc >= 4 && !strcmp(argv[1], "-j")) {
+        signal(SIGTERM, signal_ende); signal(SIGINT, signal_ende); signal(SIGPIPE, SIG_IGN); signal(SIGUSR1, signal_pause);
+        if (SDL_Init(SDL_INIT_AUDIO) != 0) return 1;
+        mp3 = malloc(MP3_RING);
+        pcm = malloc(PCM_RING * 4);
+        int r = jukebox_spielen(atoi(argv[2]), argv[3], argc > 4 ? atof(argv[4]) : 0);
+        if (ton_rate) SDL_CloseAudio();
+        SDL_Quit();
+        unlink("/tmp/davemusik_status");
+        return r;
+    }
     if (argc < 3) { fprintf(stderr, "Aufruf: davemusik <lautstärke 0-128> <url> [url ...]\n"); return 2; }
     int laut = atoi(argv[1]);
     int protokoll = getenv("DAVEMUSIK_PROTOKOLL") != NULL;
