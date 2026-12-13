@@ -66,6 +66,8 @@ P=$BAU/paket/DaveOS/python               # ohne Leerzeichen im Pfad bauen
 rm -rf $BAU/paket && mkdir -p $P
 cp -a $STAGE$ZIELPFAD/. $P/
 cp -a $DEPS/lib/libffi.so* $DEPS/lib/libssl.so* $DEPS/lib/libcrypto.so* $P/lib/
+# OpenSSL braucht libatomic – die Firmware hat sie nicht (unter Onion lag sie zufällig in dessen lib/)
+cp -L $TC/arm-linux-gnueabihf/libc/lib/libatomic.so.1 $P/lib/
 # Ballast weg: Tests, Lehrmaterial, Bytecode, Header, statische Teile
 L=$P/lib/python3.12
 rm -rf $L/test $L/idlelib $L/tkinter $L/turtledemo $L/ensurepip $L/lib2to3 $L/config-3.12-* \
