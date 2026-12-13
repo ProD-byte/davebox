@@ -358,6 +358,8 @@ static void kachel(int x, int y, int index, int markiert)
     text(f_klein, s->genre, x + KACHEL_W / 2, y + 150, F_GRAU, MITTE);
 }
 
+static int lauf_zeichnen(void);
+
 static void leiste(void)
 {
     int y = HOEHE - 40;
@@ -369,6 +371,8 @@ static void leiste(void)
     text(f_fett, "D", 23, y + 21 - TTF_FontHeight(f_fett) / 2, F_GELB, MITTE);
     text(f_fett, "Dave", 64, y + 21 - TTF_FontHeight(f_fett) / 2, F_SCHWARZ, MITTE);
     text(f_klein, "Select", 108, y + 13, F_GRAU_DUNKEL, LINKS);
+
+    lauf_zeichnen();
 
     /* Taskleiste rechts: WLAN, Akku, Uhr */
     int bx = BREITE - 150;
@@ -625,6 +629,121 @@ static const char *SENDER[][3] = {       /* Kurzname, Adresse 1, Adresse 2 */
     {"rainwave", "http://allrelays.rainwave.cc/chiptune.mp3", "http://relay.rainwave.cc/chiptune.mp3"},
 };
 #define SENDER_ANZAHL 3
+static const char *SENDER_NAME[][2] = {    /* wie RADIO_SENDER in web/radio.js */
+    {"SLAY Radio", "C64-Remixe"}, {"Nectarine", "Demoszene-Radio"}, {"Rainwave Chiptune", "Chiptune & Spielemusik"},
+};
+
+/* Lauftext in der Leiste (wie #radio-lauf am PC): Sender und – wenn er es verrät – das Stück */
+static TTF_Font *f_lauf;
+static pthread_mutex_t lauf_sperre = PTHREAD_MUTEX_INITIALIZER;
+static int lauf_sender = -1;                /* läuft gerade (aus /tmp/davemusik_jetzt) */
+static char lauf_titel[200];                /* vom Server (/api/radio/titel) */
+static char lauf_text_alt[300];
+static SDL_Surface *lauf_bild;
+static Uint32 lauf_start;
+#define LAUF_X 158
+#define LAUF_W 324
+
+static int sender_jetzt(void)
+{
+    char url[300] = "";
+    FILE *f = fopen("/tmp/davemusik_jetzt", "r");
+    if (!f) return -1;
+    if (!fgets(url, sizeof url, f)) url[0] = 0;
+    fclose(f);
+    url[strcspn(url, "\r\n")] = 0;
+    for (int i = 0; i < SENDER_ANZAHL; i++)
+        if (!strcmp(url, SENDER[i][1]) || !strcmp(url, SENDER[i][2])) return i;
+    return -1;
+}
+
+static void *titel_holer(void *x)
+{
+    (void)x;
+    int fuer = -1;
+    time_t zuletzt = 0;
+    while (laeuft) {
+        int k = sender_jetzt();
+        if (k >= 0 && (k != fuer || time(NULL) - zuletzt >= 20)) {
+            char pfad[80], titel[200] = "";
+            snprintf(pfad, sizeof pfad, "/api/radio/titel?sender=%s", SENDER[k][0]);
+            char *t = netz_holen(pfad, NULL, NULL, 10);
+            JWert *a = json_lesen(t);
+            free(t);
+            kopiere(titel, sizeof titel, json_text(a, "titel", ""));
+            json_frei(a);
+            fuer = k; zuletzt = time(NULL);
+            pthread_mutex_lock(&lauf_sperre);
+            kopiere(lauf_titel, sizeof lauf_titel, titel);
+            pthread_mutex_unlock(&lauf_sperre);
+        }
+        pthread_mutex_lock(&lauf_sperre);
+        lauf_sender = k;
+        if (k < 0) lauf_titel[0] = 0;
+        pthread_mutex_unlock(&lauf_sperre);
+        sleep(1);
+    }
+    return NULL;
+}
+
+/* Text mit Bernstein-Leuchten (wie text-shadow am PC) und kleinem Radio vorn -> Fläche */
+static SDL_Surface *lauf_bauen(const char *t)
+{
+    SDL_Color glut = {0xff, 0xaa, 0x28, 0}, hell = {0xff, 0xb5, 0x2e, 0};
+    SDL_Surface *g = TTF_RenderUTF8_Blended(f_lauf, t, glut), *v = TTF_RenderUTF8_Blended(f_lauf, t, hell);
+    if (!g || !v) { if (g) SDL_FreeSurface(g); if (v) SDL_FreeSurface(v); return NULL; }
+    int icon = 22, w = icon + v->w + 4, h = v->h + 4;
+    SDL_Surface *b = SDL_CreateRGBSurface(SDL_SWSURFACE, w, h, 32, 0x00ff0000, 0x0000ff00, 0x000000ff, 0xff000000);
+    SDL_FillRect(b, NULL, SDL_MapRGBA(b->format, 0x10, 0x16, 0x0f, 255));
+    /* Radio: Gehäuse, Lautsprecher, Skala, Antenne */
+    Uint32 bern = SDL_MapRGBA(b->format, 0xff, 0xb5, 0x2e, 255), dunkel = SDL_MapRGBA(b->format, 0x10, 0x16, 0x0f, 255);
+    int my = h / 2;
+    SDL_Rect r = {2, my - 4, 16, 11}; SDL_FillRect(b, &r, bern);
+    r = (SDL_Rect){4, my - 2, 6, 7}; SDL_FillRect(b, &r, dunkel);
+    r = (SDL_Rect){12, my - 2, 4, 2}; SDL_FillRect(b, &r, dunkel);
+    r = (SDL_Rect){12, my + 2, 4, 2}; SDL_FillRect(b, &r, dunkel);
+    for (int i = 0; i < 6; i++) { r = (SDL_Rect){5 + i, my - 5 - i, 1, 1}; SDL_FillRect(b, &r, bern); }
+    SDL_SetAlpha(g, SDL_SRCALPHA, 90);
+    const int d[4][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+    for (int i = 0; i < 4; i++) { r = (SDL_Rect){icon + 2 + d[i][0], 2 + d[i][1], 0, 0}; SDL_BlitSurface(g, NULL, b, &r); }
+    SDL_SetAlpha(v, SDL_SRCALPHA, 255);
+    r = (SDL_Rect){icon + 2, 2, 0, 0}; SDL_BlitSurface(v, NULL, b, &r);
+    SDL_FreeSurface(g); SDL_FreeSurface(v);
+    return b;
+}
+
+/* Feld zeichnen (1 = es läuft etwas) */
+static int lauf_zeichnen(void)
+{
+    char t[300] = "";
+    pthread_mutex_lock(&lauf_sperre);
+    int k = lauf_sender;
+    if (k >= 0)
+        snprintf(t, sizeof t, "%s  ·  %s%s", SENDER_NAME[k][0], lauf_titel[0] ? "♪ " : "",
+                 lauf_titel[0] ? lauf_titel : SENDER_NAME[k][1]);
+    pthread_mutex_unlock(&lauf_sperre);
+    if (k < 0 || !f_lauf) return 0;
+    if (strcmp(t, lauf_text_alt) != 0 || !lauf_bild) {
+        if (lauf_bild) SDL_FreeSurface(lauf_bild);
+        lauf_bild = lauf_bauen(t);
+        kopiere(lauf_text_alt, sizeof lauf_text_alt, t);
+        lauf_start = SDL_GetTicks();
+    }
+    int y = HOEHE - 40 + 7, h = 28;
+    /* eingelassenes Feld wie am PC: oben/links dunkel, unten/rechts hell */
+    rechteck(LAUF_X, y, LAUF_W, h, F_GRAU_DUNKEL, 255);
+    rechteck(LAUF_X + 2, y + 2, LAUF_W - 2, h - 2, F_GRAU_HELL, 255);
+    rechteck(LAUF_X + 2, y + 2, LAUF_W - 4, h - 4, FARBE(0x10160f), 255);
+    if (!lauf_bild) return 1;
+    int innen = LAUF_W - 4, weg = innen + lauf_bild->w;
+    int x = innen - (int)((SDL_GetTicks() - lauf_start) * 45 / 1000) % weg;   /* ~45 Pixel/s, von rechts */
+    SDL_Rect clip = {LAUF_X + 2, y + 2, innen, h - 4};
+    SDL_SetClipRect(leinwand, &clip);
+    SDL_Rect r = {LAUF_X + 2 + x, y + 2 + (h - 4 - lauf_bild->h) / 2, 0, 0};
+    SDL_BlitSurface(lauf_bild, NULL, leinwand, &r);
+    SDL_SetClipRect(leinwand, NULL);
+    return 1;
+}
 
 static void musik_aus(void)
 {
@@ -870,6 +989,7 @@ int main(int argc, char **argv)
     f_fett_gross = schrift(ordner, "DejaVuSans-Bold.ttf", 20);
     f_marker = schrift(ordner, "PermanentMarker.ttf", 26);
     f_titel = schrift(ordner, "PermanentMarker.ttf", 64);
+    f_lauf = schrift(ordner, "DejaVuSansMono-Bold.ttf", 15);
 
     warten_auf_server();
     hintergrund_bauen();
@@ -877,10 +997,11 @@ int main(int argc, char **argv)
     status_holen(NULL);
     srand(time(NULL));
     musik_an();
-    pthread_t lader;
+    pthread_t lader, titel;
+    pthread_create(&titel, NULL, titel_holer, NULL);
     pthread_create(&lader, NULL, cover_lader, NULL);
 
-    Uint32 letzte_minute = 0, letzter_status = 0;
+    Uint32 letzte_minute = 0, letzter_status = 0, letzter_lauf = 0;
     while (laeuft) {
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
@@ -918,12 +1039,18 @@ int main(int argc, char **argv)
                      F_WEISS, MITTE);
             }
             grafik_zeigen();
+            letzter_lauf = SDL_GetTicks();
+        } else if (!info.offen && !menue_offen && !meldung_bis && jetzt - letzter_lauf >= 40) {
+            /* nur der Lauftext bewegt sich: das Feld neu zeichnen (25 Bilder/s) */
+            letzter_lauf = jetzt;
+            if (lauf_zeichnen()) grafik_zeigen();
         }
         SDL_Delay(16);
     }
     laeuft = 0;
     musik_aus();
     pthread_join(lader, NULL);
+    pthread_join(titel, NULL);
     TTF_Quit();
     SDL_Quit();
     return 0;

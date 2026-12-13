@@ -176,6 +176,8 @@ int main(int argc, char **argv)
             continue;
         }
         fprintf(stderr, "Spiele %s\n", url);
+        FILE *jetzt = fopen("/tmp/davemusik_jetzt", "w");   /* für den Lauftext der Oberfläche */
+        if (jetzt) { fprintf(jetzt, "%s\n", url); fclose(jetzt); }
         fehler_folge = 0;
         Mix_VolumeMusic(0);
         Mix_PlayMusic(m, 1);
@@ -184,6 +186,7 @@ int main(int argc, char **argv)
         while (!ende && Mix_PlayingMusic()) SDL_Delay(200);
         if (ende) { Mix_FadeOutMusic(700); SDL_Delay(750); }
         Mix_HaltMusic();
+        unlink("/tmp/davemusik_jetzt");
         Mix_FreeMusic(m);
         close(s.fd);
         SDL_FreeRW(rw);

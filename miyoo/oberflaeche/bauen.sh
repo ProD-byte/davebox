@@ -17,7 +17,7 @@ Z=paket/DaveOS/oberflaeche
 rm -rf paket && mkdir -p $Z/lib $Z/schriften paket/App/DaveBox
 cp daveui start.sh $Z/
 cp ../../web/fonts/PermanentMarker.ttf $Z/schriften/
-cp /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf $Z/schriften/
+cp /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf /usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf $Z/schriften/
 # SDL selbst kommt vom Gerät (/customer/lib, mit Miyoo-Grafiktreiber), der Rest von uns
 for l in libSDL_ttf-2.0.so.0 libfreetype.so.6 libpng16.so.16 libz.so.1; do cp -L $SYS/usr/lib/$l $Z/lib/; done
 chmod +x $Z/daveui $Z/start.sh
