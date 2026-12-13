@@ -13,6 +13,17 @@
    "bild": "https://raw.githubusercontent.com/ProD-byte/davebox/main/eigene/merle.png"
   },
   {
+   "kurz": "merle2",
+   "titel": "Merles Weltraumreise",
+   "jahr": "2026",
+   "art": "spiel",
+   "text": "Teil 2: Wer hat die Saturnringe geklaut? Mit Ballon und Rakete bis zum Mond, Rätselstationen mit Kosmo – Rechnen, Lesen, Puzzle und Ausmalen mit der Maus.",
+   "repo": "ProD-byte/merles-weltraumreise",
+   "datei": "MERLE2.ZIP",
+   "groesse": 9765326,
+   "bild": "https://raw.githubusercontent.com/ProD-byte/davebox/main/eigene/merle2.png"
+  },
+  {
    "kurz": "getting8bit",
    "titel": "Getting 8 Bit",
    "jahr": "2026",
