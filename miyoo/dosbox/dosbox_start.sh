@@ -12,6 +12,10 @@ fi
 # Deshalb läuft DOSBox losgelöst (doppelter Start, Elternprozess wird init; setsid geht nicht,
 # dann fehlt SDL das Terminal für den Bildschirmwechsel). Hier wartet nur eine
 # Schleife, deren "sleep" das Menü gefahrlos treffen darf.
+# Volle Leistung während des Spiels (sonst taktet "ondemand" hin und her und der Ton kratzt)
+GOV=/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor
+ALT=$(cat $GOV 2>/dev/null)
+echo performance > $GOV 2>/dev/null
 cd $HIER
 ( ./dosbox -conf $HIER/dosbox-miyoo.conf -conf "$1" > /mnt/SDCARD/DaveOS/dosbox.log 2>&1 & )
 sleep 1
@@ -19,3 +23,4 @@ D=$(pidof dosbox)
 while [ -n "$D" ] && kill -0 $D 2>/dev/null; do
     sleep 1
 done
+[ -n "$ALT" ] && echo "$ALT" > $GOV 2>/dev/null
