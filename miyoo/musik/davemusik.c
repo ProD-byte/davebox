@@ -48,7 +48,8 @@ static int netz_ende, strom_stop, fd = -1;
 static int16_t *pcm;
 static long pcm_lese, pcm_schreib;
 static int dekoder_ende, rate;
-static volatile int laut_jetzt;            /* 0..128, für Ein-/Ausblenden */
+static volatile int laut_jetzt;
+static long dekoder_vorlauf;               /* schon gelesene Bytes am Anfang von ein[] */            /* 0..128, für Ein-/Ausblenden */
 
 static void warte(void)
 {
@@ -99,14 +100,88 @@ static inline int16_t wandeln(mad_fixed_t s)
     return (int16_t)(s >> (MAD_F_FRACBITS + 1 - 16));
 }
 
+/* WAV-Strom (z. B. CD-Spuren der Jukebox): 16 Bit PCM, Mono oder Stereo, unverändert in den Ton-Ring */
+static void wav_dekodieren(const unsigned char *kopf, long da)
+{
+    int kanaele = 2, hz = 44100;
+    long p = 12;                                       /* nach „RIFF....WAVE“ */
+    unsigned char k[8];
+    unsigned char *anfang = malloc(da);
+    memcpy(anfang, kopf, da);
+    long a_pos = 12, a_len = da;
+    for (;;) {                                         /* Blöcke bis „data“ */
+        for (int i = 0; i < 8; i++) {
+            if (a_pos < a_len) k[i] = anfang[a_pos++];
+            else if (mp3_holen(k + i, 1) != 1) { free(anfang); return; }
+        }
+        p += 8;
+        unsigned long l = k[4] | k[5] << 8 | k[6] << 16 | (unsigned long)k[7] << 24;
+        if (!memcmp(k, "data", 4)) break;
+        unsigned char f[16];
+        for (unsigned long i = 0; i < l; i++) {
+            unsigned char c;
+            if (a_pos < a_len) c = anfang[a_pos++];
+            else if (mp3_holen(&c, 1) != 1) { free(anfang); return; }
+            if (i < 16) f[i] = c;
+        }
+        if (!memcmp(k, "fmt ", 4) && l >= 16) { kanaele = f[2] | f[3] << 8; hz = f[4] | f[5] << 8 | f[6] << 16 | f[7] << 24; }
+    }
+    pthread_mutex_lock(&sperre);
+    rate = hz; pthread_cond_broadcast(&neu);
+    pthread_mutex_unlock(&sperre);
+    unsigned char roh[8192 + 4];
+    long rest = 0;
+    int rahmen = kanaele == 1 ? 2 : 4;
+    while (!ende && !strom_stop) {
+        long n;
+        if (a_pos < a_len) { n = a_len - a_pos; if (n > 8192) n = 8192; memcpy(roh + rest, anfang + a_pos, n); a_pos += n; }
+        else n = mp3_holen(roh + rest, 8192);
+        if (n <= 0) break;
+        n += rest;
+        long f = n / rahmen;
+        pthread_mutex_lock(&sperre);
+        while (!ende && !strom_stop && pcm_schreib - pcm_lese > PCM_RING - f) warte();
+        for (long i = 0; i < f; i++) {
+            long z = ((pcm_schreib + i) % PCM_RING) * 2;
+            const unsigned char *q = roh + i * rahmen;
+            int16_t l = (int16_t)(q[0] | q[1] << 8);
+            pcm[z] = l;
+            pcm[z + 1] = rahmen == 4 ? (int16_t)(q[2] | q[3] << 8) : l;
+        }
+        pcm_schreib += f;
+        pthread_mutex_unlock(&sperre);
+        rest = n - f * rahmen;
+        memmove(roh, roh + f * rahmen, rest);
+    }
+    free(anfang);
+}
+
 static void *dekoder_faden(void *x)
 {
     (void)x;
     static unsigned char ein[16384 + MAD_BUFFER_GUARD];
+    {   /* Erst schauen: WAV oder MP3? */
+        unsigned char k[12];
+        long n = 0;
+        while (n < 12) { long r = mp3_holen(k + n, 12 - n); if (r <= 0) break; n += r; }
+        if (n == 12 && !memcmp(k, "RIFF", 4) && !memcmp(k + 8, "WAVE", 4)) {
+            wav_dekodieren(k, 12);
+            pthread_mutex_lock(&sperre);
+            dekoder_ende = 1; pthread_cond_broadcast(&neu);
+            pthread_mutex_unlock(&sperre);
+            return NULL;
+        }
+        memcpy(ein, k, n);                             /* MP3: die 12 Bytes gehören dazu */
+        long m = mp3_holen(ein + n, 16384 - n);
+        if (m > 0) n += m;
+        if (n <= 0) { pthread_mutex_lock(&sperre); dekoder_ende = 1; pthread_cond_broadcast(&neu); pthread_mutex_unlock(&sperre); return NULL; }
+        dekoder_vorlauf = n;
+    }
     struct mad_stream st; struct mad_frame fr; struct mad_synth sy;
     mad_stream_init(&st); mad_frame_init(&fr); mad_synth_init(&sy);
+    mad_stream_buffer(&st, ein, dekoder_vorlauf);
     while (!ende && !strom_stop) {
-        if (st.buffer == NULL || st.error == MAD_ERROR_BUFLEN) {
+        if (st.error == MAD_ERROR_BUFLEN) {
             size_t rest = 0;
             if (st.next_frame) { rest = st.bufend - st.next_frame; memmove(ein, st.next_frame, rest); }
             long n = mp3_holen(ein + rest, 16384 - rest);

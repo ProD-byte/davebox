@@ -51,6 +51,7 @@ static const char *const UEBERSETZT[][2] = {
     {"Spiele aus dem Internet", "Games from the internet"},
     {"Sehen & Hören", "See & hear"},
     {"Demoszene", "Demoscene"},
+    {"KI-Assistent", "AI assistant"},
     {"DOS-Musik", "DOS music"},
     {"Mit Freunden", "With friends"},
     {"LAN-Party", "LAN party"},
@@ -766,7 +767,8 @@ static const Eintrag menue[] = {
     {NULL, "Nachrichten"},
     {NULL, "Sprechfunk"},
     {NULL, "Freunde schauen zu"},
-    {"Dave Box", "Einstellungen"},
+    {"Dave Box", "KI-Assistent"},
+    {NULL, "Einstellungen"},
     {NULL, "Über"},
     {NULL, "Ausschalten"},
 };
@@ -776,7 +778,7 @@ static int menue_offen, menue_wahl;
 static void menue_zeichnen(void)
 {
     rechteck(0, 0, BREITE, HOEHE - 40, F_NACHT, 120);
-    int w = 270, zh = 25, gruppen = 0;
+    int w = 270, zh = 23, gruppen = 0;
     for (int i = 0; i < MENUE_ANZAHL; i++) gruppen += menue[i].gruppe != NULL;
     int h = MENUE_ANZAHL * zh + gruppen * 20 + 52, x = 8, y = HOEHE - 46 - h;
     rund(x + 4, y + 4, w, h, 8, F_SCHWARZ, 120);
@@ -824,6 +826,13 @@ static Uint32 lauf_start;
 #define LAUF_X 158
 #define LAUF_W 324
 
+/* DOS-Musik (Jukebox, sehen_freunde.c) läuft über denselben Player: Album und Stücke merken */
+#define JB_MAX 512
+static char jb_album[160];
+static char *jb_url[JB_MAX], *jb_name[JB_MAX];
+static int jb_anzahl;
+static char jb_spur[200];
+
 static int sender_jetzt(void)
 {
     char url[300] = "";
@@ -834,7 +843,12 @@ static int sender_jetzt(void)
     url[strcspn(url, "\r\n")] = 0;
     for (int i = 0; i < SENDER_ANZAHL; i++)
         if (!strcmp(url, SENDER[i][1]) || !strcmp(url, SENDER[i][2])) return i;
-    return -1;
+    pthread_mutex_lock(&lauf_sperre);
+    int j = 0;
+    while (j < jb_anzahl && strcmp(url, jb_url[j])) j++;
+    if (url[0] && jb_album[0]) kopiere(jb_spur, sizeof jb_spur, j < jb_anzahl ? jb_name[j] : "");
+    pthread_mutex_unlock(&lauf_sperre);
+    return url[0] && jb_album[0] ? 99 : -1;
 }
 
 static void *titel_holer(void *x)
@@ -844,7 +858,7 @@ static void *titel_holer(void *x)
     time_t zuletzt = 0;
     while (laeuft) {
         int k = sender_jetzt();
-        if (k >= 0 && (k != fuer || time(NULL) - zuletzt >= 20)) {
+        if (k >= 0 && k < SENDER_ANZAHL && (k != fuer || time(NULL) - zuletzt >= 20)) {
             char pfad[80], titel[200] = "";
             snprintf(pfad, sizeof pfad, "/api/radio/titel?sender=%s", SENDER[k][0]);
             char *t = netz_holen(pfad, NULL, NULL, 10);
@@ -898,7 +912,9 @@ static int lauf_zeichnen(void)
     char t[300] = "";
     pthread_mutex_lock(&lauf_sperre);
     int k = lauf_sender;
-    if (k >= 0)
+    if (k == 99)
+        snprintf(t, sizeof t, "%s  ·  ♪ %s%s%s", T("DOS-Musik"), jb_album, jb_spur[0] ? " – " : "", jb_spur);
+    else if (k >= 0)
         snprintf(t, sizeof t, "%s  ·  %s%s", SENDER_NAME[k][0], lauf_titel[0] ? "♪ " : "",
                  lauf_titel[0] ? lauf_titel : SENDER_NAME[k][1]);
     pthread_mutex_unlock(&lauf_sperre);
@@ -938,6 +954,7 @@ static void musik_aus(void)
 static void musik_an(void)
 {
     if (musik_pid > 0) return;
+    jb_album[0] = 0;                                 /* Radio statt DOS-Musik */
     char *t = netz_holen("/api/einstellungen", NULL, NULL, 5);
     JWert *e = json_lesen(t);
     free(t);
@@ -1881,6 +1898,7 @@ static int ersteinrichtung_offen(void)
 /* Dave-Menü → Einstellungen */
 #include "funktionen.c"
 #include "hinzufuegen.c"
+#include "sehen_freunde.c"
 
 static void einstellungen_fenster(void)
 {
@@ -1932,6 +1950,13 @@ static void taste(int t)
             else if (!strcmp(n, "Spiele aus dem Internet")) internet_fenster();
             else if (!strcmp(n, "Ausschalten")) frage(T("Die Dave Box jetzt ausschalten?"), ausschalten);
             else if (!strcmp(n, "Über")) ueber_fenster();
+            else if (!strcmp(n, "Demoszene")) demoszene_fenster();
+            else if (!strcmp(n, "DOS-Musik")) jukebox_fenster();
+            else if (!strcmp(n, "Nachrichten")) nachrichten_fenster();
+            else if (!strcmp(n, "KI-Assistent")) ki_fenster();
+            else if (!strcmp(n, "LAN-Party")) lan_fenster();
+            else if (!strcmp(n, "Sprechfunk")) sprechfunk_fenster();
+            else if (!strcmp(n, "Freunde schauen zu")) zuschauen_fenster();
             else {
                 char m[160];
                 snprintf(m, sizeof m, T("„%s“ kommt in einem der nächsten Schritte."), T(n));

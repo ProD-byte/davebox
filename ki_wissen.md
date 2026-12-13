@@ -265,7 +265,23 @@ beides bekommt der Assistent automatisch dazu.
 - Spiele mit dem DOS-Extender DOS/4GW (z. B. Warcraft II) startet Dave OS auf dem Miyoo über DOS/32A, einen freien
   Ersatz: Mit DOS/4GW war DOSBox dort nur ein Drittel so schnell. „This product uses DOS/32 Advanced DOS Extender technology.“
 - Bekannt: Sound-Blaster-Geräusche kratzen leicht (der Prozessor ist knapp); die Musik ist sauber.
-  Noch nicht auf dem Miyoo: KI installiert für mich, Röhren-Effekt, Maus-Spiele, MIDI-Musik.
+  Noch nicht auf dem Miyoo: KI installiert für mich, Röhren-Effekt, MIDI-Musik, LAN-Party (DOSBox ohne IPX),
+  Sprechfunk (kein Mikrofon), Zuschauen.
+- Pause im DOS-Spiel (Miyoo): Select + Menü oder Select + Y. Darin: Weiterspielen, Handbuch (Seiten blättern mit L/R,
+  A = Lupe), Bildschirmtastatur, Steuerkreuz als Maus oder Pfeiltasten, Nächste CD/Diskette, Spiel beenden.
+- Spiel-Infofenster (Miyoo): ▶ Spielen, Handbuch, „Mehr …“ (Technik, Setup, Umbenennen, Neues Cover, Entfernen),
+  Y = Technik. Oben steht, wann zuletzt gespielt und wie lange insgesamt.
+- Spiel hinzufügen (Miyoo): Dave-Menü → Spiel hinzufügen oder die Kachel „+“. Quellen: Downloads, „Spiele aus dem
+  Internet“ (Freeware, Shareware, Demos, Archive.org-Suche) und der Ordner „Eingang“ auf der SD-Karte (Dateien per
+  Kartenleser dort hineinlegen). Danach schlägt die Box Name, Art und Startprogramm vor, wie am PC.
+- Dave-Menü auf dem Miyoo: Demoszene (berühmte PC-Demos holen und ansehen), DOS-Musik (Soundtracks von zophar.net,
+  Archive.org-Suche, Musik der eigenen Spiele inkl. CD-Spuren, eigene MP3s in DaveOS/daten/musik; der Lauftext
+  zeigt das Album, anhalten über DOS-Musik → Musik anhalten), Nachrichten an Freunde (wenn beide Boxen an sind),
+  KI-Assistent (nur, wenn an der großen Box eine KI eingerichtet oder geteilt ist), Einstellungen (Ton & Musik mit
+  Musik-Lautstärke, Sender und Geräusch-Lautstärke; Sprache; Dein Name; WLAN; Nach Updates suchen;
+  Ersteinrichtung; Neu starten), Über (Version, Spiele, freier Platz, WLAN/IP).
+- Hört ein Spiel auf dem Miyoo gleich nach dem Start auf, erklärt die Box wie am PC, was los war, und bietet
+  „Setup starten“, „Langsamer starten“ oder „Mit Speicher-Trick starten“ an; dazu den letzten DOS-Bildschirm.
 
 ## Wo was liegt
 
