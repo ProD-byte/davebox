@@ -234,6 +234,8 @@ beides bekommt der Assistent automatisch dazu.
   Unten in der Leiste läuft wie am PC der Lauftext mit Sender und gerade gespieltem Stück.
 - Maus-Spiele (z. B. Warcraft II, Dune II, Lemmings): Das Steuerkreuz bewegt den Mauszeiger (erst langsam, nach
   einer Sekunde schneller), A = linke, B = rechte Maustaste. Select + L schaltet zwischen Maus und Pfeiltasten um.
+- Leistung: Während eines Spiels läuft der Miyoo übertaktet mit 1,6 GHz (sonst 1,2 GHz), danach wieder normal.
+  SVGA-Spiele wie Warcraft II lassen jedes zweite Bild aus. Warcraft II ist trotzdem an der Grenze des Geräts.
 - Bekannt: Sound-Blaster-Geräusche kratzen leicht (der Prozessor ist knapp); die Musik ist sauber.
   Noch nicht auf dem Miyoo: KI installiert für mich, Röhren-Effekt, Maus-Spiele, MIDI-Musik.
 

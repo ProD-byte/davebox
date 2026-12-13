@@ -25,7 +25,7 @@ GERAETEDATEIEN = Path(r"D:\Projekte\Miyoo Mini Plus\geraetedateien")
 ONION = GERAETEDATEIEN / "onion-tmp_update"
 
 # Onion-Helfer, die Dave OS (noch) mitbenutzt
-HELFER_BIN = ["keymon", "batmon", "shutdown", "dropbear", "bftpd", "bftpdutmp", "ntpdate", "axp", "read_uuid", "iw"]
+HELFER_BIN = ["keymon", "batmon", "shutdown", "dropbear", "bftpd", "bftpdutmp", "ntpdate", "axp", "read_uuid", "iw", "cpuclock"]
 HELFER_LIB = ["libshmvar.so", "libsqlite3.so", "libsqlite3.so.0", "libcrypt.so.1", "libutil.so.1",
               "libnl-3.so.200", "libnl-genl-3.so.200"]          # libnl: für iw (WLAN-Stromsparen aus)
 HELFER_CONF = ["passwd", "group", "bftpd.conf", "keymap.json"]
