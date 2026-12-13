@@ -77,5 +77,70 @@ t = t.replace(alt, alt + r'''	{
 	}
 ''', 1)
 
+# 4. Mausmodus (Maus-Spiele, DAVEOS_MAUS=1): Steuerkreuz = Mauszeiger, A = links, B = rechts.
+#    Select + L schaltet zwischen Maus und Pfeiltasten um.
+MAUS = r'''
+/* ---- MIYOO_DAVEOS: Maus über das Steuerkreuz ---- */
+#include "mouse.h"
+static int miyoo_maus = -1;                    /* -1 = noch nicht gelesen */
+static int miyoo_hoch, miyoo_runter, miyoo_links, miyoo_rechts;
+static Uint32 miyoo_seit, miyoo_zuletzt;
+static float miyoo_rest_x, miyoo_rest_y;
+
+static bool miyoo_maus_ereignis(SDL_Event *e) {
+	if (miyoo_maus < 0) { const char *v = getenv("DAVEOS_MAUS"); miyoo_maus = v && v[0] == '1'; }
+	if (e->type != SDL_KEYDOWN && e->type != SDL_KEYUP) return false;
+	bool unten = e->type == SDL_KEYDOWN;
+	SDLKey k = e->key.keysym.sym;
+	if (k == SDLK_e && unten && (SDL_GetModState() & KMOD_RCTRL)) {     /* Select + L: umschalten */
+		miyoo_maus = !miyoo_maus;
+		miyoo_hoch = miyoo_runter = miyoo_links = miyoo_rechts = 0;
+		return true;
+	}
+	if (!miyoo_maus) return false;
+	switch (k) {
+	case SDLK_UP: miyoo_hoch = unten; break;
+	case SDLK_DOWN: miyoo_runter = unten; break;
+	case SDLK_LEFT: miyoo_links = unten; break;
+	case SDLK_RIGHT: miyoo_rechts = unten; break;
+	case SDLK_SPACE: if (unten) Mouse_ButtonPressed(0); else Mouse_ButtonReleased(0); return true;   /* A */
+	case SDLK_LCTRL: if (unten) Mouse_ButtonPressed(1); else Mouse_ButtonReleased(1); return true;   /* B */
+	default: return false;
+	}
+	if (unten && !miyoo_seit) miyoo_seit = SDL_GetTicks();
+	return true;
+}
+
+static void miyoo_maus_bewegen(void) {
+	Uint32 jetzt = SDL_GetTicks();
+	Uint32 dt = miyoo_zuletzt ? jetzt - miyoo_zuletzt : 0;
+	miyoo_zuletzt = jetzt;
+	int dx = miyoo_rechts - miyoo_links, dy = miyoo_runter - miyoo_hoch;
+	if (miyoo_maus <= 0 || (!dx && !dy)) { miyoo_seit = 0; miyoo_rest_x = miyoo_rest_y = 0; return; }
+	if (!miyoo_seit) miyoo_seit = jetzt;
+	if (dt > 50) dt = 50;
+	/* erst langsam (fein zielen), nach einer Sekunde schnell: 90 -> 480 Pixel pro Sekunde */
+	float t = (jetzt - miyoo_seit) / 1000.0f; if (t > 1) t = 1;
+	float tempo = 90 + 390 * t * t;
+	miyoo_rest_x += dx * tempo * dt / 1000.0f;
+	miyoo_rest_y += dy * tempo * dt / 1000.0f;
+	int mx = (int)miyoo_rest_x, my = (int)miyoo_rest_y;
+	if (mx || my) {
+		miyoo_rest_x -= mx; miyoo_rest_y -= my;
+		Mouse_CursorMoved((float)mx, (float)my, 0, 0, true);
+	}
+}
+/* ---- Ende Maus ---- */
+'''
+anker = "/* ---- Ende MIYOO_DAVEOS ---- */\n"
+assert anker in t
+t = t.replace(anker, anker + MAUS, 1)
+alt = "\t\tif (tasten[SDLK_RCTRL] && tasten[SDLK_RETURN]) throw(0);   /* MIYOO_DAVEOS: Select + Start */\n"
+assert alt in t
+t = t.replace(alt, alt + "\t\tmiyoo_maus_bewegen();\n", 1)
+alt = "\twhile (SDL_PollEvent(&event)) {\n#if SDL_XORG_FIX\n"
+assert alt in t, "Ereignisschleife nicht gefunden"
+t = t.replace(alt, "\twhile (SDL_PollEvent(&event)) {\n\t\tif (miyoo_maus_ereignis(&event)) continue;   /* MIYOO_DAVEOS */\n#if SDL_XORG_FIX\n", 1)
+
 quelle.write_text(t, encoding="latin-1")
 print("angepasst:", quelle)

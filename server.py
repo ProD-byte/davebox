@@ -414,9 +414,12 @@ class Spielstarter:
                 log = open(DATEN / "dosbox.log", "w", encoding="utf-8", errors="replace")
                 befehl_dosbox = (["sh", dosbox_programm(), str(pfad)] if MIYOO else
                                  [dosbox_programm(), "-noprimaryconf", "-nolocalconf", "-conf", str(pfad)])
-                self.prozess = subprocess.Popen(befehl_dosbox, stdout=log, stderr=subprocess.STDOUT, cwd=str(DATEN))
+                # Miyoo: Maus-Spiele bekommen den Mausmodus von DOSBox (Steuerkreuz = Mauszeiger, A/B = Tasten)
+                umgebung = dict(os.environ, DAVEOS_MAUS="1") if MIYOO and braucht_padmaus(eintrag) else None
+                self.prozess = subprocess.Popen(befehl_dosbox, stdout=log, stderr=subprocess.STDOUT, cwd=str(DATEN),
+                                                env=umgebung)
         self.notausgang.start(self.prozess.pid if self.prozess else None)
-        if braucht_padmaus(eintrag) and not SIMULIERT:
+        if braucht_padmaus(eintrag) and not SIMULIERT and not MIYOO:
             # ScummVM macht das selbst (--joystick); DOSBox bekommt dafuer joysticktype=none
             self.padmaus.start()
             self.laeuft["padmaus"] = True
