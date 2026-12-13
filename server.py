@@ -79,6 +79,9 @@ ENTWICKLUNG = ATTRAPPE and not DESKTOP     # Entwicklungs-PC: Probe-Antworten st
 # echtem DOSBox 0.74-3 (miyoo/dosbox) – Start ueber dessen dosbox_start.sh
 MIYOO = os.environ.get("DAVEBOX_MIYOO") == "1"
 VOLLBILD = not ENTWICKLUNG
+# Netz nur auf dem eigenen Rechner (Entwicklungs-PC). Der Miyoo laeuft zwar als Attrappe, gehoert aber ins
+# Heimnetz: LAN-Party und Spiele holen muessen ihn sehen.
+NUR_LOKAL = ENTWICKLUNG and not MIYOO
 
 # Datenordner: auf dem Pi /home/dave/davebox, am PC der Ordner dev/
 DATEN = Path(os.environ.get("DAVEBOX_DATEN", HIER / "dev" if ATTRAPPE else "/home/dave/davebox"))
@@ -1470,6 +1473,16 @@ def conf_fuer_miyoo(conf):
             z = f"{k}={v}"
         raus.append(z)
     # SVGA-Spiele (z. B. Warcraft II in 640x480): nur jedes zweite Bild zeichnen, das spart
+    # IPX (LAN-Party): erst nach den Laufwerken starten – ganz vorn im Autostart lief "ipxnet" beim echten
+    # Spielstart auf dem Miyoo nicht an (der Server kam nie hoch), direkt vor dem Spiel klappt es
+    ipx = [z for z in raus if z.strip().lower().startswith("ipxnet ")]
+    if ipx:
+        raus = [z for z in raus if z not in ipx]
+        stelle = max((i for i, z in enumerate(raus) if z.strip().lower().startswith("mount ")), default=None)
+        if stelle is not None:
+            raus[stelle + 1:stelle + 1] = ipx
+        else:
+            raus.extend(ipx)
     # dem schwachen Prozessor viel Arbeit fuer das eigentliche Spiel
     klein = conf.lower()
     if "machine=svga" in klein.replace(" ", "") and "frameskip" not in klein:
@@ -1642,7 +1655,7 @@ def startprobe(sid, aufgabe=None):
 
 STARTER = Spielstarter()
 ki_installieren.einrichten(sys.modules[__name__])
-LAN = lan.LanParty(nur_lokal=ENTWICKLUNG)
+LAN = lan.LanParty(nur_lokal=NUR_LOKAL)
 if einstellungen().get("name"):              # eigener Name aus der Ersteinrichtung
     LAN.box_name = einstellungen()["name"]
 FREUNDE = freunde.FreundeNetz(ENTWICKLUNG)
@@ -1770,7 +1783,7 @@ def spiel_schicken(sid, an, ip, box=None):
         raise RuntimeError("Diablo lässt sich noch nicht schicken.")
     if not an or not lan.ip_gueltig(ip or ""):
         raise RuntimeError("Diese Dave Box ist nicht mehr erreichbar – bitte neu suchen.")
-    a = FREIGABE.anbieten(s, FREIGABE_PORT, "127.0.0.1" if ENTWICKLUNG else "0.0.0.0")
+    a = FREIGABE.anbieten(s, FREIGABE_PORT, "127.0.0.1" if NUR_LOKAL else "0.0.0.0")
     GESCHICKT[a["token"]] = {"an": an, "ip": ip, "box": str(box or ip)[:60], "id": sid, "name": s["name"],
                              "zeit": time.time()}
     LAN.anbieten(an, ip, {"t": a["token"], "port": FREIGABE.port, "box": LAN.box_name, "spiel": s["name"],
@@ -2272,7 +2285,7 @@ def lan_eroeffnen(sid):
         raise RuntimeError("Diablo hat seinen eigenen Mehrspieler-Modus (im Spiel unter „Mehrspieler“).")
     STARTER.starte(eintrag, eintrag["start"], lan_rolle={"rolle": "server", "port": lan.IPX_PORT})
     try:
-        holen = FREIGABE.starten(eintrag, FREIGABE_PORT, "127.0.0.1" if ENTWICKLUNG else "0.0.0.0")
+        holen = FREIGABE.starten(eintrag, FREIGABE_PORT, "127.0.0.1" if NUR_LOKAL else "0.0.0.0")
     except Exception as e:
         print("LAN-Freigabe:", e, file=sys.stderr)
         holen = None
