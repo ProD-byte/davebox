@@ -1593,7 +1593,9 @@ def startprobe(sid, aufgabe=None):
     """Neues Spiel einmal unsichtbar ausprobieren. Bricht es ab, probiert die Dave Box bekannte
     Loesungen (langsameres Tempo, Speicher-Trick) gleich selbst aus und behaelt die, die hilft.
     -> {"ok": True, "angepasst": [...]} / {"ok": False, ...Absturz-Bericht} / None (nicht geprueft)"""
-    if SIMULIERT or STARTER.status() or not dosbox_programm():
+    # Miyoo: kein unsichtbarer Probelauf (SDL "dummy" gibt es dort nicht; dosbox_programm() ist das Startskript,
+    # das mit den PC-Angaben DOSBox ohne Spiel-Konfiguration sichtbar startete und nach dem Abbruch haengen liess)
+    if SIMULIERT or MIYOO or STARTER.status() or not dosbox_programm():
         return None
     spiele = lade_spiele()
     s = next((x for x in spiele if x["id"] == sid), None)
