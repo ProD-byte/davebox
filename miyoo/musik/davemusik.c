@@ -11,7 +11,6 @@
  * Erkennen des Formats zurückspulen kann.
  */
 #include <SDL/SDL.h>
-#include <SDL/SDL_mixer.h>
 #include <netdb.h>
 #include <signal.h>
 #include <stdio.h>
@@ -23,104 +22,142 @@
 #include <pthread.h>
 #include <time.h>
 
-#define VORN 65536
+#include <stdint.h>
+#include "mad.h"
+
+/* Ablauf: Netz-Faden -> Ring mit MP3-Daten -> Dekodier-Faden (libmad) -> Ring mit fertigem Ton
+   -> SDL-Tonausgabe. Die Ausgabe nimmt nur fertigen Ton und wartet nie auf WLAN oder Dekoder.
+   Die Ausgabe läuft mit der Abtastrate des Senders (sonst spielt alles zu schnell). */
+
+#define MP3_RING (512 * 1024)              /* ~25 s bei 160 kbit/s */
+#define PCM_RING (48000 * 4)               /* Stereo-Rahmen: ~4 s */
+#define PCM_START (44100 * 3 / 2)          /* 1,5 s fertigen Ton sammeln, dann los */
 
 static volatile int ende;
 static void signal_ende(int s) { (void)s; ende = 1; }
 
-#define RING (512 * 1024)          /* Netzpuffer: bei 128-192 kbit/s gut 20 Sekunden */
-#define VORPUFFER (64 * 1024)      /* so viel erst sammeln, bevor es losgeht (~3-4 s) */
+static pthread_mutex_t sperre = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t neu = PTHREAD_COND_INITIALIZER;
 
-typedef struct {
-    int fd;
-    unsigned char vorn[VORN];   /* die ersten Bytes (zum Zurückspulen) */
-    long vorn_n;                /* wie viele davon belegt sind */
-    long pos;                   /* Leseposition im Strom */
-    /* Ringpuffer: ein eigener Faden liest das Netz, die Tonausgabe wartet nie auf das WLAN */
-    unsigned char *ring;
-    long lese, schreib;         /* fortlaufende Zähler */
-    int netz_ende;
-    pthread_t faden;
-    pthread_mutex_t sperre;
-    pthread_cond_t neu;
-} Strom;
+/* MP3-Ring (vom Netz) */
+static unsigned char *mp3;
+static long mp3_lese, mp3_schreib;
+static int netz_ende, strom_stop, fd = -1;
+
+/* Ton-Ring (int16 Stereo) */
+static int16_t *pcm;
+static long pcm_lese, pcm_schreib;
+static int dekoder_ende, rate;
+static volatile int laut_jetzt;            /* 0..128, für Ein-/Ausblenden */
+
+static void warte(void)
+{
+    struct timespec t; clock_gettime(CLOCK_REALTIME, &t);
+    t.tv_nsec += 200000000; if (t.tv_nsec >= 1000000000) { t.tv_sec++; t.tv_nsec -= 1000000000; }
+    pthread_cond_timedwait(&neu, &sperre, &t);
+}
 
 static void *netz_faden(void *x)
 {
-    Strom *s = x;
+    (void)x;
     unsigned char puf[8192];
-    while (!ende) {
-        pthread_mutex_lock(&s->sperre);
-        while (!ende && s->schreib - s->lese > RING - (long)sizeof puf) {
-            struct timespec t; clock_gettime(CLOCK_REALTIME, &t); t.tv_sec += 1;
-            pthread_cond_timedwait(&s->neu, &s->sperre, &t);
-        }
-        pthread_mutex_unlock(&s->sperre);
-        if (ende) break;
-        long r = recv(s->fd, puf, sizeof puf, 0);
-        pthread_mutex_lock(&s->sperre);
-        if (r <= 0) { s->netz_ende = 1; pthread_cond_broadcast(&s->neu); pthread_mutex_unlock(&s->sperre); break; }
-        for (long i = 0; i < r; i++) s->ring[(s->schreib + i) % RING] = puf[i];
-        s->schreib += r;
-        pthread_cond_broadcast(&s->neu);
-        pthread_mutex_unlock(&s->sperre);
+    for (;;) {
+        pthread_mutex_lock(&sperre);
+        while (!ende && !strom_stop && mp3_schreib - mp3_lese > MP3_RING - (long)sizeof puf) warte();
+        int stop = ende || strom_stop;
+        pthread_mutex_unlock(&sperre);
+        if (stop) break;
+        long r = recv(fd, puf, sizeof puf, 0);
+        pthread_mutex_lock(&sperre);
+        if (r <= 0) { netz_ende = 1; pthread_cond_broadcast(&neu); pthread_mutex_unlock(&sperre); break; }
+        for (long i = 0; i < r; i++) mp3[(mp3_schreib + i) % MP3_RING] = puf[i];
+        mp3_schreib += r;
+        pthread_cond_broadcast(&neu);
+        pthread_mutex_unlock(&sperre);
     }
     return NULL;
 }
 
-static long strom_lesen_roh(Strom *s, void *ziel, long n)
+static long mp3_holen(unsigned char *z, long n)
 {
-    unsigned char *z = ziel;
-    pthread_mutex_lock(&s->sperre);
-    while (!ende && !s->netz_ende && s->schreib == s->lese) {     /* leer: auf das Netz warten */
-        struct timespec t; clock_gettime(CLOCK_REALTIME, &t); t.tv_sec += 1;
-        pthread_cond_timedwait(&s->neu, &s->sperre, &t);
-    }
-    long da = s->schreib - s->lese;
+    pthread_mutex_lock(&sperre);
+    while (!ende && !strom_stop && !netz_ende && mp3_schreib == mp3_lese) warte();
+    long da = mp3_schreib - mp3_lese;
     if (da > n) da = n;
-    for (long i = 0; i < da; i++) z[i] = s->ring[(s->lese + i) % RING];
-    s->lese += da;
-    pthread_cond_broadcast(&s->neu);
-    pthread_mutex_unlock(&s->sperre);
+    for (long i = 0; i < da; i++) z[i] = mp3[(mp3_lese + i) % MP3_RING];
+    mp3_lese += da;
+    pthread_cond_broadcast(&neu);
+    pthread_mutex_unlock(&sperre);
     return da;
 }
 
-static int rw_lesen(SDL_RWops *rw, void *ziel, int groesse, int anzahl)
+static inline int16_t wandeln(mad_fixed_t s)
 {
-    Strom *s = rw->hidden.unknown.data1;
-    long n = (long)groesse * anzahl, fertig = 0;
-    unsigned char *z = ziel;
-    while (fertig < n && !ende) {
-        if (s->pos < s->vorn_n) {                       /* aus dem Anfangspuffer */
-            long k = s->vorn_n - s->pos;
-            if (k > n - fertig) k = n - fertig;
-            memcpy(z + fertig, s->vorn + s->pos, k);
-            s->pos += k; fertig += k;
-            continue;
+    s += 1L << (MAD_F_FRACBITS - 16);                          /* runden */
+    if (s >= MAD_F_ONE) s = MAD_F_ONE - 1;
+    else if (s < -MAD_F_ONE) s = -MAD_F_ONE;
+    return (int16_t)(s >> (MAD_F_FRACBITS + 1 - 16));
+}
+
+static void *dekoder_faden(void *x)
+{
+    (void)x;
+    static unsigned char ein[16384 + MAD_BUFFER_GUARD];
+    struct mad_stream st; struct mad_frame fr; struct mad_synth sy;
+    mad_stream_init(&st); mad_frame_init(&fr); mad_synth_init(&sy);
+    while (!ende && !strom_stop) {
+        if (st.buffer == NULL || st.error == MAD_ERROR_BUFLEN) {
+            size_t rest = 0;
+            if (st.next_frame) { rest = st.bufend - st.next_frame; memmove(ein, st.next_frame, rest); }
+            long n = mp3_holen(ein + rest, 16384 - rest);
+            if (n <= 0) break;
+            mad_stream_buffer(&st, ein, rest + n);
+            st.error = MAD_ERROR_NONE;
         }
-        long r = strom_lesen_roh(s, z + fertig, n - fertig);
-        if (r <= 0) break;
-        if (s->vorn_n < VORN && s->pos == s->vorn_n) {  /* noch im Anfang: merken */
-            long k = r < VORN - s->vorn_n ? r : VORN - s->vorn_n;
-            memcpy(s->vorn + s->vorn_n, z + fertig, k);
-            s->vorn_n += k;
+        if (mad_frame_decode(&fr, &st)) {
+            if (MAD_RECOVERABLE(st.error) || st.error == MAD_ERROR_BUFLEN) continue;
+            break;
         }
-        s->pos += r; fertig += r;
+        mad_synth_frame(&sy, &fr);
+        int n = sy.pcm.length, zwei = sy.pcm.channels == 2;
+        pthread_mutex_lock(&sperre);
+        if (!rate) { rate = sy.pcm.samplerate; pthread_cond_broadcast(&neu); }
+        while (!ende && !strom_stop && pcm_schreib - pcm_lese > PCM_RING - n) warte();
+        for (int i = 0; i < n; i++) {
+            long k = ((pcm_schreib + i) % PCM_RING) * 2;
+            pcm[k] = wandeln(sy.pcm.samples[0][i]);
+            pcm[k + 1] = wandeln(sy.pcm.samples[zwei ? 1 : 0][i]);
+        }
+        pcm_schreib += n;
+        pthread_mutex_unlock(&sperre);
     }
-    return groesse ? (int)(fertig / groesse) : 0;
+    mad_synth_finish(&sy); mad_frame_finish(&fr); mad_stream_finish(&st);
+    pthread_mutex_lock(&sperre);
+    dekoder_ende = 1; pthread_cond_broadcast(&neu);
+    pthread_mutex_unlock(&sperre);
+    return NULL;
 }
 
-static int rw_spulen(SDL_RWops *rw, int versatz, int woher)
+static long luecken;                        /* wie oft die Ausgabe leer lief (Protokoll) */
+static void ton_ausgabe(void *u, Uint8 *aus, int len)
 {
-    Strom *s = rw->hidden.unknown.data1;
-    long ziel = woher == RW_SEEK_SET ? versatz : woher == RW_SEEK_CUR ? s->pos + versatz : -1;
-    if (ziel < 0 || ziel > s->vorn_n || (ziel < s->pos && s->pos > s->vorn_n)) return -1;
-    s->pos = ziel;
-    return (int)ziel;
+    (void)u;
+    int16_t *o = (int16_t *)aus;
+    long n = len / 4, da;
+    pthread_mutex_lock(&sperre);
+    da = pcm_schreib - pcm_lese;
+    if (da > n) da = n;
+    for (long i = 0; i < da; i++) {
+        long k = ((pcm_lese + i) % PCM_RING) * 2;
+        o[2 * i] = pcm[k]; o[2 * i + 1] = pcm[k + 1];
+    }
+    pcm_lese += da;
+    pthread_cond_broadcast(&neu);
+    pthread_mutex_unlock(&sperre);
+    if (da < n) { memset(o + 2 * da, 0, (n - da) * 4); if (!dekoder_ende) luecken++; }
+    int v = laut_jetzt;
+    for (long i = 0; i < 2 * da; i++) o[i] = (int16_t)((o[i] * v) >> 7);
 }
-
-static int rw_schreiben(SDL_RWops *rw, const void *q, int g, int a) { (void)rw; (void)q; (void)g; (void)a; return -1; }
-static int rw_schliessen(SDL_RWops *rw) { (void)rw; return 0; }   /* der Socket gehört main() */
 
 /* http://host[:port]/pfad -> verbundener Socket, Kopfzeilen schon gelesen; -1 bei Fehler.
    Folgt einer Weiterleitung auf eine andere http-Adresse. */
@@ -176,96 +213,96 @@ static int verbinden(const char *url, int tiefe)
     return fd;
 }
 
-/* Bis zum ersten MP3-Rahmenanfang vorlesen (sonst erkennt SDL_mixer das Format nicht) */
-static int bis_rahmen(Strom *s)
+static int ton_rate;                        /* mit welcher Rate SDL gerade offen ist */
+static int ton_oeffnen(int r)
 {
-    unsigned char a = 0, b;
-    for (long i = 0; i < 200000 && !ende; i++) {
-        if (recv(s->fd, &b, 1, 0) != 1) return 0;
-        if (a == 0xFF && (b & 0xE0) == 0xE0) { s->vorn[0] = a; s->vorn[1] = b; s->vorn_n = 2; return 1; }
-        a = b;
-    }
-    return 0;
+    if (ton_rate == r) return 1;
+    if (ton_rate) SDL_CloseAudio();
+    SDL_AudioSpec w = {0};
+    w.freq = r; w.format = AUDIO_S16SYS; w.channels = 2; w.samples = 2048; w.callback = ton_ausgabe;
+    if (SDL_OpenAudio(&w, NULL) != 0) { fprintf(stderr, "Ton: %s\n", SDL_GetError()); ton_rate = 0; return 0; }
+    ton_rate = r;
+    return 1;
 }
 
 int main(int argc, char **argv)
 {
     if (argc < 3) { fprintf(stderr, "Aufruf: davemusik <lautstärke 0-128> <url> [url ...]\n"); return 2; }
     int laut = atoi(argv[1]);
+    int protokoll = getenv("DAVEMUSIK_PROTOKOLL") != NULL;
     signal(SIGTERM, signal_ende);
     signal(SIGINT, signal_ende);
     signal(SIGPIPE, SIG_IGN);
     if (SDL_Init(SDL_INIT_AUDIO) != 0) { fprintf(stderr, "SDL: %s\n", SDL_GetError()); return 1; }
-    if (Mix_OpenAudio(48000, AUDIO_S16SYS, 2, 4096)   /* wie der Tonchip (mi_ao), sonst läuft alles zu schnell */ != 0) { fprintf(stderr, "Mixer: %s\n", Mix_GetError()); return 1; }
+    mp3 = malloc(MP3_RING);
+    pcm = malloc(PCM_RING * 4);
 
     int nr = 0, fehler_folge = 0;
-    static Strom s;
     while (!ende) {
         const char *url = argv[2 + nr % (argc - 2)];
         nr++;
-        unsigned char *ring_alt = s.ring;
-        memset(&s, 0, sizeof s);
-        s.ring = ring_alt;
-        s.fd = verbinden(url, 0);
-        if (s.fd < 0 || !bis_rahmen(&s)) {
+        fd = verbinden(url, 0);
+        if (fd < 0) {
             fprintf(stderr, "Sender geht nicht: %s\n", url);
-            if (s.fd >= 0) close(s.fd);
-            if (++fehler_folge % (argc - 2) == 0)          /* alle durch: etwas warten */
+            if (++fehler_folge % (argc - 2) == 0)
                 for (int i = 0; i < 30 && !ende; i++) sleep(1);
             continue;
         }
-        /* Netz-Faden starten und erst etwas Vorrat sammeln */
-        if (!s.ring) s.ring = malloc(RING);
-        pthread_mutex_init(&s.sperre, NULL);
-        pthread_cond_init(&s.neu, NULL);
-        pthread_create(&s.faden, NULL, netz_faden, &s);
-        for (int i = 0; i < 100 && !ende; i++) {             /* höchstens 10 s */
-            pthread_mutex_lock(&s.sperre);
-            int genug = s.schreib >= VORPUFFER || s.netz_ende;
-            pthread_mutex_unlock(&s.sperre);
-            if (genug) break;
+        mp3_lese = mp3_schreib = pcm_lese = pcm_schreib = 0;
+        netz_ende = strom_stop = dekoder_ende = rate = 0;
+        luecken = 0;
+        pthread_t tn, td;
+        pthread_create(&tn, NULL, netz_faden, NULL);
+        pthread_create(&td, NULL, dekoder_faden, NULL);
+
+        /* Vorrat sammeln (höchstens 10 s) */
+        int ok = 0;
+        for (int i = 0; i < 100 && !ende; i++) {
+            pthread_mutex_lock(&sperre);
+            int r = rate, fertig = dekoder_ende;
+            long vorrat = pcm_schreib - pcm_lese;
+            pthread_mutex_unlock(&sperre);
+            if (fertig) break;
+            if (r && vorrat >= r * 3 / 2) { ok = 1; break; }
             SDL_Delay(100);
         }
-        SDL_RWops *rw = SDL_AllocRW();
-        rw->read = rw_lesen; rw->seek = rw_spulen; rw->write = rw_schreiben; rw->close = rw_schliessen;
-        rw->hidden.unknown.data1 = &s;
-        Mix_Music *m = Mix_LoadMUS_RW(rw);
-        if (!m) {
-            fprintf(stderr, "Format: %s (%s)\n", Mix_GetError(), url);
-            shutdown(s.fd, SHUT_RDWR); pthread_join(s.faden, NULL);
-            close(s.fd); SDL_FreeRW(rw);
-            continue;
-        }
-        fprintf(stderr, "Spiele %s\n", url);
-        FILE *jetzt = fopen("/tmp/davemusik_jetzt", "w");   /* für den Lauftext der Oberfläche */
-        if (jetzt) { fprintf(jetzt, "%s\n", url); fclose(jetzt); }
-        fehler_folge = 0;
-        Mix_VolumeMusic(0);
-        Mix_PlayMusic(m, 1);
-        for (int v = 0; v <= laut && !ende; v += 4) { Mix_VolumeMusic(v); SDL_Delay(60); }  /* einblenden */
-        Mix_VolumeMusic(laut);
-        for (int t = 0; !ende && Mix_PlayingMusic(); t++) {
-            SDL_Delay(200);
-            if (getenv("DAVEMUSIK_PROTOKOLL") && t % 10 == 0) {
-                pthread_mutex_lock(&s.sperre);
-                fprintf(stderr, "Puffer %ld KB, gelesen %ld KB, empfangen %ld KB\n",
-                        (s.schreib - s.lese) / 1024, s.lese / 1024, s.schreib / 1024);
-                pthread_mutex_unlock(&s.sperre);
+        if (ok && ton_oeffnen(rate)) {
+            fprintf(stderr, "Spiele %s (%d Hz)\n", url, rate);
+            FILE *jetzt = fopen("/tmp/davemusik_jetzt", "w");   /* für den Lauftext der Oberfläche */
+            if (jetzt) { fprintf(jetzt, "%s\n", url); fclose(jetzt); }
+            fehler_folge = 0;
+            laut_jetzt = 0;
+            SDL_PauseAudio(0);
+            for (int v = 0; v <= laut && !ende; v += 4) { laut_jetzt = v; SDL_Delay(60); }   /* einblenden */
+            laut_jetzt = laut;
+            for (int t = 0; !ende; t++) {
+                SDL_Delay(200);
+                pthread_mutex_lock(&sperre);
+                int aus = dekoder_ende && pcm_schreib == pcm_lese;
+                long vorrat = pcm_schreib - pcm_lese, roh = mp3_schreib - mp3_lese;
+                pthread_mutex_unlock(&sperre);
+                if (aus) break;
+                if (protokoll && t % 10 == 0)
+                    fprintf(stderr, "Vorrat: %ld ms Ton, %ld KB MP3, Lücken %ld\n", vorrat * 1000 / rate, roh / 1024, luecken);
             }
-        }
-        if (ende) { Mix_FadeOutMusic(700); SDL_Delay(750); }
-        Mix_HaltMusic();
-        unlink("/tmp/davemusik_jetzt");
-        Mix_FreeMusic(m);
-        shutdown(s.fd, SHUT_RDWR);
-        pthread_mutex_lock(&s.sperre); pthread_cond_broadcast(&s.neu); s.lese = s.schreib; pthread_mutex_unlock(&s.sperre);
-        pthread_join(s.faden, NULL);
-        close(s.fd);
-        SDL_FreeRW(rw);
-        nr--;                                               /* abgebrochen: denselben Sender noch einmal */
+            if (ende) { for (int v = laut_jetzt; v > 0; v -= 6) { laut_jetzt = v; SDL_Delay(25); } }  /* ausblenden */
+            laut_jetzt = 0;
+            SDL_PauseAudio(1);
+            unlink("/tmp/davemusik_jetzt");
+        } else
+            fprintf(stderr, "Format/Vorrat: %s\n", url);
+
+        pthread_mutex_lock(&sperre);
+        strom_stop = 1; pthread_cond_broadcast(&neu);
+        pthread_mutex_unlock(&sperre);
+        shutdown(fd, SHUT_RDWR);
+        pthread_join(tn, NULL);
+        pthread_join(td, NULL);
+        close(fd); fd = -1;
+        if (ok) nr--;                                        /* abgebrochen: denselben Sender noch einmal */
         if (!ende) SDL_Delay(2000);
     }
-    Mix_CloseAudio();
+    if (ton_rate) SDL_CloseAudio();
     SDL_Quit();
     return 0;
 }
