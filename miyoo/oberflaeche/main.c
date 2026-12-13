@@ -330,12 +330,41 @@ static void *cover_lader(void *x)
 static int wlan_da, wlan_signal;
 static char version[32] = "";
 
+/* Absturz-Bericht des Servers (ein Spiel hat gleich nach dem Start aufgehört): wird nur einmal
+   geliefert – wer auch immer gerade den Status holt, legt ihn hier ab (funktionen.c zeigt ihn). */
+typedef struct {
+    int da;
+    char id[64], name[160], grund[400], rat[400], loesung[32], schirm[2200];
+} Absturz;
+static Absturz absturz;
+static pthread_mutex_t absturz_sperre = PTHREAD_MUTEX_INITIALIZER;
+static double frei_bytes;
+
 static void status_holen(int *spiel_laeuft)
 {
     char *t = netz_holen("/api/status", NULL, NULL, 5);
     JWert *s = json_lesen(t);
     free(t);
     if (!s) return;
+    frei_bytes = json_zahl(s, "frei", 0);
+    JWert *ab = json_feld(s, "absturz");
+    if (ab && ab->typ == J_OBJEKT) {
+        pthread_mutex_lock(&absturz_sperre);
+        absturz.da = 1;
+        kopiere(absturz.id, sizeof absturz.id, json_text(ab, "id", ""));
+        kopiere(absturz.name, sizeof absturz.name, json_text(ab, "name", ""));
+        kopiere(absturz.grund, sizeof absturz.grund, json_text(ab, "grund", ""));
+        kopiere(absturz.rat, sizeof absturz.rat, json_text(ab, "rat", ""));
+        kopiere(absturz.loesung, sizeof absturz.loesung, json_text(ab, "loesung", ""));
+        absturz.schirm[0] = 0;
+        JWert *z = json_feld(ab, "bildschirm");
+        for (JWert *x = z ? z->kind : NULL; x; x = x->naechstes)
+            if (x->typ == J_TEXT && strlen(absturz.schirm) + strlen(x->text) + 2 < sizeof absturz.schirm) {
+                strcat(absturz.schirm, x->text);
+                strcat(absturz.schirm, "\n");
+            }
+        pthread_mutex_unlock(&absturz_sperre);
+    }
     JWert *w = json_feld(s, "wlan");
     wlan_da = w && json_wahr(w, "an");
     wlan_signal = w ? (int)json_zahl(w, "signal", 0) : 0;
@@ -1305,6 +1334,7 @@ static void cd_probe(const char *id)
     }
 }
 
+static void absturz_zeigen(void);
 static void spiel_starten_modus(const char *id, const char *modus)
 {
     char json[200], idj[100];
@@ -1346,15 +1376,17 @@ static void spiel_starten_modus(const char *id, const char *modus)
     for (int i = 0; i < 20 && !spiel; i++) { status_holen(&spiel); if (!spiel) usleep(100000); }
     if (!spiel) {
         if (mit_cd) { schreibtisch(); cd_animation(name, cover, 0); }
-        melde(T("Das Spiel ist gleich wieder beendet worden."));
         if (cover) SDL_FreeSurface(cover);
         musik_an();
         im_spiel = 0;
+        absturz_zeigen();
+        if (!absturz.da) melde(T("Das Spiel ist gleich wieder beendet worden."));
         return;
     }
     spiel_abwarten();
     if (mit_cd) { schreibtisch(); cd_animation(name, cover, 0); neu_zeichnen = 1; }
     if (cover) SDL_FreeSurface(cover);
+    absturz_zeigen();
 }
 static void spiel_starten(const char *id) { spiel_starten_modus(id, NULL); }
 
@@ -1856,15 +1888,19 @@ static void einstellungen_fenster(void)
     for (;;) {
         char name_z[80];
         snprintf(name_z, sizeof name_z, "%s", mein_name[0] ? mein_name : "—");
-        const char *e[] = {T("Ton & Musik"), T("Sprache"), T("Dein Name"), "WLAN", T("Ersteinrichtung wiederholen")};
-        const char *r[] = {NULL, englisch ? "English" : "Deutsch", name_z, NULL, NULL};
-        wahl = auswahl(T("Einstellungen"), NULL, e, r, 5, wahl);
+        const char *e[] = {T("Ton & Musik"), T("Sprache"), T("Dein Name"), "WLAN", T("Nach Updates suchen"),
+                           T("Ersteinrichtung wiederholen"), T("Neu starten")};
+        const char *r[] = {NULL, englisch ? "English" : "Deutsch", name_z, NULL, version[0] ? version : NULL, NULL, NULL};
+        wahl = auswahl(T("Einstellungen"), NULL, e, r, 7, wahl);
         if (wahl < 0) return;
         if (wahl == 0) ton_fenster();
         else if (wahl == 1) sprache_waehlen(T("Sprache"));
         else if (wahl == 2) name_eingeben();
         else if (wahl == 3) wlan_einrichten(0);
-        else ersteinrichtung();
+        else if (wahl == 4) updates_fenster();
+        else if (wahl == 5) ersteinrichtung();
+        else { const char *jn[] = {T("Nein"), T("Ja, neu starten")};
+               if (auswahl(T("Neu starten"), T("Die Dave Box jetzt neu starten?"), jn, NULL, 2, 0) == 1) { neustart(); return; } }
     }
 }
 
@@ -1895,14 +1931,8 @@ static void taste(int t)
             else if (!strcmp(n, "Spiel hinzufügen")) spiel_hinzufuegen_fenster();
             else if (!strcmp(n, "Spiele aus dem Internet")) internet_fenster();
             else if (!strcmp(n, "Ausschalten")) frage(T("Die Dave Box jetzt ausschalten?"), ausschalten);
-            else if (!strcmp(n, "Über")) {
-                char m[96];
-                char m2[96];
-                if (mein_name[0]) snprintf(m2, sizeof m2, T("Hallo, %s! · Dave Box %s · Dave OS für Miyoo Mini Plus"), mein_name, version[0] ? version : T("(Version unbekannt)"));
-                else snprintf(m2, sizeof m2, T("Dave Box %s · Dave OS für Miyoo Mini Plus"), version[0] ? version : T("(Version unbekannt)"));
-                kopiere(m, sizeof m, m2);
-                melde(m);
-            } else {
+            else if (!strcmp(n, "Über")) ueber_fenster();
+            else {
                 char m[160];
                 snprintf(m, sizeof m, T("„%s“ kommt in einem der nächsten Schritte."), T(n));
                 melde(m);

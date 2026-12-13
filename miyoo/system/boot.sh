@@ -85,6 +85,12 @@ keymon >/dev/null 2>&1 &
 # außer bei „Ausschalten“ (oder der Power-Taste: keymon legt dann .offOrder an).
 while true; do
     sh $DAVEOS/oberflaeche/start.sh >>$LOG 2>&1
+    if [ -f /tmp/daveos_neustart ]; then          # Einstellungen → „Neu starten“
+        date +%s > $DAVEOS/daten/uhrzeit.txt
+        sync
+        reboot
+        sleep 30
+    fi
     if [ -f /tmp/daveos_aus ] || [ -f /tmp/.offOrder ]; then
         date +%s > $DAVEOS/daten/uhrzeit.txt
         sync

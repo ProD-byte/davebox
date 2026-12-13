@@ -6482,6 +6482,11 @@ try:
     VERSION_JETZT = (_version() or {}).get("commit") if UPDATES.ist_klon() else None
 except Exception:
     VERSION_JETZT = None
+if MIYOO and not VERSION_JETZT:          # Miyoo: kein Git – Stand aus VERSION.txt („2026.12.13+6579088“, vom Kartenbau)
+    try:
+        VERSION_JETZT = (HIER / "VERSION.txt").read_text(encoding="utf-8").strip() or None
+    except OSError:
+        pass
 SERVER_START = time.time()
 LAN.version = VERSION_JETZT
 AUTO_RUHE = 5 * 60                       # so lange niemand an der Box: dann darf das Update kommen

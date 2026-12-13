@@ -512,3 +512,93 @@ static void ton_fenster(void)
         if (wahl <= 2) { musik_aus(); musik_an(); }
     }
 }
+
+static JWert *senden_mit_fehler_kurz(const char *pfad, const char *json, const char *titel)
+{
+    int st;
+    char *t = netz_senden(pfad, json, &st, 30);
+    JWert *a = json_lesen(t);
+    free(t);
+    const char *f = json_text(a, "fehler", NULL);
+    if (st != 200 || f || !a) { hinweis(titel, f ? f : T("Das hat nicht geklappt."), "OK"); json_frei(a); return NULL; }
+    return a;
+}
+
+/* --- Absturz-Hilfe (wie absturzFenster am PC) ------------------------------------------ */
+static void spiel_laeuft_abwarten(void)
+{
+    im_spiel = 1;
+    musik_aus();
+    int spiel = 0;
+    for (int i = 0; i < 30 && !spiel; i++) { status_holen(&spiel); if (!spiel) usleep(200000); }
+    if (spiel) spiel_abwarten();
+    else { musik_an(); im_spiel = 0; }
+}
+
+static void absturz_zeigen(void)
+{
+    for (int versuch = 0; versuch < 3 && !absturz.da; versuch++) { usleep(400000); status_holen(NULL); }
+    pthread_mutex_lock(&absturz_sperre);
+    if (!absturz.da) { pthread_mutex_unlock(&absturz_sperre); return; }
+    Absturz a = absturz;
+    absturz.da = 0;
+    pthread_mutex_unlock(&absturz_sperre);
+    char frage_t[900], titel[220];
+    snprintf(frage_t, sizeof frage_t, "%s %s", a.grund, a.rat);
+    snprintf(titel, sizeof titel, T("„%s“ hat sofort aufgehört"), a.name);
+    const char *loes = !strcmp(a.loesung, "setup") ? T("Setup starten") : !strcmp(a.loesung, "langsamer") ? T("Langsamer starten") :
+                       !strcmp(a.loesung, "loadfix") ? T("Mit Speicher-Trick starten") : NULL;
+    for (;;) {
+        const char *e[4];
+        int was[4], n = 0;
+        if (loes) { e[n] = loes; was[n++] = 0; }
+        e[n] = T("Nochmal starten"); was[n++] = 1;
+        if (a.schirm[0]) { e[n] = T("DOS-Bildschirm ansehen"); was[n++] = 2; }
+        e[n] = T("Schließen"); was[n++] = 3;
+        int w = auswahl(titel, frage_t, e, NULL, n, 0);
+        if (w < 0 || was[w] == 3) return;
+        if (was[w] == 2) { text_lesen_fenster(T("Das stand zuletzt auf dem DOS-Bildschirm"), a.schirm); continue; }
+        if (was[w] == 1) { spiel_starten(a.id); return; }
+        if (!strcmp(a.loesung, "setup")) { spiel_starten_modus(a.id, "setup"); return; }
+        char idj[100], json[200];
+        netz_json_text(idj, sizeof idj, a.id);
+        snprintf(json, sizeof json, "{\"id\": %s, \"loesung\": \"%s\"}", idj, a.loesung);
+        JWert *r = senden_mit_fehler_kurz("/api/hilfe", json, a.name);
+        if (!r) return;
+        json_frei(r);
+        spiel_laeuft_abwarten();
+        absturz_zeigen();
+        return;
+    }
+}
+
+/* --- Über, Neustart, Updates ------------------------------------------------------------- */
+static void ueber_fenster(void)
+{
+    char t[1000], gruss[120] = "", ip[64] = "";
+    FILE *p = popen("ip -4 addr show wlan0 2>/dev/null | awk '/inet /{print $2}' | cut -d/ -f1", "r");
+    if (p) { if (fgets(ip, sizeof ip, p)) ip[strcspn(ip, "\n")] = 0; pclose(p); }
+    status_holen(NULL);
+    if (mein_name[0]) snprintf(gruss, sizeof gruss, T("Hallo, %s!\n\n"), mein_name);
+    snprintf(t, sizeof t, T("%sDave Box %s · Dave OS für Miyoo Mini Plus\n\n%d Spiele · %.1f GB frei auf der SD-Karte\n"
+                            "WLAN: %s%s%s\n\nDie Dave Box ist freie Software (GPL-3.0). Spiele laufen mit DOSBox, "
+                            "ScummVM, DevilutionX und EDuke32."),
+             gruss, version[0] ? version : T("(Version unbekannt)"), anzahl_spiele, frei_bytes / 1e9,
+             wlan_da ? T("verbunden") : T("aus"), ip[0] ? " · IP " : "", ip);
+    hinweis(T("Über"), t, "OK");
+}
+
+static void neustart(void)
+{
+    FILE *f = fopen("/tmp/daveos_neustart", "w"); if (f) fclose(f);
+    laeuft = 0;
+}
+
+static void updates_fenster(void)
+{
+    char t[600];
+    snprintf(t, sizeof t, T("Installiert: Dave Box %s.\n\nDave OS für den Miyoo ist noch nicht veröffentlicht. Bis dahin kommt "
+                            "jede neue Fassung mit einer frisch gebauten SD-Karte bzw. direkt vom PC."),
+             version[0] ? version : T("(Version unbekannt)"));
+    hinweis(T("Updates"), t, "OK");
+}

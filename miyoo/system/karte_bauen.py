@@ -85,6 +85,13 @@ def plan(ziel):
             ordner(e, d / "davebox" / e.name, weg={"__pycache__"})
         elif e.suffix not in (".pyc", ".log"):
             p.append((e, d / "davebox" / e.name, False))
+    # Stand fürs „Über“-Fenster (der Miyoo hat kein Git): „2026.12.13+6579088“
+    import subprocess, time
+    commit = subprocess.run(["git", "-C", str(DAVEBOX), "log", "-1", "--format=%h"], capture_output=True,
+                            text=True).stdout.strip() or "unbekannt"
+    stand = Path(r"D:\Projekte\_temp\davebox-miyoo-VERSION.txt")
+    stand.write_text(f"{time.strftime('%Y.%m.%d')}+{commit}\n", encoding="utf-8")
+    p.append((stand, d / "davebox" / "VERSION.txt", False))
     for n in DATEN_MIT:
         q = DAVEBOX / "dev" / n
         if q.is_dir():
