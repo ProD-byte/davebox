@@ -234,8 +234,18 @@ beides bekommt der Assistent automatisch dazu.
   Unten in der Leiste läuft wie am PC der Lauftext mit Sender und gerade gespieltem Stück.
 - Maus-Spiele (z. B. Warcraft II, Dune II, Lemmings): Das Steuerkreuz bewegt den Mauszeiger (erst langsam, nach
   einer Sekunde schneller), A = linke, B = rechte Maustaste. Select + L schaltet zwischen Maus und Pfeiltasten um.
-- CD-Spiele (Miyoo): Vor dem Start fährt ein beiges 90er-CD-Laufwerk die Schublade aus, die CD mit dem Cover
-  wird hineingelegt, die Schublade fährt zu (mit echten Laufwerksgeräuschen); nach dem Spiel wird sie ausgeworfen.
+- CD-Spiele (auf allen Dave Boxen gleich: PC, Pi und Miyoo): Vor dem Start fährt ein beiges 90er-CD-Laufwerk die
+  Schublade aus, die CD mit dem Cover wird hineingelegt, die Schublade fährt zu (mit echten Laufwerksgeräuschen);
+  nach dem Spiel wird sie ausgeworfen. Auch beim CD-Wechsel im Spiel.
+- Ersteinrichtung: Man meldet sich mit seinem eigenen Namen an (Schritt „Name“, nach der Sprache). So begrüßt einen
+  die Box, und so sehen einen Freunde im Netz (LAN-Party, Nachrichten). Ändern: Einstellungen → Dein Name
+  (Miyoo) bzw. Ersteinrichtung wiederholen.
+- Miyoo-Ersteinrichtung: Sprache (Deutsch/English) → Name (Bildschirmtastatur: Steuerkreuz, A tippt, B löscht,
+  X groß/klein, Y Leerzeichen, Start fertig) → WLAN (Netz suchen, Kennwort eintippen; „Ohne WLAN weiter“ geht auch)
+  → Tastenübersicht. Dave-Menü → Einstellungen: Sprache, Dein Name, WLAN, Ersteinrichtung wiederholen.
+  „Ausschalten“ fragt jetzt erst nach (Ja/Nein).
+- ScummVM-Spiele (z. B. Baphomets Fluch) laufen auf dem Miyoo mit der offiziellen Miyoo-Fassung von ScummVM 2.9:
+  Steuerkreuz = Mauszeiger, A = linke, B = rechte Maustaste, Menü-Taste = ScummVM-Menü (dort „Beenden“).
 - Bildschirmtastatur (Miyoo, in jedem DOS-Spiel): Select + R blendet sie ein/aus. Steuerkreuz wählt, A tippt,
   B löscht, X = Großbuchstaben, Start = Enter, „OK“ schließt. Deutsches Layout mit ä/ö/ü/ß – z. B. für
   Spielstand-Namen.

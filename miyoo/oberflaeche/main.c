@@ -28,6 +28,91 @@ enum {
     T_L, T_R, T_L2, T_R2, T_SELECT, T_START, T_MENUE, T_POWER, T_LEISER, T_LAUTER
 };
 
+/* --- Sprache (Deutsch / Englisch, wie in den Einstellungen) ---------------- */
+static int englisch;
+static char mein_name[64];          /* aus der Ersteinrichtung */
+static const char *const UEBERSETZT[][2] = {
+    {"Weiterspielen", "Continue"},
+    {"Alle", "All"},
+    {"Spiel hinzufügen", "Add game"},
+    {"ZIP · CD · Diskette", "ZIP · CD · Floppy"},
+    {"NEU", "NEW"},
+    {"Noch nichts gespielt.", "Nothing played yet."},
+    {"Keine Spiele in dieser Gruppe.", "No games in this group."},
+    {"▶ Spielen", "▶ Play"},
+    {"Handbuch", "Manual"},
+    {"Technik", "Tech"},
+    {"Schließen", "Close"},
+    {"Zu diesem Spiel habe ich noch keine Packungsrückseite gefunden.", "I haven't found the back of the box for this game yet."},
+    {"Ich lese die Packungsrückseite …", "Reading the back of the box …"},
+    {"Alle Spiele", "All games"},
+    {"Spiele aus dem Internet", "Games from the internet"},
+    {"Sehen & Hören", "See & hear"},
+    {"Demoszene", "Demoscene"},
+    {"DOS-Musik", "DOS music"},
+    {"Mit Freunden", "With friends"},
+    {"LAN-Party", "LAN party"},
+    {"Nachrichten", "Messages"},
+    {"Sprechfunk", "Walkie-talkie"},
+    {"Freunde schauen zu", "Friends watching"},
+    {"Einstellungen", "Settings"},
+    {"Über", "About"},
+    {"Ausschalten", "Shut down"},
+    {"CD wird eingelegt …", "Inserting CD …"},
+    {"CD ausgeworfen", "CD ejected"},
+    {"Das Spiel ließ sich nicht starten.", "The game could not be started."},
+    {"Das Spiel ist gleich wieder beendet worden.", "The game quit right away."},
+    {"Ja", "Yes"},
+    {"Nein", "No"},
+    {"Die Dave Box jetzt ausschalten?", "Shut down the Dave Box now?"},
+    {"„%s“ kommt in einem der nächsten Schritte.", "“%s” is coming in a later update."},
+    {"Handbuch und Technik kommen in einem der nächsten Schritte.", "Manual and tech info are coming in a later update."},
+    {"Spiele hinzufügen kommt in einem der nächsten Schritte.", "Adding games is coming in a later update."},
+    {"startet …", "starting …"},
+    {"Die Spieleliste lädt noch …", "Loading the game list …"},
+    {"Dave Box %s · Dave OS für Miyoo Mini Plus", "Dave Box %s · Dave OS for Miyoo Mini Plus"},
+    {"(Version unbekannt)", "(version unknown)"},
+    {"Hallo, %s! · Dave Box %s · Dave OS für Miyoo Mini Plus", "Hi %s! · Dave Box %s · Dave OS for Miyoo Mini Plus"},
+    {"Leerzeichen", "Space"},
+    {"A tippen · B löschen · X groß/klein · Y Leerzeichen · Start fertig · Select abbrechen", "A type · B delete · X shift · Y space · Start done · Select cancel"},
+    {"A wählen · B zurück", "A select · B back"},
+    {"Schön, dass du da bist! Wähle zuerst deine Sprache.", "Nice to have you here! First choose your language."},
+    {"Dein Name", "Your name"},
+    {"Wie heißt du? So begrüßt dich die Dave Box – und so sehen dich deine Freunde im Netz.", "What's your name? The Dave Box greets you with it – and your friends see it on the network."},
+    {"Bitte gib einen Namen ein – ein Spitzname reicht.", "Please enter a name – a nickname is fine."},
+    {"Ich sehe nach, ob das WLAN verbunden ist …", "Checking the Wi-Fi connection …"},
+    {"Du bist mit „%s“ verbunden.", "You are connected to “%s”."},
+    {"Weiter", "Next"},
+    {"So lassen", "Keep it"},
+    {"Anderes WLAN wählen", "Choose another network"},
+    {"Ich suche WLAN-Netze …", "Looking for Wi-Fi networks …"},
+    {"gesichert", "secured"},
+    {"offen", "open"},
+    {"↻ Neu suchen", "↻ Search again"},
+    {"Ohne WLAN weiter", "Continue without Wi-Fi"},
+    {"Wähle dein WLAN:", "Choose your network:"},
+    {"Ich finde gerade kein WLAN.", "I can't find any Wi-Fi right now."},
+    {"Kennwort für „%s“:", "Password for “%s”:"},
+    {"WLAN-Kennwort", "Wi-Fi password"},
+    {"Ich verbinde mit „%s“ … das dauert bis zu 30 Sekunden.", "Connecting to “%s” … this takes up to 30 seconds."},
+    {"Verbunden mit „%s“.", "Connected to “%s”."},
+    {"Die Verbindung klappte nicht – stimmt das Kennwort?", "Connection failed – is the password right?"},
+    {"Nochmal", "Try again"},
+    {"Einrichtung · Schritt %d von 4", "Setup · step %d of 4"},
+    {"Willkommen bei Dave OS!", "Welcome to Dave OS!"},
+    {"Alles bereit, %s!\n\nSo bedienst du die Dave Box:\nSteuerkreuz – Spiel aussuchen · A – Packung ansehen · Start – sofort spielen\nL / R – Gruppe wechseln · L2 / R2 – blättern · Select – Dave-Menü\n\nIm Spiel: Select + Start beendet · Select + R Tastatur · Select + L Maus", "All set, %s!\n\nHow to use the Dave Box:\nD-pad – pick a game · A – look at the box · Start – play right away\nL / R – switch group · L2 / R2 – page · Select – Dave menu\n\nIn a game: Select + Start quits · Select + R keyboard · Select + L mouse"},
+    {"Los geht’s!", "Let's go!"},
+    {"Sprache", "Language"},
+    {"Ersteinrichtung wiederholen", "Run setup again"},
+};
+static const char *T(const char *de)
+{
+    if (!englisch) return de;
+    for (size_t i = 0; i < sizeof UEBERSETZT / sizeof *UEBERSETZT; i++)
+        if (!strcmp(UEBERSETZT[i][0], de)) return UEBERSETZT[i][1];
+    return de;
+}
+
 static int taste_von_sdl(SDLKey k)
 {
     switch (k) {
@@ -164,8 +249,8 @@ static int spiele_laden(void)
 
     /* Filter: Weiterspielen, Alle, dann die Genres */
     anzahl_filter = 2;
-    kopiere(filter[0], sizeof filter[0], "Weiterspielen");
-    kopiere(filter[1], sizeof filter[1], "Alle");
+    kopiere(filter[0], sizeof filter[0], T("Weiterspielen"));
+    kopiere(filter[1], sizeof filter[1], T("Alle"));
     char genres[MAX_FILTER][48];
     int ng = 0;
     for (int i = 0; i < anzahl_spiele && ng < MAX_FILTER - 2; i++) {
@@ -338,9 +423,9 @@ static void kachel(int x, int y, int index, int markiert)
         }
         rechteck(bx + 38, by + 22, 8, 40, F_GELB, 255);
         rechteck(bx + 22, by + 38, 40, 8, F_GELB, 255);
-        text(f_fett, text_kuerzen(f_fett, "Spiel hinzufügen", KACHEL_W - 8, kurz, sizeof kurz),
+        text(f_fett, text_kuerzen(f_fett, T("Spiel hinzufügen"), KACHEL_W - 8, kurz, sizeof kurz),
              x + KACHEL_W / 2, y + 112, F_GELB, MITTE);
-        text(f_klein, "ZIP · CD · Diskette", x + KACHEL_W / 2, y + 136, F_GRAU, MITTE);
+        text(f_klein, T("ZIP · CD · Diskette"), x + KACHEL_W / 2, y + 136, F_GRAU, MITTE);
         return;
     }
     Spiel *s = &spiele[k];
@@ -355,7 +440,7 @@ static void kachel(int x, int y, int index, int markiert)
     }
     if (s->neu) {
         rund(x + KACHEL_W - 46, y + 6, 40, 18, 9, F_ROT, 255);
-        text(f_klein, "NEU", x + KACHEL_W - 26, y + 7, F_WEISS, MITTE);
+        text(f_klein, T("NEU"), x + KACHEL_W - 26, y + 7, F_WEISS, MITTE);
     }
     text(f_fett, text_kuerzen(f_fett, s->name, KACHEL_W - 8, kurz, sizeof kurz),
          x + KACHEL_W / 2, y + 132, markiert ? F_GELB : F_WEISS, MITTE);
@@ -439,7 +524,7 @@ static void schreibtisch(void)
         kachel(x0 + (i % SPALTEN) * KACHEL_W, y0 + (i / SPALTEN) * (KACHEL_H + 8), idx, idx == wahl);
     }
     if (anzahl_sichtbar == 0)
-        text(f_text, filter_wahl == 0 ? "Noch nichts gespielt." : "Keine Spiele in dieser Gruppe.",
+        text(f_text, filter_wahl == 0 ? T("Noch nichts gespielt.") : T("Keine Spiele in dieser Gruppe."),
              BREITE / 2, 200, F_GRAU, MITTE);
     if (seiten > 1) {
         int bx = BREITE / 2 - (seiten * 18) / 2;
@@ -453,7 +538,7 @@ static void schreibtisch(void)
 
 /* --- Info-Fenster („Rückseite der Packung“) ------------------------------ */
 typedef struct {
-    int offen, knopf, ab, zeilen;
+    int offen, knopf, ab, zeilen, sichtbar;
     char id[64], name[160];
     char *text;
     char fakten[512];
@@ -478,7 +563,28 @@ static void liste_als_text(JWert *w, char *ziel, size_t n)
 
 static void *info_lader(void *x)
 {
-    char *id = x, pfad[160];
+    char *id = x, pfad[160], icon[160] = "";
+    /* Cover (im Hintergrund, die Bedienung friert sonst bis zu 20 s ein) */
+    pthread_mutex_lock(&sperre);
+    for (int i = 0; i < anzahl_spiele; i++)
+        if (!strcmp(spiele[i].id, id)) { kopiere(icon, sizeof icon, spiele[i].icon); if (spiele[i].neu) spiele[i].neu = 2; }
+    pthread_mutex_unlock(&sperre);
+    if (icon[0]) {
+        SDL_Surface *c = bild_holen(icon, 170, 230);
+        pthread_mutex_lock(&sperre);
+        if (info.offen && !strcmp(info.id, id) && !info.cover) info.cover = c;
+        else if (c) SDL_FreeSurface(c);
+        pthread_mutex_unlock(&sperre);
+        neu_zeichnen = 1;
+    }
+    /* „Neu“-Schild weg, sobald man die Packung angesehen hat (wie am PC) */
+    char json[160], idj[100];
+    netz_json_text(idj, sizeof idj, id);
+    snprintf(json, sizeof json, "{\"id\": %s}", idj);
+    free(netz_senden("/api/gesehen", json, NULL, 5));
+    pthread_mutex_lock(&sperre);
+    for (int i = 0; i < anzahl_spiele; i++) if (!strcmp(spiele[i].id, id) && spiele[i].neu == 2) spiele[i].neu = 0;
+    pthread_mutex_unlock(&sperre);
     snprintf(pfad, sizeof pfad, "/api/spielinfo?id=%s", id);
     char *t = netz_holen(pfad, NULL, NULL, 60);
     JWert *d = json_lesen(t);
@@ -499,7 +605,7 @@ static void *info_lader(void *x)
                  ver[0] && strcmp(ver, ent) ? " · " : "", strcmp(ver, ent) ? ver : "");
     }
     json_frei(d);
-    if (!text_neu) text_neu = strdup("Zu diesem Spiel habe ich noch keine Packungsrückseite gefunden.");
+    if (!text_neu) text_neu = strdup(T("Zu diesem Spiel habe ich noch keine Packungsrückseite gefunden."));
     pthread_mutex_lock(&sperre);
     if (info.offen && !strcmp(info.id, id)) {
         free(info.text);
@@ -524,10 +630,7 @@ static void info_oeffnen(Spiel *s)
     info.offen = 1;
     kopiere(info.id, sizeof info.id, s->id);
     kopiere(info.name, sizeof info.name, s->name);
-    char icon[160];
-    kopiere(icon, sizeof icon, s->icon);
     pthread_mutex_unlock(&sperre);
-    if (icon[0]) info.cover = bild_holen(icon, 170, 230);
     pthread_t t;
     if (pthread_create(&t, NULL, info_lader, strdup(s->id)) == 0) pthread_detach(t);
     neu_zeichnen = 1;
@@ -578,7 +681,7 @@ static void info_zeichnen(void)
     text(f_fett_gross, text_kuerzen(f_fett_gross, info.name, tw, kurz, sizeof kurz), tx, iy - 2, F_GELB, LINKS);
     pthread_mutex_lock(&sperre);
     if (!info.fertig) {
-        text(f_klein, "Ich lese die Packungsrückseite …", tx, iy + 30, F_GRAU, LINKS);
+        text(f_klein, T("Ich lese die Packungsrückseite …"), tx, iy + 30, F_GRAU, LINKS);
     } else {
         int zy = iy + 30;
         if (info.fakten[0]) {
@@ -587,6 +690,7 @@ static void info_zeichnen(void)
         }
         int sichtbare = (y + h - 64 - zy) / TTF_FontLineSkip(f_text);
         info.zeilen = text_kasten(f_text, info.text, tx, zy, tw, sichtbare, info.ab, F_GRAU_HELL);
+        info.sichtbar = sichtbare;
         if (info.zeilen > sichtbare) {           /* Laufleiste */
             int lh = y + h - 64 - zy, gh = lh * sichtbare / info.zeilen;
             int gy = zy + (lh - gh) * info.ab / (info.zeilen - sichtbare > 0 ? info.zeilen - sichtbare : 1);
@@ -598,7 +702,7 @@ static void info_zeichnen(void)
     int kb[] = {120, 110, 100, 110}, kx = x + w - 20;
     for (int i = 3; i >= 0; i--) {
         kx -= kb[i];
-        knopf(kx, y + h - 44, kb[i] - 8, info_knoepfe[i], i == 0, i == info.knopf);
+        knopf(kx, y + h - 44, kb[i] - 8, T(info_knoepfe[i]), i == 0, i == info.knopf);
     }
 }
 
@@ -637,12 +741,12 @@ static void menue_zeichnen(void)
     int zy = y + 46;
     for (int i = 0; i < MENUE_ANZAHL; i++) {
         if (menue[i].gruppe) {
-            int gb = text(f_klein, menue[i].gruppe, x + 14, zy + 2, F_GRAU_DUNKEL, LINKS);
+            int gb = text(f_klein, T(menue[i].gruppe), x + 14, zy + 2, F_GRAU_DUNKEL, LINKS);
             rechteck(x + 22 + gb, zy + 10, w - 36 - gb, 1, F_GRAU_DUNKEL, 255);
             zy += 20;
         }
         if (i == menue_wahl) rund(x + 6, zy, w - 12, zh - 2, 5, F_ORANGE, 255);
-        text(f_text, menue[i].name, x + 18, zy + 3, i == menue_wahl ? F_WEISS : F_SCHWARZ, LINKS);
+        text(f_text, T(menue[i].name), x + 18, zy + 3, i == menue_wahl ? F_WEISS : F_SCHWARZ, LINKS);
         zy += zh;
     }
 }
@@ -870,9 +974,28 @@ static int emulator_laeuft(void)
     return da;
 }
 
+/* Fragt alle 2 s im Hintergrund nach dem Zustand (WLAN, Version, läuft ein Spiel?). */
+static volatile int spiel_von_aussen, im_spiel;
+static void *status_waechter(void *x)
+{
+    (void)x;
+    while (laeuft) {
+        for (int i = 0; i < 20 && laeuft; i++) usleep(100000);
+        if (im_spiel || !laeuft) continue;
+        int spiel = 0, w_alt = wlan_da * 1000 + wlan_signal;
+        char v_alt[32];
+        kopiere(v_alt, sizeof v_alt, version);
+        status_holen(&spiel);
+        if (spiel && !im_spiel) spiel_von_aussen = 1;
+        if (w_alt != wlan_da * 1000 + wlan_signal || strcmp(v_alt, version)) neu_zeichnen = 1;
+    }
+    return NULL;
+}
+
 static void spiel_abwarten(void)
 {
     int spiel = 1;
+    im_spiel = 1;
     musik_aus();
     SDL_QuitSubSystem(SDL_INIT_VIDEO);
     sleep(3);                                      /* DOSBox kommt hoch */
@@ -887,6 +1010,7 @@ static void spiel_abwarten(void)
     spiele_laden();
     neu_zeichnen = 1;
     musik_an();
+    im_spiel = 0;
 }
 
 /* --- CD-Laufwerk: Einlegen vor dem Spiel, Auswerfen danach (wie am PC) ------
@@ -1135,7 +1259,7 @@ static void cd_animation(const char *name, SDL_Surface *cover, int einlegen)
         int led;
         if (t * 1000 >= dauer) break;
         cd_zustand(einlegen, t, &auf, &hoch, &led);
-        cd_bild(grund, auf, hoch, led, name, cover, einlegen ? "CD wird eingelegt …" : "CD ausgeworfen");
+        cd_bild(grund, auf, hoch, led, name, cover, einlegen ? T("CD wird eingelegt …") : T("CD ausgeworfen"));
         grafik_zeigen();
         SDL_Delay(10);
     }
@@ -1156,7 +1280,7 @@ static void cd_probe(const char *id)
     for (int i = 0; i < 6; i++) {
         double auf, hoch; int led;
         cd_zustand(1, zeiten[i], &auf, &hoch, &led);
-        cd_bild(grund, auf, hoch, led || i == 5, name, cover, "CD wird eingelegt …");
+        cd_bild(grund, auf, hoch, led || i == 5, name, cover, T("CD wird eingelegt …"));
         char pfad[40]; snprintf(pfad, sizeof pfad, "/tmp/cd_%d.bmp", i);
         grafik_foto(pfad);
     }
@@ -1167,6 +1291,7 @@ static void spiel_starten(const char *id)
     char json[160], idj[100];
     netz_json_text(idj, sizeof idj, id);
     snprintf(json, sizeof json, "{\"id\": %s}", idj);
+    im_spiel = 1;                    /* der Statuswächter pausiert */
     musik_aus();                     /* vor dem Spiel still (DOSBox braucht den Ton) */
     /* Name und CD merken: die Spieleliste wird nach dem Spiel neu geladen */
     char name[160] = "", icon[160] = "";
@@ -1187,10 +1312,12 @@ static void spiel_starten(const char *id)
     free(t);
     const char *fehler = json_text(a, "fehler", NULL);
     if (status != 200 || fehler) {
-        melde(fehler ? fehler : "Das Spiel ließ sich nicht starten.");
+        if (mit_cd) { schreibtisch(); cd_animation(name, cover, 0); }
+        melde(fehler ? fehler : T("Das Spiel ließ sich nicht starten."));
         json_frei(a);
         if (cover) SDL_FreeSurface(cover);
         musik_an();
+        im_spiel = 0;
         return;
     }
     json_frei(a);
@@ -1198,14 +1325,522 @@ static void spiel_starten(const char *id)
     int spiel = 0;
     for (int i = 0; i < 20 && !spiel; i++) { status_holen(&spiel); if (!spiel) usleep(100000); }
     if (!spiel) {
-        melde("Das Spiel ist gleich wieder beendet worden.");
+        if (mit_cd) { schreibtisch(); cd_animation(name, cover, 0); }
+        melde(T("Das Spiel ist gleich wieder beendet worden."));
         if (cover) SDL_FreeSurface(cover);
         musik_an();
+        im_spiel = 0;
         return;
     }
     spiel_abwarten();
     if (mit_cd) { schreibtisch(); cd_animation(name, cover, 0); neu_zeichnen = 1; }
     if (cover) SDL_FreeSurface(cover);
+}
+
+/* --- Ja/Nein-Abfrage ------------------------------------------------------ */
+static int frage_offen, frage_ja;
+static char frage_text[200];
+static void (*frage_aktion)(void);
+static void frage(const char *t, void (*aktion)(void))
+{
+    kopiere(frage_text, sizeof frage_text, t);
+    frage_aktion = aktion;
+    frage_ja = 0;                    /* „Nein“ vorgewählt: nichts passiert aus Versehen */
+    frage_offen = 1;
+    neu_zeichnen = 1;
+}
+static void frage_zeichnen(void)
+{
+    int w = 420, h = 150, x = (BREITE - w) / 2, y = (HOEHE - h) / 2;
+    fenster(x, y, w, h, "Dave Box");
+    text_kasten(f_text, frage_text, x + 24, y + 50, w - 48, 2, 0, F_GRAU_HELL);
+    knopf(x + w / 2 - 130, y + h - 44, 120, T("Ja"), 1, frage_ja);
+    knopf(x + w / 2 + 10, y + h - 44, 120, T("Nein"), 0, !frage_ja);
+}
+static void ausschalten(void)
+{
+    /* boot.sh schaltet aus, sobald die Oberfläche endet (unter Onion: zurück zu Onion) */
+    FILE *f = fopen("/tmp/daveos_aus", "w"); if (f) fclose(f);
+    laeuft = 0;
+}
+
+/* --- Dialoge mit eigener Tastenschleife ------------------------------------ */
+/* Ersteinrichtung und Einstellungen laufen als eigene kleine Schleifen: sie warten auf eine
+   Taste, zeichnen neu und kehren mit dem Ergebnis zurück. Die Test-Fernbedienung
+   (/tmp/daveos_tasten, /tmp/daveos_foto) wirkt auch hier. */
+static const char *ui_ordner = ".";
+static int fern_puffer[64], fern_anzahl, fern_pos;
+static void (*modal_bild)(void);
+
+static int modal_taste(void)
+{
+    for (;;) {
+        SDL_Event e;
+        while (SDL_PollEvent(&e)) {
+            if (e.type == SDL_QUIT) { laeuft = 0; return T_MENUE; }
+            if (e.type == SDL_KEYDOWN) {
+                int t = taste_von_sdl(e.key.keysym.sym);
+                if (t) return t;
+            }
+        }
+        if (fern_pos < fern_anzahl) return fern_puffer[fern_pos++];
+        FILE *f = fopen("/tmp/daveos_tasten", "r");
+        if (f) {
+            char w[32];
+            fern_anzahl = fern_pos = 0;
+            while (fern_anzahl < 64 && fscanf(f, "%31s", w) == 1) {
+                int t = taste_von_name(w);
+                if (t) fern_puffer[fern_anzahl++] = t;
+            }
+            fclose(f);
+            unlink("/tmp/daveos_tasten");
+            continue;
+        }
+        if (access("/tmp/daveos_foto", F_OK) == 0) {
+            char p[512];
+            snprintf(p, sizeof p, "%s/../foto.bmp", ui_ordner);
+            unlink("/tmp/daveos_foto");
+            if (modal_bild) modal_bild();
+            grafik_foto(p);
+        }
+        if (!laeuft) return T_MENUE;
+        SDL_Delay(15);
+    }
+}
+
+/* Fußzeile mit Tastenhilfe */
+static void tastenhilfe(int x, int y, int w, const char *t)
+{
+    char kurz[300];
+    text(f_klein, text_kuerzen(f_klein, t, w, kurz, sizeof kurz), x, y, F_GRAU_DUNKEL, LINKS);
+}
+
+/* --- Bildschirmtastatur ---------------------------------------------------- */
+static const char *const TAST_KLEIN[4][11] = {
+    {"1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "ß"},
+    {"q", "w", "e", "r", "t", "z", "u", "i", "o", "p", "ü"},
+    {"a", "s", "d", "f", "g", "h", "j", "k", "l", "ö", "ä"},
+    {"⇧", "y", "x", "c", "v", "b", "n", "m", "-", ".", "←"}};
+static const char *const TAST_GROSS[4][11] = {
+    {"!", "\"", "§", "$", "%", "&", "/", "(", ")", "=", "?"},
+    {"Q", "W", "E", "R", "T", "Z", "U", "I", "O", "P", "Ü"},
+    {"A", "S", "D", "F", "G", "H", "J", "K", "L", "Ö", "Ä"},
+    {"⇧", "Y", "X", "C", "V", "B", "N", "M", "_", ":", "←"}};
+static const char *const TAST_ZEICHEN[4][11] = {
+    {"1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "@"},
+    {"!", "?", "#", "+", "*", "'", "\"", "&", "%", "$", "€"},
+    {"(", ")", "[", "]", "{", "}", "<", ">", "=", "/", "\\"},
+    {"⇧", ",", ";", ":", "_", "~", "|", "^", "`", "°", "←"}};
+#define TK_W 50
+#define TK_H 38
+#define TK_X0 25
+#define TK_Y0 178
+
+typedef struct {
+    const char *titel, *frage;
+    char *puf;
+    size_t max;
+    int zeichen, umschalt, r, s;      /* umschalt: 0 klein, 1 ein Buchstabe groß, 2 fest groß */
+} Eingabe;
+static Eingabe *ein;
+
+static void eingabe_zeichnen(void)
+{
+    schreibtisch();
+    int x = 10, y = 12, w = BREITE - 20, h = HOEHE - 24;
+    fenster(x, y, w, h, ein->titel);
+    text_kasten(f_text, ein->frage, x + 22, y + 44, w - 44, 2, 0, F_GRAU_HELL);
+    /* Eingabefeld: zeigt das Ende, wenn der Text zu lang wird */
+    rund(x + 20, y + 92, w - 40, 44, 6, F_GRAU_HELL, 255);
+    const char *p = ein->puf;
+    while (*p && text_breite(f_fett_gross, p) > w - 80) { p++; while ((*p & 0xC0) == 0x80) p++; }
+    int tb = *p ? text(f_fett_gross, p, x + 34, y + 101, F_SCHWARZ, LINKS) : 0;
+    rechteck(x + 36 + tb, y + 100, 3, 28, F_ORANGE, 255);
+    const char *const (*seite)[11] = ein->zeichen ? TAST_ZEICHEN : ein->umschalt ? TAST_GROSS : TAST_KLEIN;
+    for (int r = 0; r < 5; r++) {
+        for (int s = 0; s < 11; s++) {
+            int breite = 1;
+            const char *l;
+            if (r < 4) l = seite[r][s];
+            else if (s == 0) { l = ein->zeichen ? "ABC" : "123"; breite = 2; }
+            else if (s == 2) { l = T("Leerzeichen"); breite = 7; }
+            else if (s == 9) { l = "OK"; breite = 2; }
+            else continue;
+            int kx = TK_X0 + s * (TK_W + 4), ky = TK_Y0 + r * (TK_H + 4), kw = breite * (TK_W + 4) - 4;
+            int an = r == ein->r && (r < 4 ? s == ein->s : ein->s >= s && ein->s < s + breite);
+            int sonder = r == 4 || (r == 3 && (s == 0 || s == 10) && !ein->zeichen) || (r == 3 && s == 10);
+            Farbe hg = an ? F_ORANGE : (r == 3 && s == 0 && ein->umschalt && !ein->zeichen) ? F_GELB
+                     : (r == 4 && s == 9) ? F_PETROL : sonder ? F_GRAU_DUNKEL : F_GRAU;
+            rund(kx + 2, ky + 3, kw, TK_H, 5, F_SCHWARZ, 110);
+            rund(kx, ky, kw, TK_H, 5, hg, 255);
+            TTF_Font *sf = r == 4 ? f_fett : f_fett_gross;
+            Farbe vf = an || (r == 4 && s == 9) ? F_WEISS : sonder ? F_GRAU_HELL : F_SCHWARZ;
+            if (r == 3 && s == 0 && ein->umschalt == 2 && !ein->zeichen) rechteck(kx + 14, ky + 30, kw - 28, 3, F_SCHWARZ, 255);
+            text(sf, l, kx + kw / 2, ky + TK_H / 2 - TTF_FontHeight(sf) / 2, vf, MITTE);
+        }
+    }
+    tastenhilfe(x + 22, y + h - 22, w - 44,
+                T("A tippen · B löschen · X groß/klein · Y Leerzeichen · Start fertig · Select abbrechen"));
+}
+
+static void eingabe_anhaengen(const char *z)
+{
+    size_t n = strlen(ein->puf), m = strlen(z);
+    if (n + m + 1 > ein->max) return;
+    memcpy(ein->puf + n, z, m + 1);
+    if (ein->umschalt == 1) ein->umschalt = 0;
+}
+
+static void eingabe_loeschen(void)
+{
+    size_t n = strlen(ein->puf);
+    while (n > 0 && (ein->puf[n - 1] & 0xC0) == 0x80) n--;      /* ganzes UTF-8-Zeichen */
+    if (n > 0) n--;
+    ein->puf[n] = 0;
+}
+
+/* Text eingeben. gross_anfang: erster Buchstabe groß (Namen). Rückgabe 1 = OK, 0 = abgebrochen
+   (puf bleibt dann unverändert). */
+static int eingabe(const char *titel, const char *frage, char *puf, size_t max, int gross_anfang)
+{
+    char alt[256];
+    kopiere(alt, sizeof alt, puf);
+    Eingabe e = {titel, frage, puf, max, 0, gross_anfang && !puf[0] ? 1 : 0, 1, 0};
+    Eingabe *vorher = ein;
+    void (*bild_vorher)(void) = modal_bild;
+    ein = &e;
+    modal_bild = eingabe_zeichnen;
+    int ergebnis = -1;
+    while (ergebnis < 0) {
+        eingabe_zeichnen();
+        grafik_zeigen();
+        int t = modal_taste();
+        switch (t) {
+        case T_HOCH: e.r = (e.r + 4) % 5; break;
+        case T_RUNTER: e.r = (e.r + 1) % 5; break;
+        case T_LINKS:
+            if (e.r == 4) e.s = e.s >= 9 ? 2 : e.s >= 2 ? 0 : 9;
+            else e.s = (e.s + 10) % 11;
+            break;
+        case T_RECHTS:
+            if (e.r == 4) e.s = e.s < 2 ? 2 : e.s < 9 ? 9 : 0;
+            else e.s = (e.s + 1) % 11;
+            break;
+        case T_B: eingabe_loeschen(); break;
+        case T_X: e.umschalt = (e.umschalt + 1) % 3; break;
+        case T_Y: eingabe_anhaengen(" "); break;
+        case T_START: ergebnis = 1; break;
+        case T_SELECT: case T_MENUE: ergebnis = 0; break;
+        case T_A:
+            if (e.r == 4) {
+                if (e.s < 2) e.zeichen = !e.zeichen;
+                else if (e.s < 9) eingabe_anhaengen(" ");
+                else ergebnis = 1;
+            } else if (e.r == 3 && e.s == 10) eingabe_loeschen();
+            else if (e.r == 3 && e.s == 0 && !e.zeichen) e.umschalt = (e.umschalt + 1) % 3;
+            else {
+                const char *const (*seite)[11] = e.zeichen ? TAST_ZEICHEN : e.umschalt ? TAST_GROSS : TAST_KLEIN;
+                eingabe_anhaengen(seite[e.r][e.s]);
+            }
+            break;
+        }
+    }
+    if (!ergebnis) kopiere(puf, max, alt);
+    ein = vorher;
+    modal_bild = bild_vorher;
+    neu_zeichnen = 1;
+    return ergebnis;
+}
+
+/* --- Auswahl-Liste und Hinweis-Fenster ------------------------------------- */
+typedef struct {
+    const char *titel, *frage;
+    const char **eintraege, **rechts;
+    int anzahl, wahl, ab;
+} Auswahl;
+static Auswahl *aw;
+#define AW_ZEILE 34
+#define AW_SICHTBAR 8
+
+static void auswahl_zeichnen(void)
+{
+    schreibtisch();
+    int x = 50, y = 24, w = BREITE - 100, h = HOEHE - 48;
+    fenster(x, y, w, h, aw->titel);
+    int zeilen = aw->frage && aw->frage[0] ? text_kasten(f_text, aw->frage, x + 22, y + 44, w - 44, 3, 0, F_GRAU_HELL) : 0;
+    if (zeilen > 3) zeilen = 3;
+    int ly = y + 50 + zeilen * TTF_FontLineSkip(f_text);
+    int sichtbar = (y + h - 40 - ly) / AW_ZEILE;
+    if (aw->wahl < aw->ab) aw->ab = aw->wahl;
+    if (aw->wahl >= aw->ab + sichtbar) aw->ab = aw->wahl - sichtbar + 1;
+    char kurz[200];
+    for (int i = aw->ab; i < aw->anzahl && i < aw->ab + sichtbar; i++) {
+        int zy = ly + (i - aw->ab) * AW_ZEILE, an = i == aw->wahl;
+        rund(x + 18, zy, w - 36, AW_ZEILE - 4, 5, an ? F_ORANGE : F_TIEF, 255);
+        if (!an) rund_rahmen(x + 18, zy, w - 36, AW_ZEILE - 4, 5, 1, F_PETROL, 255);
+        int rb = aw->rechts && aw->rechts[i] ? text_breite(f_klein, aw->rechts[i]) + 16 : 0;
+        text(f_fett, text_kuerzen(f_fett, aw->eintraege[i], w - 70 - rb, kurz, sizeof kurz), x + 32, zy + 7,
+             an ? F_WEISS : F_GRAU_HELL, LINKS);
+        if (rb) text(f_klein, aw->rechts[i], x + w - 32, zy + 9, an ? F_WEISS : F_GRAU, RECHTS);
+    }
+    if (aw->ab > 0) text(f_fett, "▲", x + w - 30, ly - 18, F_GELB, MITTE);
+    if (aw->ab + sichtbar < aw->anzahl) text(f_fett, "▼", x + w - 30, ly + sichtbar * AW_ZEILE - 4, F_GELB, MITTE);
+    tastenhilfe(x + 22, y + h - 24, w - 44, T("A wählen · B zurück"));
+}
+
+/* Rückgabe: gewählter Eintrag oder -1 (B / Select) */
+static int auswahl(const char *titel, const char *frage, const char **eintraege, const char **rechts,
+                   int anzahl, int start)
+{
+    Auswahl a = {titel, frage, eintraege, rechts, anzahl, start >= 0 && start < anzahl ? start : 0, 0};
+    Auswahl *vorher = aw;
+    void (*bild_vorher)(void) = modal_bild;
+    aw = &a;
+    modal_bild = auswahl_zeichnen;
+    int ergebnis = -2;
+    while (ergebnis == -2) {
+        auswahl_zeichnen();
+        grafik_zeigen();
+        int t = modal_taste();
+        if (t == T_HOCH) a.wahl = (a.wahl + a.anzahl - 1) % a.anzahl;
+        else if (t == T_RUNTER) a.wahl = (a.wahl + 1) % a.anzahl;
+        else if (t == T_L) a.wahl = a.wahl > 6 ? a.wahl - 6 : 0;
+        else if (t == T_R) a.wahl = a.wahl + 6 < a.anzahl ? a.wahl + 6 : a.anzahl - 1;
+        else if (t == T_A || t == T_START) ergebnis = a.wahl;
+        else if (t == T_B || t == T_SELECT || t == T_MENUE) ergebnis = -1;
+    }
+    aw = vorher;
+    modal_bild = bild_vorher;
+    neu_zeichnen = 1;
+    return ergebnis;
+}
+
+/* Fenster mit Text und einem Knopf. Rückgabe 1 = A/Start, 0 = B */
+static const char *hw_titel, *hw_text, *hw_knopf;
+static void hinweis_zeichnen(void)
+{
+    schreibtisch();
+    int x = 50, y = 40, w = BREITE - 100, h = HOEHE - 80;
+    fenster(x, y, w, h, hw_titel);
+    text_kasten(f_text, hw_text, x + 24, y + 50, w - 48, (h - 110) / TTF_FontLineSkip(f_text), 0, F_GRAU_HELL);
+    if (hw_knopf) {
+        int kw = text_breite(f_fett, hw_knopf) + 40;
+        knopf(x + w - 24 - kw, y + h - 46, kw, hw_knopf, 1, 1);
+    }
+}
+static int hinweis(const char *titel, const char *t, const char *knopf_text)
+{
+    hw_titel = titel; hw_text = t; hw_knopf = knopf_text;
+    void (*bild_vorher)(void) = modal_bild;
+    modal_bild = hinweis_zeichnen;
+    int ergebnis = -1;
+    while (ergebnis < 0) {
+        hinweis_zeichnen();
+        grafik_zeigen();
+        int k = modal_taste();
+        if (k == T_A || k == T_START) ergebnis = 1;
+        else if (k == T_B || k == T_SELECT || k == T_MENUE) ergebnis = 0;
+    }
+    modal_bild = bild_vorher;
+    neu_zeichnen = 1;
+    return ergebnis;
+}
+/* Nur anzeigen (vor einer längeren Arbeit) */
+static void bitte_warten(const char *titel, const char *t)
+{
+    hw_titel = titel; hw_text = t; hw_knopf = NULL;
+    hinweis_zeichnen();
+    grafik_zeigen();
+}
+
+/* --- Einstellungen am Server ----------------------------------------------- */
+static void einstellung_senden(const char *schluessel, const char *wert_json)
+{
+    char json[300];
+    snprintf(json, sizeof json, "{\"%s\": %s}", schluessel, wert_json);
+    free(netz_senden("/api/einstellungen", json, NULL, 5));
+}
+
+static void einstellung_lesen(const char *schluessel, char *ziel, size_t groesse)
+{
+    char *t = netz_holen("/api/einstellungen", NULL, NULL, 5);
+    JWert *e = json_lesen(t);
+    free(t);
+    kopiere(ziel, groesse, json_text(e, schluessel, ""));
+    json_frei(e);
+}
+
+static void sprache_setzen(int en)
+{
+    englisch = en;
+    einstellung_senden("sprache", en ? "\"en\"" : "\"de\"");
+    pthread_mutex_lock(&sperre);
+    kopiere(filter[0], sizeof filter[0], T("Weiterspielen"));
+    kopiere(filter[1], sizeof filter[1], T("Alle"));
+    pthread_mutex_unlock(&sperre);
+}
+
+static int sprache_waehlen(const char *titel)
+{
+    const char *e[] = {"Deutsch", "English"};
+    int w = auswahl(titel, T("Schön, dass du da bist! Wähle zuerst deine Sprache."), e, NULL, 2, englisch);
+    if (w < 0) return 0;
+    sprache_setzen(w == 1);
+    return 1;
+}
+
+static int name_eingeben(void)
+{
+    char name[64];
+    einstellung_lesen("name", name, sizeof name);
+    for (;;) {
+        if (!eingabe(T("Dein Name"), T("Wie heißt du? So begrüßt dich die Dave Box – und so sehen dich deine Freunde im Netz."),
+                     name, 25, 1))
+            return 0;
+        char *a = name;
+        while (*a == ' ') a++;
+        memmove(name, a, strlen(a) + 1);
+        for (size_t n = strlen(name); n > 0 && name[n - 1] == ' '; n--) name[n - 1] = 0;
+        if (name[0]) break;
+        hinweis(T("Dein Name"), T("Bitte gib einen Namen ein – ein Spitzname reicht."), "OK");
+    }
+    char nj[100];
+    netz_json_text(nj, sizeof nj, name);
+    einstellung_senden("name", nj);
+    kopiere(mein_name, sizeof mein_name, name);
+    return 1;
+}
+
+/* WLAN: zeigt die Verbindung, sucht Netze, fragt das Kennwort. Rückgabe 1 = weiter, 0 = zurück */
+static int wlan_einrichten(int im_assistenten)
+{
+    bitte_warten("WLAN", T("Ich sehe nach, ob das WLAN verbunden ist …"));
+    char *t = netz_holen("/api/miyoo/wlan", NULL, NULL, 10);
+    JWert *st = json_lesen(t);
+    free(t);
+    int verbunden = json_wahr(st, "verbunden");
+    char ssid_jetzt[80];
+    kopiere(ssid_jetzt, sizeof ssid_jetzt, json_text(st, "ssid", ""));
+    json_frei(st);
+    if (verbunden) {
+        char frage[200];
+        snprintf(frage, sizeof frage, T("Du bist mit „%s“ verbunden."), ssid_jetzt);
+        const char *e[] = {im_assistenten ? T("Weiter") : T("So lassen"), T("Anderes WLAN wählen")};
+        int w = auswahl("WLAN", frage, e, NULL, 2, 0);
+        if (w < 0) return 0;
+        if (w == 0) return 1;
+    }
+    for (;;) {
+        bitte_warten("WLAN", T("Ich suche WLAN-Netze …"));
+        t = netz_holen("/api/miyoo/wlan?suchen=1", NULL, NULL, 25);
+        JWert *d = json_lesen(t);
+        free(t);
+        JWert *netze = json_feld(d, "netze");
+        int n = 0;
+        const char *namen[40], *rechts[40];
+        int gesichert[40];
+        char rechts_puf[40][48];
+        for (JWert *e = netze ? netze->kind : NULL; e && n < 37; e = e->naechstes) {
+            namen[n] = json_text(e, "ssid", "?");
+            gesichert[n] = json_wahr(e, "gesichert");
+            int st4 = (int)json_zahl(e, "staerke", 0);
+            static const char *balken[] = {"▁", "▁▃", "▁▃▅", "▁▃▅▇", "▁▃▅▇"};
+            snprintf(rechts_puf[n], sizeof rechts_puf[n], "%s  %s", gesichert[n] ? T("gesichert") : T("offen"),
+                     balken[st4 < 0 ? 0 : st4 > 4 ? 4 : st4]);
+            rechts[n] = rechts_puf[n];
+            n++;
+        }
+        int neu_suchen = n, ohne = -1;
+        namen[n] = T("↻ Neu suchen"); rechts[n++] = NULL;
+        if (im_assistenten) { ohne = n; namen[n] = T("Ohne WLAN weiter"); rechts[n++] = NULL; }
+        int w = auswahl("WLAN", neu_suchen ? T("Wähle dein WLAN:") : T("Ich finde gerade kein WLAN."), namen, rechts, n, 0);
+        if (w < 0) { json_frei(d); return 0; }
+        if (w == ohne) { json_frei(d); return 1; }
+        if (w == neu_suchen) { json_frei(d); continue; }
+        char ssid[80], kennwort[80] = "";
+        kopiere(ssid, sizeof ssid, namen[w]);
+        int mit_kennwort = gesichert[w];
+        json_frei(d);
+        if (mit_kennwort) {
+            char frage[200];
+            snprintf(frage, sizeof frage, T("Kennwort für „%s“:"), ssid);
+            if (!eingabe(T("WLAN-Kennwort"), frage, kennwort, 64, 0)) continue;
+        }
+        char meldung_t[200];
+        snprintf(meldung_t, sizeof meldung_t, T("Ich verbinde mit „%s“ … das dauert bis zu 30 Sekunden."), ssid);
+        bitte_warten("WLAN", meldung_t);
+        char sj[200], kj[200], json[420];
+        netz_json_text(sj, sizeof sj, ssid);
+        netz_json_text(kj, sizeof kj, kennwort);
+        snprintf(json, sizeof json, "{\"ssid\": %s, \"kennwort\": %s}", sj, kj);
+        int status = 0;
+        t = netz_senden("/api/miyoo/wlan", json, &status, 60);
+        JWert *a = json_lesen(t);
+        free(t);
+        const char *fehler = json_text(a, "fehler", NULL);
+        if (status == 200 && !fehler && json_wahr(a, "verbunden")) {
+            json_frei(a);
+            snprintf(meldung_t, sizeof meldung_t, T("Verbunden mit „%s“."), ssid);
+            hinweis("WLAN", meldung_t, T("Weiter"));
+            return 1;
+        }
+        hinweis("WLAN", fehler ? fehler : T("Die Verbindung klappte nicht – stimmt das Kennwort?"), T("Nochmal"));
+        json_frei(a);
+    }
+}
+
+/* Ersteinrichtung: Sprache, Name, WLAN, Tastenübersicht */
+static void ersteinrichtung(void)
+{
+    int schritt = 0;
+    while (laeuft && schritt < 4) {
+        char titel[96];
+        snprintf(titel, sizeof titel, T("Einrichtung · Schritt %d von 4"), schritt + 1);
+        int ok;
+        if (schritt == 0) ok = sprache_waehlen(T("Willkommen bei Dave OS!"));
+        else if (schritt == 1) ok = name_eingeben();
+        else if (schritt == 2) ok = wlan_einrichten(1);
+        else {
+            char t[900];
+            snprintf(t, sizeof t, T("Alles bereit, %s!\n\nSo bedienst du die Dave Box:\n"
+                                    "Steuerkreuz – Spiel aussuchen · A – Packung ansehen · Start – sofort spielen\n"
+                                    "L / R – Gruppe wechseln · L2 / R2 – blättern · Select – Dave-Menü\n\n"
+                                    "Im Spiel: Select + Start beendet · Select + R Tastatur · Select + L Maus"),
+                     mein_name[0] ? mein_name : "");
+            ok = hinweis(titel, t, T("Los geht’s!"));
+        }
+        schritt = ok ? schritt + 1 : schritt > 0 ? schritt - 1 : 0;
+    }
+    free(netz_senden("/api/ersteinrichtung", "{\"aktion\": \"fertig\"}", NULL, 5));
+    neu_zeichnen = 1;
+}
+
+static int ersteinrichtung_offen(void)
+{
+    char *t = netz_holen("/api/ersteinrichtung", NULL, NULL, 10);
+    JWert *d = json_lesen(t);
+    free(t);
+    int offen = json_wahr(d, "offen");
+    json_frei(d);
+    return offen;
+}
+
+/* Dave-Menü → Einstellungen */
+static void einstellungen_fenster(void)
+{
+    int wahl = 0;
+    for (;;) {
+        char name_z[80];
+        snprintf(name_z, sizeof name_z, "%s", mein_name[0] ? mein_name : "—");
+        const char *e[] = {T("Sprache"), T("Dein Name"), "WLAN", T("Ersteinrichtung wiederholen")};
+        const char *r[] = {englisch ? "English" : "Deutsch", name_z, NULL, NULL};
+        wahl = auswahl(T("Einstellungen"), NULL, e, r, 4, wahl);
+        if (wahl < 0) return;
+        if (wahl == 0) sprache_waehlen(T("Sprache"));
+        else if (wahl == 1) name_eingeben();
+        else if (wahl == 2) wlan_einrichten(0);
+        else ersteinrichtung();
+    }
 }
 
 /* --- Bedienung ----------------------------------------------------------- */
@@ -1214,6 +1849,15 @@ static int select_gedrueckt, start_gedrueckt;
 static void taste(int t)
 {
     neu_zeichnen = 1;
+    if (frage_offen) {
+        if (t == T_LINKS || t == T_RECHTS) frage_ja = !frage_ja;
+        else if (t == T_B) frage_offen = 0;
+        else if (t == T_A || t == T_START) {
+            frage_offen = 0;
+            if (frage_ja && frage_aktion) frage_aktion();
+        }
+        return;
+    }
     if (menue_offen) {
         if (t == T_HOCH) menue_wahl = (menue_wahl + MENUE_ANZAHL - 1) % MENUE_ANZAHL;
         else if (t == T_RUNTER) menue_wahl = (menue_wahl + 1) % MENUE_ANZAHL;
@@ -1222,18 +1866,18 @@ static void taste(int t)
             const char *n = menue[menue_wahl].name;
             menue_offen = 0;
             if (!strcmp(n, "Alle Spiele")) { filter_wahl = 1; pthread_mutex_lock(&sperre); sichtbar_neu(); pthread_mutex_unlock(&sperre); wahl = 0; }
-            else if (!strcmp(n, "Ausschalten")) {
-                /* boot.sh schaltet aus, sobald die Oberfläche endet (unter Onion: zurück zu Onion) */
-                FILE *f = fopen("/tmp/daveos_aus", "w"); if (f) fclose(f);
-                laeuft = 0;
-            }
+            else if (!strcmp(n, "Einstellungen")) einstellungen_fenster();
+            else if (!strcmp(n, "Ausschalten")) frage(T("Die Dave Box jetzt ausschalten?"), ausschalten);
             else if (!strcmp(n, "Über")) {
                 char m[96];
-                snprintf(m, sizeof m, "Dave Box %s · Dave OS für Miyoo Mini Plus", version);
+                char m2[96];
+                if (mein_name[0]) snprintf(m2, sizeof m2, T("Hallo, %s! · Dave Box %s · Dave OS für Miyoo Mini Plus"), mein_name, version[0] ? version : T("(Version unbekannt)"));
+                else snprintf(m2, sizeof m2, T("Dave Box %s · Dave OS für Miyoo Mini Plus"), version[0] ? version : T("(Version unbekannt)"));
+                kopiere(m, sizeof m, m2);
                 melde(m);
             } else {
                 char m[160];
-                snprintf(m, sizeof m, "„%s“ kommt in einem der nächsten Schritte.", n);
+                snprintf(m, sizeof m, T("„%s“ kommt in einem der nächsten Schritte."), T(n));
                 melde(m);
             }
         }
@@ -1243,16 +1887,19 @@ static void taste(int t)
         if (t == T_LINKS && info.knopf > 0) info.knopf--;
         else if (t == T_RECHTS && info.knopf < 3) info.knopf++;
         else if (t == T_HOCH && info.ab > 0) info.ab--;
-        else if (t == T_RUNTER && info.ab < info.zeilen - 1) info.ab++;
+        else if (t == T_RUNTER && info.ab < info.zeilen - info.sichtbar) info.ab++;
         else if (t == T_L) info.ab = info.ab > 6 ? info.ab - 6 : 0;
-        else if (t == T_R) info.ab = info.ab + 6 < info.zeilen ? info.ab + 6 : info.ab;
+        else if (t == T_R) {
+            int ende = info.zeilen - info.sichtbar > 0 ? info.zeilen - info.sichtbar : 0;
+            info.ab = info.ab + 6 < ende ? info.ab + 6 : ende;
+        }
         else if (t == T_B || (t == T_A && info.knopf == 3)) info_schliessen();
         else if (t == T_START || (t == T_A && info.knopf == 0)) {
             char id[64];
             kopiere(id, sizeof id, info.id);
             info_schliessen();
             spiel_starten(id);
-        } else if (t == T_A) melde("Handbuch und Technik kommen in einem der nächsten Schritte.");
+        } else if (t == T_A) melde(T("Handbuch und Technik kommen in einem der nächsten Schritte."));
         return;
     }
     int seite = wahl / PRO_SEITE, spalte = (wahl % PRO_SEITE) % SPALTEN, reihe = (wahl % PRO_SEITE) / SPALTEN;
@@ -1265,7 +1912,10 @@ static void taste(int t)
         break;
     case T_RUNTER:
         if (reihe < REIHEN - 1 && wahl + SPALTEN < anzahl_sichtbar) wahl += SPALTEN;
-        else if (reihe < REIHEN - 1 && seite * PRO_SEITE + SPALTEN < anzahl_sichtbar) wahl = anzahl_sichtbar - 1;
+        else if (reihe < REIHEN - 1 && seite * PRO_SEITE + SPALTEN < anzahl_sichtbar) {
+            int letzte = seite * PRO_SEITE + PRO_SEITE - 1;      /* letzte Kachel dieser Seite */
+            wahl = anzahl_sichtbar - 1 < letzte ? anzahl_sichtbar - 1 : letzte;
+        }
         break;
     case T_HOCH:
         if (reihe > 0) wahl -= SPALTEN;
@@ -1293,7 +1943,7 @@ static void taste(int t)
     case T_A: case T_START:
         if (wahl < anzahl_sichtbar) {
             int k = sichtbar[wahl];
-            if (k < 0) melde("Spiele hinzufügen kommt in einem der nächsten Schritte.");
+            if (k < 0) melde(T("Spiele hinzufügen kommt in einem der nächsten Schritte."));
             else if (t == T_A) info_oeffnen(&spiele[k]);
             else spiel_starten(spiele[k].id);
         }
@@ -1332,7 +1982,7 @@ static void warten_auf_server(void)
         SDL_FillRect(leinwand, NULL, 0);
         verlauf(0, 0, BREITE, HOEHE, F_TIEF, F_NACHT, 255);
         text(f_titel, "Dave Box", BREITE / 2, 160, F_GELB, MITTE);
-        text(f_text, "startet …", BREITE / 2, 250, F_GRAU, MITTE);
+        text(f_text, T("startet …"), BREITE / 2, 250, F_GRAU, MITTE);
         int punkte = (i / 3) % 4;
         for (int p = 0; p < 3; p++) kreis(BREITE / 2 - 20 + p * 20, 300, 5, p < punkte ? F_ORANGE : F_PETROL, 255);
         grafik_zeigen();
@@ -1360,18 +2010,34 @@ int main(int argc, char **argv)
     f_titel = schrift(ordner, "PermanentMarker.ttf", 64);
     f_lauf = schrift(ordner, "DejaVuSansMono-Bold.ttf", 15);
 
+    ui_ordner = ordner;
     warten_auf_server();
+    {   /* Sprache und Name aus den Einstellungen */
+        char *t = netz_holen("/api/einstellungen", NULL, NULL, 5);
+        JWert *e = json_lesen(t);
+        free(t);
+        englisch = !strcmp(json_text(e, "sprache", "de"), "en");
+        kopiere(mein_name, sizeof mein_name, json_text(e, "name", ""));
+        json_frei(e);
+    }
     hintergrund_bauen();
-    spiele_laden();
+    for (int versuch = 0; !spiele_laden() && versuch < 30; versuch++) {
+        SDL_BlitSurface(hintergrund, NULL, leinwand, NULL);
+        text(f_text, T("Die Spieleliste lädt noch …"), BREITE / 2, HOEHE / 2, F_GRAU, MITTE);
+        grafik_zeigen();
+        sleep(2);
+    }
     if (getenv("DAVEUI_CD_PROBE")) { cd_probe(getenv("DAVEUI_CD_PROBE")); return 0; }
     status_holen(NULL);
     srand(time(NULL));
     musik_an();
-    pthread_t lader, titel;
+    pthread_t lader, titel, waechter;
     pthread_create(&titel, NULL, titel_holer, NULL);
+    pthread_create(&waechter, NULL, status_waechter, NULL);
     pthread_create(&lader, NULL, cover_lader, NULL);
+    if (ersteinrichtung_offen()) ersteinrichtung();
 
-    Uint32 letzte_minute = 0, letzter_status = 0, letzter_lauf = 0, letzter_akku = 0;
+    Uint32 letzte_minute = 0, letzter_lauf = 0, letzter_akku = 0;
     int akku_alt = -2, laedt_alt = -1;
     while (laeuft) {
         SDL_Event e;
@@ -1387,11 +2053,9 @@ int main(int argc, char **argv)
         }
         fernbedienung(ordner);
         Uint32 jetzt = SDL_GetTicks();
-        if (jetzt - letzter_status > 2000) {
-            int spiel = 0;
-            status_holen(&spiel);
-            letzter_status = jetzt;
-            if (spiel) { spiel_abwarten(); letzter_status = SDL_GetTicks(); }
+        if (spiel_von_aussen) {          /* z. B. vom Handy gestartet: Bildschirm freigeben */
+            spiel_von_aussen = 0;
+            spiel_abwarten();
         }
         if (time(NULL) / 60 != letzte_minute) { letzte_minute = time(NULL) / 60; neu_zeichnen = 1; }
         if (jetzt - letzter_akku > 2000) {           /* Kabel ein/aus: Akkuanzeige gleich neu */
@@ -1406,6 +2070,7 @@ int main(int argc, char **argv)
             schreibtisch();
             if (info.offen) info_zeichnen();
             if (menue_offen) menue_zeichnen();
+            if (frage_offen) frage_zeichnen();
             if (meldung_bis) {
                 int w = text_breite(f_text, meldung) + 40;
                 if (w > BREITE - 20) w = BREITE - 20;
@@ -1417,7 +2082,7 @@ int main(int argc, char **argv)
             }
             grafik_zeigen();
             letzter_lauf = SDL_GetTicks();
-        } else if (!info.offen && !menue_offen && !meldung_bis && jetzt - letzter_lauf >= 50) {
+        } else if (!info.offen && !menue_offen && !frage_offen && !meldung_bis && jetzt - letzter_lauf >= 50) {
             /* nur der Lauftext bewegt sich: nur sein Streifen wird neu ausgegeben (20 Bilder/s) */
             letzter_lauf = jetzt;
             if (lauf_zeichnen()) grafik_zeigen_streifen(HOEHE - 33, 28);
@@ -1428,6 +2093,7 @@ int main(int argc, char **argv)
     musik_aus();
     pthread_join(lader, NULL);
     pthread_join(titel, NULL);
+    pthread_join(waechter, NULL);
     TTF_Quit();
     SDL_Quit();
     return 0;

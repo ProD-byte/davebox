@@ -474,12 +474,12 @@ label.check.unten { align-self: end; padding-bottom: 8px; }
 .knopf.haupt:disabled:hover { background: var(--orange); }
 
 /* ---------- CD-Laufwerk: Animation ---------- */
-.cd-anim { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 900;
-  display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 26px 40px 22px;
-  background: rgba(10, 16, 28, .9); border: 3px solid var(--grau-hell); box-shadow: 8px 8px 0 rgba(0,0,0,.5);
-  pointer-events: none; animation: cd-auf .2s ease-out; transition: opacity .35s; }
+/* Vollbild wie auf dem Miyoo: abgedunkelter Schreibtisch, darauf das Laufwerk (Canvas, laufwerk.js) */
+.cd-anim { position: absolute; inset: 0; z-index: 900; display: flex; align-items: center; justify-content: center;
+  background: rgba(11, 22, 38, .88); pointer-events: none; animation: cd-auf .2s ease-out; transition: opacity .35s; }
+.cd-anim canvas { width: min(100%, 133.33vh); height: auto; max-height: 100%; image-rendering: auto; }
 .cd-anim.weg { opacity: 0; }
-@keyframes cd-auf { from { opacity: 0; transform: translate(-50%, -46%); } }
+@keyframes cd-auf { from { opacity: 0; } }
 /* Schraegansicht von oben: Lade faehrt nach VORNE heraus (wie bei einem echten Laufwerk) */
 .cd-laufwerk { position: relative; width: 520px; height: 330px; perspective: 1000px; perspective-origin: 50% -20%; }
 .cd-welt { position: absolute; left: 50%; top: 150px; width: 0; height: 0; transform-style: preserve-3d;

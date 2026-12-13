@@ -1000,7 +1000,15 @@
   "Den Kanal gibt es auf GitHub (noch) nicht.": "This channel does not exist on GitHub (yet).",
   "Es wurde nichts verändert.": "Nothing was changed.",
   "GitHub ist gerade nicht erreichbar. Es wurde nichts verändert.": "GitHub can't be reached right now. Nothing was changed.",
-  "Neu:": "New:"
+  "Neu:": "New:",
+  "CD wird eingelegt …": "Inserting CD …",
+  "CD ausgeworfen": "CD ejected",
+  "CD ausgeworfen – der USB-Stick kann jetzt entfernt werden": "CD ejected – you can remove the USB stick now",
+  "Name": "Name",
+  "Wie heißt du?": "What's your name?",
+  "So begrüßt dich die Dave Box – und so sehen dich deine Freunde im Netz.": "The Dave Box greets you with it – and your friends see it on the network.",
+  "Dein Name": "Your name",
+  "Bitte gib einen Namen ein – ein Spitzname reicht.": "Please enter a name – a nickname is fine."
  },
  "muster": [
   [
@@ -1934,6 +1942,10 @@
   [
    "WLAN: (.+)",
    "Wi-Fi: $1"
+  ],
+  [
+   "CD (\\d+) wird eingelegt …",
+   "Inserting CD $1 …"
   ]
  ]
 }

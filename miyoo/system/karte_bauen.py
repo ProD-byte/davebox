@@ -66,7 +66,7 @@ def plan(ziel):
     ordner(DAVEBOX / "miyoo" / "oberflaeche" / "paket" / "DaveOS" / "oberflaeche", d / "oberflaeche")
     ordner(DAVEBOX / "miyoo" / "dosbox" / "paket" / "DaveOS" / "dosbox", d / "dosbox")
     ordner(DAVEBOX / "miyoo" / "musik" / "paket" / "DaveOS" / "musik", d / "musik")
-    ordner(DAVEBOX / "miyoo" / "klang", d / "klang")                    # Geräusche (CD-Laufwerk)
+    ordner(DAVEBOX / "web" / "klang", d / "klang")                    # Geräusche (CD-Laufwerk)
     # ScummVM: offizielle Miyoo-Mini-Fassung (scummvm.org, GPL), dazu unser Startskript
     ordner(SCUMMVM_PAKET, d / "scummvm")
     p.append((DAVEBOX / "miyoo" / "scummvm" / "scummvm_start.sh", d / "scummvm" / "scummvm_start.sh", True))

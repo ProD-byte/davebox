@@ -2,8 +2,8 @@
 
 Ein frisch geschriebenes Image enthaelt <DATEN>/ersteinrichtung.json mit {"fertig": false}
 (geschrieben von werkzeuge/pi/image/verallgemeinern.sh). Solange das so ist, zeigt die
-Oberflaeche statt des Schreibtischs den Assistenten: Sprache -> Netz (WLAN oder LAN-Kabel)
--> Bildschirm -> fertig. Fehlt die Datei (z. B. auf einer selbst eingerichteten Box), gilt die
+Oberflaeche statt des Schreibtischs den Assistenten: Bildschirm -> Sprache -> Name -> Netz
+(WLAN oder LAN-Kabel) -> Herunterladen -> fertig. Fehlt die Datei (z. B. auf einer selbst eingerichteten Box), gilt die
 Ersteinrichtung als erledigt – so taucht der Assistent nach einem Update nie ungefragt auf.
 
 WLAN-Land: Der Funkchip darf nur die Kanaele des eingestellten Landes benutzen. Gesetzt wird es
@@ -201,7 +201,7 @@ class Ersteinrichtung:
             self._schreiben(d)
             return self.status()
         if a == "schritt":                       # Stand merken (ueberlebt Stromausfall und Neustart)
-            self.merken(schritt=max(0, min(4, int(daten.get("schritt") or 0))))
+            self.merken(schritt=max(0, min(5, int(daten.get("schritt") or 0))))
             return {"ok": True}
         if a == "laden":                         # Schritt "Herunterladen" starten (laeuft im Hintergrund)
             self.laden.starten()

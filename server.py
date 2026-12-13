@@ -801,6 +801,12 @@ def einstellungen_setzen(daten):
         e["musik_lautstaerke"] = max(0, min(100, int(daten["musik_lautstaerke"])))   # eigener Regler der Musik
     if isinstance(daten.get("radio"), str) and re.fullmatch(r"[a-z0-9]{0,20}", daten["radio"]):
         e["radio"] = daten["radio"]       # Retro-Internetradio ("zufall" = je Start ein Sender, "" = eingebaute Musik; Sender: web/radio.js)
+    if isinstance(daten.get("name"), str):   # eigener Name (Ersteinrichtung; auch Name der Box für Freunde)
+        e["name"] = re.sub(r"[\x00-\x1f]", "", daten["name"]).strip()[:24]
+        try:
+            LAN.box_name = e["name"] or LAN.box_name
+        except NameError:
+            pass
     if isinstance(daten.get("favoriten"), list):   # gemerkte Suchen im Fenster „Spiele aus dem Internet“
         fav, gesehen = [], set()
         for f in daten["favoriten"][:40]:
@@ -1588,6 +1594,8 @@ def startprobe(sid, aufgabe=None):
 STARTER = Spielstarter()
 ki_installieren.einrichten(sys.modules[__name__])
 LAN = lan.LanParty(nur_lokal=ENTWICKLUNG)
+if einstellungen().get("name"):              # eigener Name aus der Ersteinrichtung
+    LAN.box_name = einstellungen()["name"]
 FREUNDE = freunde.FreundeNetz(ENTWICKLUNG)
 # Fernsteuern: der Pi laesst PCs nach Bestaetigung am Bildschirm zu, die Windows-App steuert Pis fern
 KOPPLUNG = None if ATTRAPPE else koppeln.Kopplung()
@@ -6778,6 +6786,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.antwort(ANZEIGE.status(q.get("neu") == "1"))
             if url.path == "/api/ersteinrichtung":
                 return self.antwort(ERSTEINRICHTUNG.status())
+            if url.path == "/api/miyoo/wlan" and MIYOO:     # Dave OS: WLAN-Status, mit ?suchen=1 die Netze
+                import miyoo_wlan
+                q = parse_qs(url.query)
+                return self.antwort({**miyoo_wlan.status(), "netze": miyoo_wlan.netze() if q.get("suchen") else []})
             if url.path == "/api/pad/strom":
                 return self.pad_strom()
             if url.path == "/api/ki":
@@ -6920,6 +6932,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.antwort(einstellungen_setzen(daten))
             if url.path == "/api/ersteinrichtung":
                 return self.antwort(ERSTEINRICHTUNG.aktion(daten))
+            if url.path == "/api/miyoo/wlan" and MIYOO:     # Dave OS: mit einem Netz verbinden
+                import miyoo_wlan
+                return self.antwort(miyoo_wlan.verbinden(daten.get("ssid"), daten.get("kennwort")))
             if url.path == "/api/pad/attrappe" and ATTRAPPE:     # nur am PC: Gamepad-Knoepfe spielen (Test)
                 PAD.setzen(daten.get("zustand"))
                 return self.antwort({"ok": True})

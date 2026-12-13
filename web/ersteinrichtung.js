@@ -13,7 +13,7 @@ SYMBOLE.erst = sprite([
   "...kwwwwwwwwk...", "...kkkkkkkkkk...", ".....kgggk......", "....kkkkkkk.....", "................", "................"]);
 
 const ersteinrichtung = (() => {
-  const SCHRITTE = ["Bildschirm", "Sprache", "Netz", "Herunterladen", "Fertig"];
+  const SCHRITTE = ["Bildschirm", "Sprache", "Name", "Netz", "Herunterladen", "Fertig"];
   const MERKER = "davebox-erst-schritt";
   let f = null, inhalt = null, st = null, schritt = 0, uhr = null, liste = null, pfeileGezeigt = false;
 
@@ -28,7 +28,7 @@ const ersteinrichtung = (() => {
   function starten() {
     if (f) return;
     document.body.classList.add("erst-modus");
-    schritt = Math.min(4, Math.max(+(localStorage.getItem(MERKER) || 0), st.schritt || 0));
+    schritt = Math.min(5, Math.max(+(localStorage.getItem(MERKER) || 0), st.schritt || 0));
     const d = el(`<div class="erst"><div class="erst-punkte"></div><div class="erst-inhalt"></div></div>`);
     SCHRITTE.forEach((s, i) => d.firstChild.appendChild(el(`<span><i>${i + 1}</i>${s}</span>`)));
     inhalt = $(".erst-inhalt", d);
@@ -37,7 +37,7 @@ const ersteinrichtung = (() => {
     f.classList.add("erst-fenster");
     // B / Esc / Schliessen-Knopf: einen Schritt zurueck statt das Fenster zu schliessen
     f._wirklichZu = f._schliessen;
-    f._schliessen = () => { if (schritt > 0 && schritt < 4) { klang.zu(); zeigen(schritt - 1); } };
+    f._schliessen = () => { if (schritt > 0 && schritt < 5) { klang.zu(); zeigen(schritt - 1); } };
     f._liste = () => liste || el("<div></div>");
     zeigen(schritt);
   }
@@ -70,7 +70,7 @@ const ersteinrichtung = (() => {
     api("/api/ersteinrichtung", { aktion: "schritt", schritt: n }).catch(() => {});
     $$(".erst-punkte span", f).forEach((s, i) => { s.classList.toggle("jetzt", i === n); s.classList.toggle("erledigt", i < n); });
     inhalt.innerHTML = "";
-    [schrittBildschirm, schrittSprache, schrittNetz, schrittLaden, schrittFertig][n]();
+    [schrittBildschirm, schrittSprache, schrittName, schrittNetz, schrittLaden, schrittFertig][n]();
     mittig();
   }
 
@@ -127,7 +127,30 @@ const ersteinrichtung = (() => {
     knoepfe([{ text: "Zurück", aktion: () => zeigen(0) }, { text: "Weiter", haupt: true, aktion: weiter }]);
   }
 
-  /* ---------- 3. Netz ---------- */
+  /* ---------- 3. Name ---------- */
+  // Wie auf dem Miyoo: man meldet sich mit seinem Namen an. So begruesst einen die Box, und so
+  // sehen einen die Freunde im Netz (LAN-Party, Nachrichten).
+  function schrittName() {
+    inhalt.appendChild(el(`<div class="erst-kopf"><img class="sym" src="${SYMBOLE.erst}"><div>
+      <h2>Wie heißt du?</h2><p>So begrüßt dich die Dave Box – und so sehen dich deine Freunde im Netz.</p></div></div>`));
+    const d = el(`<div class="formular erst-name"><input class="eingabe" maxlength="24" autocomplete="off" spellcheck="false"
+      placeholder="Dein Name"></div>`);
+    inhalt.appendChild(d);
+    const ein = $("input", d);
+    ein.value = (zustand.einstellungen || {}).name || "";
+    const weiter = async () => {
+      const name = ein.value.trim();
+      if (!name) { klang.fehler(); meldung("Dein Name", "Bitte gib einen Namen ein – ein Spitzname reicht.", true); ein.focus(); return; }
+      try { zustand.einstellungen = await api("/api/einstellungen", { name }); }
+      catch (e) { meldung("Dein Name", e.message, true); return; }
+      zeigen(3);
+    };
+    ein.addEventListener("keydown", e => { if (e.key === "Enter") { e.stopPropagation(); weiter(); } });
+    knoepfe([{ text: "Zurück", aktion: () => zeigen(1) }, { text: "Weiter", haupt: true, aktion: weiter }]);
+    setTimeout(() => ein.focus(), 60);
+  }
+
+  /* ---------- 4. Netz ---------- */
 
   function schrittNetz() {
     const d = el(`<div class="erst-netz">
@@ -152,7 +175,7 @@ const ersteinrichtung = (() => {
       { text: "Neu suchen", id: "suchen", aktion: () => laden(true) },
       { text: "Verborgenes Netz …", id: "verborgen", aktion: verborgenesNetz },
       { text: "WLAN-Land …", id: "land", aktion: landKnopf },            // auch per Gamepad erreichbar
-      { text: "Zurück", id: "zurueck", aktion: () => zeigen(1) },
+      { text: "Zurück", id: "zurueck", aktion: () => zeigen(2) },
       { text: "Weiter", id: "weiter", aktion: () => weiterOhneNetz() },
     ]);
     if (st.attrappe) {           // am PC: LAN-Kabel spielen
@@ -221,7 +244,7 @@ const ersteinrichtung = (() => {
     }
 
     async function auffrischen() {
-      if (!f || schritt !== 2 || beschaeftigt) return;
+      if (!f || schritt !== 3 || beschaeftigt) return;
       const vorher = JSON.stringify(st.netz);
       try { st = await api("/api/ersteinrichtung"); } catch (e) { return; }
       if (JSON.stringify(st.netz) === vorher) return;      // nichts neu zeichnen, sonst springt die Liste
@@ -267,9 +290,9 @@ const ersteinrichtung = (() => {
     }
 
     function weiterOhneNetz() {
-      if (verbunden()) { zeigen(3); return; }
+      if (verbunden()) { zeigen(4); return; }
       frage("Ohne Internet", "Die Spiele auf der Box laufen auch ohne Internet. Spiele aus dem Internet, Cover und Updates gehen dann aber nicht. Das WLAN kannst du später unter Einstellungen → WLAN einrichten.",
-        "Ohne Internet weiter", () => { zeigen(3); });
+        "Ohne Internet weiter", () => { zeigen(4); });
     }
 
     malen();
@@ -310,8 +333,8 @@ const ersteinrichtung = (() => {
     const box = $(".erst-teile", d), statusText = $(".erst-laden-status", d);
     knoepfe([
       { text: "Nochmal versuchen", id: "nochmal", aktion: nochmal },
-      { text: "Zurück", id: "zurueck", aktion: () => zeigen(2) },
-      { text: "Weiter", id: "weiter", haupt: true, aktion: () => zeigen(4) },
+      { text: "Zurück", id: "zurueck", aktion: () => zeigen(3) },
+      { text: "Weiter", id: "weiter", haupt: true, aktion: () => zeigen(5) },
     ]);
     knopf("nochmal").classList.add("versteckt");
     let zeilen = {};
@@ -362,7 +385,7 @@ const ersteinrichtung = (() => {
     }
 
     async function auffrischen() {
-      if (!f || schritt !== 3) return;
+      if (!f || schritt !== 4) return;
       try { st = await api("/api/ersteinrichtung"); } catch (e) { return; }   // Server startet nach Update kurz neu
       malen();
       if (st.laden.fertig) { clearInterval(uhr); uhr = null; }
@@ -504,7 +527,7 @@ const ersteinrichtung = (() => {
       <li><b>Notausgang:</b> F12 zwei Sekunden halten (Gamepad: Select + Start) beendet jedes Spiel.</li>
       <li><b>Einstellungen:</b> WLAN, Bluetooth-Gamepads, Lautstärke und Bildschirm findest du im Dave-Menü.</li></ul>`));
     knoepfe([
-      { text: "Zurück", id: "zurueck", aktion: () => zeigen(3) },
+      { text: "Zurück", id: "zurueck", aktion: () => zeigen(4) },
       { text: "Los geht's!", id: "los", haupt: true, aktion: abschliessen },
     ]);
   }

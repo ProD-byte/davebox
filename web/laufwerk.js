@@ -1,38 +1,6 @@
 /* ================================================================ CD-Laufwerk
-   Einlegen beim Start, Wechseln im Spiel, Auswerfen nach dem Spiel – mit kleiner
-   Animation, Laufwerksgeraeusch und Symbol in der Leiste. */
-
-/* ---------- Geraeusch (selbst erzeugt, kein fremder Ton) ---------- */
-klang.laufwerk = function (art) {
-  klang.wecken();
-  const ctx = klang.kontext(), ziel = klang.ziel();
-  if (!ctx) return;
-  const t0 = ctx.currentTime;
-  const motor = (start, dauer, von, bis, laut = 0.035) => {
-    const o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter();
-    o.type = "sawtooth"; f.type = "lowpass"; f.frequency.value = 900;
-    o.frequency.setValueAtTime(von, t0 + start); o.frequency.linearRampToValueAtTime(bis, t0 + start + dauer);
-    g.gain.setValueAtTime(0.0001, t0 + start); g.gain.linearRampToValueAtTime(laut, t0 + start + 0.05);
-    g.gain.setValueAtTime(laut, t0 + start + dauer - 0.06); g.gain.linearRampToValueAtTime(0.0001, t0 + start + dauer);
-    o.connect(f).connect(g).connect(ziel); o.start(t0 + start); o.stop(t0 + start + dauer + 0.02);
-  };
-  const klack = (start, laut = 0.25) => {
-    const n = ctx.createBuffer(1, ctx.sampleRate * 0.04, ctx.sampleRate), d = n.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 4);
-    const q = ctx.createBufferSource(), g = ctx.createGain(), f = ctx.createBiquadFilter();
-    q.buffer = n; f.type = "bandpass"; f.frequency.value = 1800; g.gain.value = laut;
-    q.connect(f).connect(g).connect(ziel); q.start(t0 + start);
-  };
-  const surren = (start, dauer) => {
-    const o = ctx.createOscillator(), g = ctx.createGain();
-    o.type = "sine"; o.frequency.setValueAtTime(180, t0 + start); o.frequency.exponentialRampToValueAtTime(1400, t0 + start + dauer);
-    g.gain.setValueAtTime(0.0001, t0 + start); g.gain.linearRampToValueAtTime(0.02, t0 + start + 0.2);
-    g.gain.linearRampToValueAtTime(0.0001, t0 + start + dauer);
-    o.connect(g).connect(ziel); o.start(t0 + start); o.stop(t0 + start + dauer + 0.02);
-  };
-  if (art === "aus") { klack(0); motor(0.02, 0.38, 70, 90); klack(0.42, 0.18); motor(0.85, 0.35, 90, 70); klack(1.22); }
-  else { klack(0); motor(0.02, 0.32, 70, 90); motor(0.55, 0.32, 90, 70); klack(0.9); surren(0.95, 0.7); }
-};
+   Einlegen beim Start, Wechseln im Spiel, Auswerfen nach dem Spiel – mit Animation,
+   echtem Laufwerksgeraeusch und Symbol in der Leiste. */
 
 /* ---------- Animation ---------- */
 // Name und Cover des laufenden Spiels (fuer CD-Aufdruck und Disketten-Etikett).
@@ -77,23 +45,175 @@ function beschriften(feld, spiel, nummer, wort) {
   $("span", feld).textContent = nummer ? `${wort.toUpperCase()} ${nummer}` : "";
 }
 
-function cdAnimation(art, text, unten) {
+/* Klassisches beiges Schubladen-Laufwerk der 90er – dieselbe Zeichnung wie auf dem Miyoo
+   (miyoo/oberflaeche/main.c, cd_bild): Schublade fährt heraus, die CD wird hineingelegt, Schublade
+   zu, Leuchte blinkt. Gezeichnet auf ein 640×480-Canvas, Geräusche aus web/klang (CC0, freesound). */
+const CD = { R: 118, RY: 40, SCHLITZ: 236, W: 640, H: 480 };
+const cdTon = {};
+function cdGeraeusch(art) {
+  klang.wecken();
+  const ctx = klang.kontext(), ziel = klang.ziel();
+  if (!ctx || zustand.stumm) return;
+  const datei = art === "aus" ? "klang/cd_aus.wav" : "klang/cd_ein.wav";
+  const spielen = buf => { const q = ctx.createBufferSource(), g = ctx.createGain(); g.gain.value = 1.3;
+                           q.buffer = buf; q.connect(g).connect(ziel); q.start(); };
+  if (cdTon[datei]) return spielen(cdTon[datei]);
+  fetch(datei).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b))
+    .then(buf => { cdTon[datei] = buf; spielen(buf); }).catch(() => {});
+}
+klang.laufwerk = cdGeraeusch;
+
+const sanft = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+function cdZustand(einlegen, t) {
+  if (einlegen) return { auf: t < 1.3 ? sanft(t / 0.45) : 1 - sanft((t - 1.3) / 0.55),
+                         hoch: 1 - sanft((t - 0.45) / 0.6), led: t > 1.85 && (Math.floor(t * 8) & 1) };
+  return { auf: sanft((t - 0.3) / 0.5), hoch: 0, led: t < 0.3 && (Math.floor(t * 8) & 1) };
+}
+
+function cdZeichner(c) {
+  const g = c.getContext("2d", { willReadFrequently: true });
+  const hx = n => "#" + n.toString(16).padStart(6, "0");
+  const rgba = (f, a = 255) => typeof f === "string" ? f : `rgba(${f[0]},${f[1]},${f[2]},${a / 255})`;
+  const re = (x, y, w, h, f, a) => { if (w <= 0 || h <= 0) return; g.fillStyle = rgba(f, a); g.fillRect(x, y, w, h); };
+  const rund = (x, y, w, h, r, f, a) => { g.fillStyle = rgba(f, a); g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); };
+  const rahmen = (x, y, w, h, r, f) => { g.strokeStyle = rgba(f); g.lineWidth = 1; g.beginPath(); g.roundRect(x + .5, y + .5, w - 1, h - 1, r); g.stroke(); };
+  const kreis = (x, y, r, f, a) => { g.fillStyle = rgba(f, a); g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+  const verlauf = (x, y, w, h, o, u) => { const v = g.createLinearGradient(0, y, 0, y + h); v.addColorStop(0, o); v.addColorStop(1, u); g.fillStyle = v; g.fillRect(x, y, w, h); };
+  const ellipse = (cx, cy, rx, ry, f, ymin, ymax, a = 255) => {
+    g.save(); g.beginPath(); g.rect(0, ymin, CD.W, ymax - ymin); g.clip();
+    g.fillStyle = rgba(f, a); g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, 7); g.fill(); g.restore();
+  };
+  // CD flach liegend, Pixel für Pixel wie eine echte gepresste Scheibe (Loch, klarer Ring, Spiegel, Aufdruck)
+  function scheibe(cx, cy, skala, minY, vorne, cover) {
+    const RR = Math.round(CD.R * skala), RYY = Math.round(CD.RY * skala), k = RR / RYY;
+    const x0 = cx - RR, y0 = Math.max(0, minY, cy - RYY), y1 = Math.min(vorne, CD.H, cy + RYY + 4);
+    if (y1 <= y0) return;
+    const bild = g.getImageData(x0, y0, 2 * RR + 1, y1 - y0), p = bild.data;
+    for (let y = y0; y < y1; y++) for (let x = cx - RR; x <= cx + RR; x++) {
+      const dx = x - cx, dy = (y - cy) * k, rr = dx * dx + dy * dy, i = ((y - y0) * bild.width + (x - x0)) * 4;
+      let R, G, B;
+      if (rr > RR * RR) {
+        const dy2 = (y - 3 - cy) * k;
+        if (y > cy && dx * dx + dy2 * dy2 <= RR * RR) { R = 120; G = 124; B = 134; } else continue;
+      } else {
+        const r = Math.sqrt(rr) / RR;
+        if (r < 0.125) continue;
+        if (r < 0.275) {                                  // durchsichtig: Untergrund schimmert durch
+          const a = p[i + 3] / 255;
+          R = (p[i] * a + 11 * (1 - a) + 200) / 2; G = (p[i + 1] * a + 22 * (1 - a) + 206) / 2; B = (p[i + 2] * a + 38 * (1 - a) + 214) / 2;
+          if (r > 0.26 || r < 0.14) { R -= 30; G -= 30; B -= 30; }
+        } else if (r < 0.38 || !cover) {                  // Spiegel mit Regenbogen
+          const w = Math.atan2(dy, dx), h = w * 2 + r * 6, glanz = 0.5 + 0.5 * Math.cos(2 * w - 0.9);
+          const basis = 178 + 60 * glanz;
+          R = basis + 28 * Math.sin(h); G = basis + 28 * Math.sin(h + 2.1); B = basis + 28 * Math.sin(h + 4.2) + 8;
+          if (r > 0.37 && cover) { R -= 40; G -= 40; B -= 40; }
+        } else if (r > 0.975) { R = 168; G = 172; B = 182; }
+        else {                                            // Aufdruck: Cover, Licht von links oben
+          const sx = Math.min(cover.w - 1, Math.max(0, Math.floor((dx + RR) * cover.w / (2 * RR))));
+          const sy = Math.min(cover.h - 1, Math.max(0, Math.floor((dy + RR) * cover.h / (2 * RR))));
+          const j = (sy * cover.w + sx) * 4, licht = 0.9 + 0.18 * (-dx - dy) / (2 * RR);
+          R = cover.d[j] * licht; G = cover.d[j + 1] * licht; B = cover.d[j + 2] * licht;
+        }
+      }
+      p[i] = R; p[i + 1] = G; p[i + 2] = B; p[i + 3] = 255;
+    }
+    g.putImageData(bild, x0, y0);
+  }
+  return function bild(auf, hoch, led, name, cover, zeile) {
+    g.clearRect(0, 0, CD.W, CD.H);
+    const X0 = 130, X1 = 510, OBEN = 150, VORN = 196, UNTEN = 300, TX0 = 150, TX1 = 490, TY = 210, TH = 40, M = CD.W / 2;
+    const O = Math.round(auf * 150);
+    for (let y = OBEN; y < VORN; y++) {                  // Blechdeckel mit Aufkleber
+      const q = (y - OBEN) / (VORN - OBEN), xa = 168 + Math.round((X0 - 168) * q), xb = 472 + Math.round((X1 - 472) * q);
+      const hell = 206 + Math.round(20 * q);
+      re(xa, y, xb - xa, 1, [hell, hell - 2, hell - 8]);
+    }
+    re(262, 160, 110, 14, hx(0xf1d56b)); re(300, 162, 56, 5, hx(0xfaf7ee)); re(278, 168, 40, 3, hx(0x9a8a4a));
+    verlauf(X0, VORN, X1 - X0, UNTEN - VORN, "#eee9dc", "#d6cfbd");
+    re(X0, VORN, X1 - X0, 1, "#fdfbf5");
+    rahmen(X0, VORN, X1 - X0, UNTEN - VORN, 3, "#9d9686");
+    rund(TX0 - 3, TY - 3, TX1 - TX0 + 6, TH + 8, 4, "#b9b19c");
+    if (O > 0) re(TX0, TY, TX1 - TX0, TH, "#151412");
+    kreis(176, 274, 6, "#6e675a"); kreis(176, 274, 3, "#2a2722");
+    rund(206, 268, 18, 12, 2, "#6e675a"); rund(210, 271, 10, 6, 1, "#3a3631");
+    g.textBaseline = "top"; g.textAlign = "left";
+    g.fillStyle = "#5d574a"; g.font = "12px DejaVu Sans, sans-serif"; g.fillText("COMPACT", 372, 260);
+    g.fillStyle = "#4a4539"; g.font = "bold 14px DejaVu Sans, sans-serif"; g.fillText("disc", 372, 272);
+    kreis(426, 279, 3, led ? "#6dff4a" : "#33402b");
+    if (led) kreis(426, 279, 7, [0x6d, 0xff, 0x4a], 60);
+    rund(442, 268, 46, 20, 5, "#cfc7b2"); rahmen(442, 268, 46, 20, 5, "#6e675a");
+    for (let j = 0; j < 5; j++) re(465 - j, 255 + j, 2 * j + 1, 1, "#4a4539");
+    re(460, 261, 11, 2, "#4a4539");
+    if (O > 0) {                                         // Schublade: schwarz, Mulden, Laserschlitz, Drehteller
+      const vorne = TY + O, SX0 = TX0 + 12, SX1 = TX1 - 12, S = CD.SCHLITZ;
+      re(SX0, S, SX1 - SX0, vorne - S, "#26262a"); re(SX0, S, 2, vorne - S, "#3c3c42"); re(SX1 - 2, S, 2, vorne - S, "#19191c");
+      const cy = vorne - CD.RY - 12;
+      ellipse(M, cy, CD.R + 8, CD.RY + 3, "#3a3a40", S, vorne);
+      ellipse(M, cy + 1, CD.R + 7, CD.RY + 2, "#1c1c1f", S, vorne);
+      ellipse(M, cy, CD.R * 2 / 3 + 2, CD.RY * 2 / 3 + 1, "#34343a", S, vorne);
+      ellipse(M, cy + 1, CD.R * 2 / 3, CD.RY * 2 / 3, "#151517", S, vorne);
+      const lx0 = M - 22, lx1 = M + 22, bis = Math.min(cy, vorne);
+      re(lx0, S, lx1 - lx0, bis - S, "#060607"); re(lx0 + 6, S, 2, bis - S, "#4a4d55"); re(lx1 - 8, S, 2, bis - S, "#4a4d55");
+      re(lx0 - 1, S, 1, Math.max(0, cy - S), "#3a3a40");
+      const ly = cy - CD.RY / 2 - 4;
+      if (ly > S + 4 && ly < vorne) {
+        ellipse(M, ly, 13, 6, "#3d4048", S, vorne); ellipse(M, ly, 7, 3, "#1d2c66", S, vorne); ellipse(M - 2, ly - 1, 2, 1, "#b9c8ff", S, vorne);
+      }
+      ellipse(M, cy, CD.R / 4, CD.RY / 4 + 1, "#060607", S, vorne);
+      ellipse(M, cy + 2, CD.R / 7, CD.RY / 7 + 1, "#55585f", S, vorne);
+      ellipse(M, cy + 1, CD.R / 16, CD.RY / 16 + 1, "#8b8f98", S, vorne);
+      if (hoch > 0.001 && hoch < 0.999)                  // Schatten der schwebenden CD
+        ellipse(M, cy + 6, CD.R * (1 + 0.25 * hoch), CD.RY, [5, 5, 6], S, vorne, 150 * (1 - hoch));
+      if (hoch < 0.999) scheibe(M, cy - Math.round(hoch * 300), 1 + 0.15 * hoch, hoch > 0.001 ? 0 : S, vorne, cover);
+    }
+    rund(TX0, TY + O, TX1 - TX0, TH, 3, "#e2dbc7");      // Schubladenblende
+    verlauf(TX0 + 2, TY + O + 2, TX1 - TX0 - 4, TH - 4, "#ece6d4", "#d9d1bb");
+    re(TX0 + 2, TY + O + TH - 2, TX1 - TX0 - 4, 1, "#a59d88");
+    g.textAlign = "center"; g.fillStyle = "#fff"; g.font = "bold 20px DejaVu Sans, sans-serif";
+    g.fillText(name, M, 408, CD.W - 40);
+    g.fillStyle = "#d8d2c4"; g.font = "15px DejaVu Sans, sans-serif"; g.fillText(zeile, M, 438, CD.W - 40);
+  };
+}
+
+// Cover als Pixel (für den Aufdruck); null, wenn es keins gibt oder es nicht lädt
+function cdCover(url) {
+  return new Promise(fertig => {
+    if (!url) return fertig(null);
+    const b = new Image();
+    b.onload = () => {
+      try {
+        const c = document.createElement("canvas"); c.width = c.height = 240;
+        const g = c.getContext("2d"), s = Math.max(240 / b.width, 240 / b.height);
+        g.fillStyle = "#222"; g.fillRect(0, 0, 240, 240);
+        g.drawImage(b, (240 - b.width * s) / 2, (240 - b.height * s) / 2, b.width * s, b.height * s);
+        fertig({ w: 240, h: 240, d: g.getImageData(0, 0, 240, 240).data });
+      } catch (e) { fertig(null); }
+    };
+    b.onerror = () => fertig(null);
+    b.src = url;
+  });
+}
+
+async function cdAnimation(art, text, unten) {
   $$(".cd-anim").forEach(x => x.remove());
-  const a = el(`<div class="cd-anim ${art}">
-      <div class="cd-laufwerk"><div class="cd-welt">
-        <div class="cd-oben"></div><div class="cd-seite"></div>
-        <div class="cd-lade"><div class="cd-mulde"></div><div class="cd-scheibe"><div class="cd-druck"></div><div class="cd-marker"><b class="kein-tr"></b><span></span></div></div><div class="cd-blende"></div></div>
-        <div class="cd-front"><div class="cd-schlitz"></div><div class="cd-led"></div><div class="cd-knopf"></div></div>
-      </div></div>
-      <div class="cd-text kein-tr"></div><div class="cd-unten"></div></div>`);
-  const l = zustand.laeuft;
-  beschriften($(".cd-scheibe", a), laufwerkSpiel(), scheibenNummer(text, l && l.cds ? l.cds.length : undefined), "CD");
-  $(".cd-text", a).textContent = text || "";
-  $(".cd-unten", a).textContent = unten || "";
+  const spiel = laufwerkSpiel(), einlegen = art !== "aus";
+  const l = zustand.laeuft, nr = scheibenNummer(text, l && l.cds ? l.cds.length : undefined);
+  const name = (spiel.name || "").split(/\s*[:–]\s+|\s+-\s+/)[0];
+  const zeile = tr(einlegen ? (nr ? `CD ${nr} wird eingelegt …` : "CD wird eingelegt …")
+                            : unten && unten !== "ausgeworfen" ? "CD " + unten : "CD ausgeworfen");
+  const a = el(`<div class="cd-anim"><canvas width="${CD.W}" height="${CD.H}"></canvas></div>`);
   $("#buehne").appendChild(a);
-  klang.laufwerk(art === "aus" ? "aus" : "ein");
-  setTimeout(() => a.classList.add("weg"), art === "aus" ? 2300 : 2000);
-  setTimeout(() => a.remove(), art === "aus" ? 2700 : 2400);
+  const cover = await cdCover(spiel.cover);
+  const zeichne = cdZeichner($("canvas", a)), dauer = einlegen ? 2800 : 1700, start = performance.now();
+  cdGeraeusch(einlegen ? "ein" : "aus");
+  const schritt = jetzt => {
+    if (!a.isConnected) return;
+    const t = (jetzt - start) / 1000, z = cdZustand(einlegen, Math.min(t, dauer / 1000));
+    zeichne(z.auf, z.hoch, z.led, name, cover, zeile);
+    if (t * 1000 < dauer) requestAnimationFrame(schritt);
+    else { a.classList.add("weg"); setTimeout(() => a.remove(), 400); }
+  };
+  requestAnimationFrame(schritt);
 }
 
 /* ---------- Zustand waehrend des Spiels ---------- */
