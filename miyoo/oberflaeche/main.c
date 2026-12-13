@@ -17,6 +17,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
+#include <dirent.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -824,12 +825,39 @@ static void musik_an(void)
 /* --- Spiel starten -------------------------------------------------------- */
 /* Läuft ein Spiel, gibt die Oberfläche den Bildschirm frei, bis es vorbei ist (auch wenn es
    anders gestartet wurde: Handy, Absturz-Hilfe ...). */
+/* Läuft ein Emulator? Direkt in /proc nachsehen: weckt den (ausgelagerten) Server nicht auf,
+   der sonst dem Spiel Speicher wegnimmt. */
+static int emulator_laeuft(void)
+{
+    DIR *d = opendir("/proc");
+    if (!d) return 0;
+    struct dirent *e;
+    int da = 0;
+    while (!da && (e = readdir(d))) {
+        if (e->d_name[0] < '0' || e->d_name[0] > '9') continue;
+        char pfad[64], name[32] = "";
+        snprintf(pfad, sizeof pfad, "/proc/%s/comm", e->d_name);
+        FILE *f = fopen(pfad, "r");
+        if (!f) continue;
+        if (fgets(name, sizeof name, f)) name[strcspn(name, "\n")] = 0;
+        fclose(f);
+        da = !strcmp(name, "dosbox") || !strcmp(name, "scummvm");
+    }
+    closedir(d);
+    return da;
+}
+
 static void spiel_abwarten(void)
 {
     int spiel = 1;
     musik_aus();
     SDL_QuitSubSystem(SDL_INIT_VIDEO);
-    while (spiel) { sleep(1); spiel = 0; status_holen(&spiel); }   /* Server weg -> zurück */
+    sleep(3);                                      /* DOSBox kommt hoch */
+    while (spiel) {
+        sleep(2);
+        if (emulator_laeuft()) continue;
+        spiel = 0; status_holen(&spiel);           /* zur Sicherheit beim Server nachfragen */
+    }
     SDL_InitSubSystem(SDL_INIT_VIDEO);
     SDL_ShowCursor(0);
     grafik_start();

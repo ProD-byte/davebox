@@ -1385,6 +1385,12 @@ def conf_fuer_miyoo(conf):
             v = _MIYOO_WERTE.get((k, v), v)
             z = f"{k}={v}"
         raus.append(z)
+    # SVGA-Spiele (z. B. Warcraft II in 640x480): nur jedes zweite Bild zeichnen, das spart
+    # dem schwachen Prozessor viel Arbeit fuer das eigentliche Spiel
+    klein = conf.lower()
+    if "machine=svga" in klein.replace(" ", "") and "frameskip" not in klein:
+        stelle = next((i for i, z in enumerate(raus) if z.strip().lower() == "[autoexec]"), len(raus))
+        raus[stelle:stelle] = ["[render]", "frameskip=1", ""]
     return "\n".join(raus) + "\n"
 
 
