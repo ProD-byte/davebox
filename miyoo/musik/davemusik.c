@@ -196,7 +196,7 @@ int main(int argc, char **argv)
     signal(SIGINT, signal_ende);
     signal(SIGPIPE, SIG_IGN);
     if (SDL_Init(SDL_INIT_AUDIO) != 0) { fprintf(stderr, "SDL: %s\n", SDL_GetError()); return 1; }
-    if (Mix_OpenAudio(44100, AUDIO_S16SYS, 2, 4096) != 0) { fprintf(stderr, "Mixer: %s\n", Mix_GetError()); return 1; }
+    if (Mix_OpenAudio(48000, AUDIO_S16SYS, 2, 4096)   /* wie der Tonchip (mi_ao), sonst läuft alles zu schnell */ != 0) { fprintf(stderr, "Mixer: %s\n", Mix_GetError()); return 1; }
 
     int nr = 0, fehler_folge = 0;
     static Strom s;
@@ -244,7 +244,15 @@ int main(int argc, char **argv)
         Mix_PlayMusic(m, 1);
         for (int v = 0; v <= laut && !ende; v += 4) { Mix_VolumeMusic(v); SDL_Delay(60); }  /* einblenden */
         Mix_VolumeMusic(laut);
-        while (!ende && Mix_PlayingMusic()) SDL_Delay(200);
+        for (int t = 0; !ende && Mix_PlayingMusic(); t++) {
+            SDL_Delay(200);
+            if (getenv("DAVEMUSIK_PROTOKOLL") && t % 10 == 0) {
+                pthread_mutex_lock(&s.sperre);
+                fprintf(stderr, "Puffer %ld KB, gelesen %ld KB, empfangen %ld KB\n",
+                        (s.schreib - s.lese) / 1024, s.lese / 1024, s.schreib / 1024);
+                pthread_mutex_unlock(&s.sperre);
+            }
+        }
         if (ende) { Mix_FadeOutMusic(700); SDL_Delay(750); }
         Mix_HaltMusic();
         unlink("/tmp/davemusik_jetzt");

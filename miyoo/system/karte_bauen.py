@@ -26,7 +26,8 @@ ONION = GERAETEDATEIEN / "onion-tmp_update"
 
 # Onion-Helfer, die Dave OS (noch) mitbenutzt
 HELFER_BIN = ["keymon", "batmon", "shutdown", "dropbear", "bftpd", "bftpdutmp", "ntpdate", "axp", "read_uuid", "iw"]
-HELFER_LIB = ["libshmvar.so", "libsqlite3.so", "libsqlite3.so.0", "libcrypt.so.1", "libutil.so.1"]
+HELFER_LIB = ["libshmvar.so", "libsqlite3.so", "libsqlite3.so.0", "libcrypt.so.1", "libutil.so.1",
+              "libnl-3.so.200", "libnl-genl-3.so.200"]          # libnl: für iw (WLAN-Stromsparen aus)
 HELFER_CONF = ["passwd", "group", "bftpd.conf", "keymap.json"]
 
 # Dave-Box-Code: alles außer diesen Ordnern

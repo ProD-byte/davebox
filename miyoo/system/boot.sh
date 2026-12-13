@@ -64,7 +64,11 @@ keymon >/dev/null 2>&1 &
     ifconfig wlan0 up
     $SD/miyoo/app/wpa_supplicant -B -D nl80211 -iwlan0 -c /appconfigs/wpa_supplicant.conf
     udhcpc -i wlan0 -s /etc/init.d/udhcpc.script >/dev/null 2>&1 &
-    iw dev wlan0 set power_save off 2>/dev/null
+    # WLAN-Stromsparen aus (sonst kommen Radio und Downloads nur stoßweise);
+    # iw braucht libnl (Helfer-lib) und OpenSSL (aus unserem Python); nach der Verbindung noch einmal
+    IWLIB=$LD_LIBRARY_PATH:/mnt/SDCARD/DaveOS/python/lib
+    LD_LIBRARY_PATH=$IWLIB iw dev wlan0 set power_save off 2>/dev/null
+    ( sleep 15; LD_LIBRARY_PATH=$IWLIB iw dev wlan0 set power_save off 2>/dev/null ) &
     mkdir -p $SYS/etc/dropbear
     dropbear -R -B
     bftpd -d -c $SYS/config/bftpd.conf
