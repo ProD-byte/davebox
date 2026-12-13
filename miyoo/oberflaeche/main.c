@@ -18,6 +18,8 @@
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <dirent.h>
+#include <ctype.h>
+#include <strings.h>
 #include <math.h>
 #include <time.h>
 #include <unistd.h>
@@ -163,7 +165,8 @@ static TTF_Font *schrift(const char *ordner, const char *datei, int groesse)
 typedef struct {
     char id[64], name[160], genre[48], icon[160];
     int neu, cd;               /* cd: spielt mit (eingebundener) CD */
-    double zuletzt;
+    double zuletzt, spielzeit;
+    int handbuecher, setup;
     SDL_Surface *kachel;       /* verkleinertes Cover für die Kachel */
     int laden;                 /* 0 = noch nicht, 1 = geladen/versucht */
 } Spiel;
@@ -244,6 +247,9 @@ static int spiele_laden(void)
         JWert *cds = json_feld(e, "cds");
         s->cd = cds && cds->typ == J_LISTE && cds->kind;
         s->zuletzt = json_zahl(e, "zuletzt", 0);
+        s->spielzeit = json_zahl(e, "spielzeit", 0);
+        s->handbuecher = json_anzahl(json_feld(e, "handbuecher"));
+        s->setup = json_text(e, "setup", NULL) != NULL;
     }
     json_frei(liste);
 
@@ -541,12 +547,12 @@ typedef struct {
     int offen, knopf, ab, zeilen, sichtbar;
     char id[64], name[160];
     char *text;
-    char fakten[512];
+    char fakten[512], gespielt[200];
     SDL_Surface *cover;
     volatile int fertig;
 } Info;
 static Info info;
-static const char *info_knoepfe[] = {"▶ Spielen", "Handbuch", "Technik", "Schließen"};
+static const char *info_knoepfe[] = {"▶ Spielen", "Handbuch", "Mehr …", "Schließen"};
 
 static void liste_als_text(JWert *w, char *ziel, size_t n)
 {
@@ -621,6 +627,9 @@ static void *info_lader(void *x)
     return NULL;
 }
 
+static void zuletzt_text(double wann, char *ziel, size_t n);
+static void dauer_text(double sek, char *ziel, size_t n);
+
 static void info_oeffnen(Spiel *s)
 {
     pthread_mutex_lock(&sperre);
@@ -630,6 +639,12 @@ static void info_oeffnen(Spiel *s)
     info.offen = 1;
     kopiere(info.id, sizeof info.id, s->id);
     kopiere(info.name, sizeof info.name, s->name);
+    if (s->zuletzt > 0) {                      /* wie am PC: zuletzt gespielt · insgesamt */
+        char a[64], b[64];
+        zuletzt_text(s->zuletzt, a, sizeof a);
+        dauer_text(s->spielzeit, b, sizeof b);
+        snprintf(info.gespielt, sizeof info.gespielt, T("Zuletzt gespielt %s · insgesamt %s"), a, b);
+    }
     pthread_mutex_unlock(&sperre);
     pthread_t t;
     if (pthread_create(&t, NULL, info_lader, strdup(s->id)) == 0) pthread_detach(t);
@@ -686,6 +701,10 @@ static void info_zeichnen(void)
         int zy = iy + 30;
         if (info.fakten[0]) {
             text(f_klein, text_kuerzen(f_klein, info.fakten, tw, kurz, sizeof kurz), tx, zy, F_GRAU, LINKS);
+            zy += 22;
+        }
+        if (info.gespielt[0]) {
+            text(f_klein, text_kuerzen(f_klein, info.gespielt, tw, kurz, sizeof kurz), tx, zy, F_GELB, LINKS);
             zy += 22;
         }
         int sichtbare = (y + h - 64 - zy) / TTF_FontLineSkip(f_text);
@@ -1286,11 +1305,12 @@ static void cd_probe(const char *id)
     }
 }
 
-static void spiel_starten(const char *id)
+static void spiel_starten_modus(const char *id, const char *modus)
 {
-    char json[160], idj[100];
+    char json[200], idj[100];
     netz_json_text(idj, sizeof idj, id);
-    snprintf(json, sizeof json, "{\"id\": %s}", idj);
+    if (modus) snprintf(json, sizeof json, "{\"id\": %s, \"modus\": \"%s\"}", idj, modus);
+    else snprintf(json, sizeof json, "{\"id\": %s}", idj);
     im_spiel = 1;                    /* der Statuswächter pausiert */
     musik_aus();                     /* vor dem Spiel still (DOSBox braucht den Ton) */
     /* Name und CD merken: die Spieleliste wird nach dem Spiel neu geladen */
@@ -1336,6 +1356,7 @@ static void spiel_starten(const char *id)
     if (mit_cd) { schreibtisch(); cd_animation(name, cover, 0); neu_zeichnen = 1; }
     if (cover) SDL_FreeSurface(cover);
 }
+static void spiel_starten(const char *id) { spiel_starten_modus(id, NULL); }
 
 /* --- Ja/Nein-Abfrage ------------------------------------------------------ */
 static int frage_offen, frage_ja;
@@ -1826,19 +1847,22 @@ static int ersteinrichtung_offen(void)
 }
 
 /* Dave-Menü → Einstellungen */
+#include "funktionen.c"
+
 static void einstellungen_fenster(void)
 {
     int wahl = 0;
     for (;;) {
         char name_z[80];
         snprintf(name_z, sizeof name_z, "%s", mein_name[0] ? mein_name : "—");
-        const char *e[] = {T("Sprache"), T("Dein Name"), "WLAN", T("Ersteinrichtung wiederholen")};
-        const char *r[] = {englisch ? "English" : "Deutsch", name_z, NULL, NULL};
-        wahl = auswahl(T("Einstellungen"), NULL, e, r, 4, wahl);
+        const char *e[] = {T("Ton & Musik"), T("Sprache"), T("Dein Name"), "WLAN", T("Ersteinrichtung wiederholen")};
+        const char *r[] = {NULL, englisch ? "English" : "Deutsch", name_z, NULL, NULL};
+        wahl = auswahl(T("Einstellungen"), NULL, e, r, 5, wahl);
         if (wahl < 0) return;
-        if (wahl == 0) sprache_waehlen(T("Sprache"));
-        else if (wahl == 1) name_eingeben();
-        else if (wahl == 2) wlan_einrichten(0);
+        if (wahl == 0) ton_fenster();
+        else if (wahl == 1) sprache_waehlen(T("Sprache"));
+        else if (wahl == 2) name_eingeben();
+        else if (wahl == 3) wlan_einrichten(0);
         else ersteinrichtung();
     }
 }
@@ -1899,7 +1923,19 @@ static void taste(int t)
             kopiere(id, sizeof id, info.id);
             info_schliessen();
             spiel_starten(id);
-        } else if (t == T_A) melde(T("Handbuch und Technik kommen in einem der nächsten Schritte."));
+        } else if (t == T_A && info.knopf == 1) {
+            char id[64], name[160];
+            kopiere(id, sizeof id, info.id); kopiere(name, sizeof name, info.name);
+            handbuch_zeigen(id, name);
+        } else if (t == T_A && info.knopf == 2) {
+            char id[64];
+            kopiere(id, sizeof id, info.id);
+            spiel_mehr(id);
+        } else if (t == T_Y) {
+            char id[64];
+            kopiere(id, sizeof id, info.id);
+            technik_zeigen(id);
+        }
         return;
     }
     int seite = wahl / PRO_SEITE, spalte = (wahl % PRO_SEITE) % SPALTEN, reihe = (wahl % PRO_SEITE) / SPALTEN;
@@ -1956,14 +1992,17 @@ static void fernbedienung(const char *ordner)
 {
     FILE *f = fopen("/tmp/daveos_tasten", "r");
     if (f) {
+        /* erst alles lesen und die Datei löschen: öffnet eine Taste ein Fenster, holt sich
+           dieses die restlichen Tasten aus demselben Puffer (sonst kämen sie doppelt) */
         char w[32];
-        while (fscanf(f, "%31s", w) == 1) {
+        fern_anzahl = fern_pos = 0;
+        while (fern_anzahl < 64 && fscanf(f, "%31s", w) == 1) {
             int t = taste_von_name(w);
-            if (t) taste(t);
-            else if (!strcmp(w, "warte")) { usleep(500000); }
+            if (t) fern_puffer[fern_anzahl++] = t;
         }
         fclose(f);
         unlink("/tmp/daveos_tasten");
+        while (fern_pos < fern_anzahl) taste(fern_puffer[fern_pos++]);
     }
     if (access("/tmp/daveos_foto", F_OK) == 0) {
         char p[512];
@@ -2009,6 +2048,7 @@ int main(int argc, char **argv)
     f_marker = schrift(ordner, "PermanentMarker.ttf", 26);
     f_titel = schrift(ordner, "PermanentMarker.ttf", 64);
     f_lauf = schrift(ordner, "DejaVuSansMono-Bold.ttf", 15);
+    f_mono = schrift(ordner, "DejaVuSansMono-Bold.ttf", 13);
 
     ui_ordner = ordner;
     warten_auf_server();

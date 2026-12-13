@@ -826,6 +826,8 @@ def einstellungen_setzen(daten):
         e["musik"] = daten["musik"]       # leise Chiptune-Musik auf dem Schreibtisch
     if isinstance(daten.get("musik_lautstaerke"), (int, float)) and not isinstance(daten.get("musik_lautstaerke"), bool):
         e["musik_lautstaerke"] = max(0, min(100, int(daten["musik_lautstaerke"])))   # eigener Regler der Musik
+    if isinstance(daten.get("lautstaerke_effekte"), (int, float)) and not isinstance(daten.get("lautstaerke_effekte"), bool):
+        e["lautstaerke_effekte"] = max(0, min(100, int(daten["lautstaerke_effekte"])))   # CD-Laufwerk, Klicks (Miyoo)
     if isinstance(daten.get("radio"), str) and re.fullmatch(r"[a-z0-9]{0,20}", daten["radio"]):
         e["radio"] = daten["radio"]       # Retro-Internetradio ("zufall" = je Start ein Sender, "" = eingebaute Musik; Sender: web/radio.js)
     if isinstance(daten.get("name"), str):   # eigener Name (Ersteinrichtung; auch Name der Box für Freunde)
@@ -928,6 +930,19 @@ def _sb_format(pfad, roh):
     if name in ("DIG.INI", "MDI.INI") and re.search(rb"(?im)^\s*DRIVER\s", roh):
         return _sb_miles
     return None
+
+
+_DUKE_GRP = {}
+
+
+def duke_spiel(eintrag):
+    """Liegt im C: des Spiels eine DUKE3D.GRP? (gemerkt je Ordner – die Suche kostet auf der SD-Karte Zeit)"""
+    if eintrag.get("windows") or not eintrag.get("c_ordner") or eintrag.get("engine"):
+        return False
+    c = eintrag.get("c_von") or eintrag["c_ordner"]
+    if c not in _DUKE_GRP:
+        _DUKE_GRP[c] = duke.grp_finden(LAUFWERKE / c) is not None
+    return _DUKE_GRP[c]
 
 
 def c_wurzel(eintrag):
@@ -6709,6 +6724,8 @@ class Handler(BaseHTTPRequestHandler):
                         s["spielzeit"], s["zuletzt"] = z.get("sekunden", 0), z.get("zuletzt")
                     if gamepad_belegung(s):
                         s["gamepad_fertig"] = True
+                    if duke_spiel(s):                    # startet mit EDuke32 statt DOSBox (Technik-Anzeige)
+                        s["eduke32"] = True
                 return self.antwort(spiele)
             if url.path == "/api/status":
                 return self.antwort({"laeuft": STARTER.status(), "meldung": STARTER.meldung_abholen(),
@@ -6836,6 +6853,22 @@ class Handler(BaseHTTPRequestHandler):
                 if not re.fullmatch(r"[a-z0-9_\-]+", sid):
                     raise RuntimeError("Ungültige Spiel-ID.")
                 return self.antwort(handbuch.liste(HANDBUECHER / sid))
+            if url.path in ("/api/handbuch/seiten", "/api/handbuch/seite"):   # Seiten als Bild (Miyoo)
+                sid = q.get("id", "")
+                if not re.fullmatch(r"[a-z0-9_\-]+", sid):
+                    raise RuntimeError("Ungültige Spiel-ID.")
+                name = q.get("name", "")
+                sicherer_pfad(HANDBUECHER / sid, name.rstrip("/") or ".")
+                if url.path.endswith("seiten"):
+                    return self.antwort({"seiten": handbuch.seiten_anzahl(HANDBUECHER / sid, name)})
+                roh = handbuch.seite_als_jpeg(HANDBUECHER / sid, name, int(q.get("nr") or 0),
+                                              min(int(q.get("w") or 640), 1600), min(int(q.get("h") or 480), 1600))
+                self.send_response(200)
+                self.send_header("Content-Type", "image/jpeg")
+                self.send_header("Content-Length", str(len(roh)))
+                self.end_headers()
+                self.wfile.write(roh)
+                return
             if url.path.startswith("/handbuch/"):
                 pfad = sicherer_pfad(HANDBUECHER, unquote(url.path[10:]))
                 e = pfad.suffix.lower()

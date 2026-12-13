@@ -262,3 +262,127 @@ def liste(ordner):
             e["groesse"] = (ordner / name).stat().st_size
         aus.append(e)
     return aus
+
+
+# ---------------------------------------------------------------- Seiten als Bild (für den Miyoo)
+# Der Miyoo hat keinen PDF-Betrachter. Handbuch-PDFs sind fast immer Scans: je Seite ein
+# JPEG-Bild (DCTDecode). Die holen wir direkt aus der Datei – in Seitenreihenfolge über den
+# Seitenbaum, sonst in der Reihenfolge in der Datei – und verkleinern sie mit PIL.
+_PDF_CACHE = {}
+
+
+def _pdf_bilder(pfad):
+    """Liste (start, ende) der JPEG-Seitenbilder einer PDF-Datei."""
+    import mmap
+    schluessel = (str(pfad), Path(pfad).stat().st_mtime)
+    if schluessel in _PDF_CACHE:
+        return _PDF_CACHE[schluessel]
+    with open(pfad, "rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as d:
+        objekte = {}                                        # nr -> Anfang des Objekts
+        for m in re.finditer(rb"(\d+)\s+0\s+obj\b", d):
+            objekte[int(m.group(1))] = m.end()
+        bilder = {}                                         # nr -> (start, ende)
+        for nr, a in objekte.items():
+            kopf = d[a:a + 1500]
+            s = kopf.find(b"stream")
+            if s < 0 or b"/DCTDecode" not in kopf[:s] or b"/Image" not in kopf[:s]:
+                continue
+            start = a + s + 6
+            while d[start:start + 1] in (b"\r", b"\n"):
+                start += 1
+            ende = d.find(b"endstream", start)
+            if ende < 0:
+                continue
+            e = d.rfind(b"\xff\xd9", start, ende)
+            bilder[nr] = (start, e + 2 if e > 0 else ende)
+
+        def dict_von(nr):
+            a = objekte.get(nr)
+            if a is None:
+                return b""
+            e = d.find(b"endobj", a)
+            return d[a:e if 0 < e - a < 20000 else a + 20000]
+
+        # Seitenbaum: Wurzel ist der /Pages-Knoten ohne /Parent
+        reihe = []
+        try:
+            wurzel = next(nr for nr in objekte if re.search(rb"/Type\s*/Pages\b", dict_von(nr)[:3000])
+                          and b"/Parent" not in dict_von(nr)[:3000])
+
+            def kinder(nr, tiefe=0):
+                t = dict_von(nr)
+                k = re.search(rb"/Kids\s*\[([^\]]*)\]", t)
+                if k and re.search(rb"/Type\s*/Pages\b", t) and tiefe < 20:
+                    for r in re.findall(rb"(\d+)\s+0\s+R", k.group(1)):
+                        kinder(int(r), tiefe + 1)
+                else:
+                    reihe.append(nr)
+
+            kinder(wurzel)
+        except StopIteration:
+            pass
+
+        def bilder_der_seite(nr):
+            t = dict_von(nr)
+            gesehen, aus, offen = set(), [], [t]
+            while offen and len(gesehen) < 30:             # Ressourcen können indirekt sein
+                for r in re.findall(rb"(\d+)\s+0\s+R", offen.pop()):
+                    r = int(r)
+                    if r in gesehen or r == nr:
+                        continue
+                    gesehen.add(r)
+                    if r in bilder:
+                        aus.append(r)
+                    else:
+                        u = dict_von(r)[:3000]
+                        if b"/XObject" in u or b"/Resources" in u or re.match(rb"\s*<<\s*/Im", u):
+                            offen.append(u)
+            return aus
+
+        seiten = []
+        for s in reihe:
+            b = bilder_der_seite(s)
+            if b:
+                seiten.append(bilder[max(b, key=lambda x: bilder[x][1] - bilder[x][0])])   # größtes Bild = Scan
+        if len(seiten) < len(bilder) // 2:                   # Seitenbaum nicht lesbar -> Dateireihenfolge
+            seiten = sorted(bilder.values())
+    _PDF_CACHE[schluessel] = seiten
+    return seiten
+
+
+def _bild_pfade(ordner, name):
+    """Seiten eines Eintrags: PDF -> [(datei, start, ende)], Bildordner -> [(datei, None, None)]."""
+    p = Path(ordner) / name
+    if name.endswith("/"):
+        return [(b, None, None) for b in sorted((x for x in p.iterdir() if x.suffix.lower() in BILD),
+                                                 key=_seiten_schluessel)]
+    if p.suffix.lower() in PDF:
+        return [(p, a, e) for a, e in _pdf_bilder(p)]
+    return []
+
+
+def seiten_anzahl(ordner, name):
+    return len(_bild_pfade(ordner, name))
+
+
+def seite_als_jpeg(ordner, name, nr, breite=640, hoehe=480):
+    """Seite nr als verkleinertes JPEG (bytes)."""
+    import io
+    from PIL import Image
+    seiten = _bild_pfade(ordner, name)
+    if not 0 <= nr < len(seiten):
+        raise RuntimeError("Diese Seite gibt es nicht.")
+    datei, a, e = seiten[nr]
+    if a is None:
+        quelle = open(datei, "rb")
+    else:
+        with open(datei, "rb") as f:
+            f.seek(a)
+            quelle = io.BytesIO(f.read(e - a))
+    with quelle, Image.open(quelle) as b:
+        b.draft("RGB", (breite, hoehe))                    # JPEG schon beim Lesen verkleinern (spart Speicher)
+        b = b.convert("RGB")
+        b.thumbnail((breite, hoehe))
+        aus = io.BytesIO()
+        b.save(aus, "JPEG", quality=85)
+        return aus.getvalue()
