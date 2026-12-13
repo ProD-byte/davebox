@@ -50,6 +50,24 @@ function konfetti(anzahl = 140) {
   }
 })();
 
+/* ---------- Eigener Name (auch in der Ersteinrichtung) ---------- */
+function nameFenster() {
+  const d = el(`<div class="formular"><p style="margin-top:0">Wie heißt du? So begrüßt dich die Dave Box – und so sehen dich deine Freunde im Netz.</p>
+    <input class="eingabe" maxlength="24" autocomplete="off" spellcheck="false" placeholder="Dein Name"></div>`);
+  const ein = $("input", d);
+  ein.value = (zustand.einstellungen || {}).name || "";
+  const speichern = async () => {
+    const name = ein.value.trim();
+    if (!name) { klang.fehler(); ein.focus(); return false; }
+    try { zustand.einstellungen = await api("/api/einstellungen", { name }); }
+    catch (e) { meldung("Dein Name", e.message, true); return false; }
+  };
+  const f = fenster({ titel: "Dein Name", inhalt: d, breite: 640, modal: true, id: "name", knoepfe: [
+    { text: "Speichern", haupt: true, aktion: speichern }, { text: "Abbrechen" }] });
+  ein.addEventListener("keydown", e => { if (e.key === "Enter") { e.stopPropagation(); speichern().then(r => { if (r !== false) f._schliessen(); }); } });
+  setTimeout(() => ein.focus(), 60);
+}
+
 /* ---------- Einstellungen: grosse, freundliche Kacheln ---------- */
 function einstellungenFenster() {
   const punkte = [
@@ -67,11 +85,12 @@ function einstellungenFenster() {
     ["info", "Über Dave Box", () => MENUE_AKTIONEN.ueber()],
     ["erst", "Ersteinrichtung", () => ersteinrichtung.wiederholen()],
     ["funk", "Sprechfunk", () => funkFenster()],
+    ["name", "Dein Name", () => nameFenster()],
   ];
   const d = el(`<div class="einstellungen"></div>`);
   punkte.forEach(([sym, text, aktion], i) => {
     const b = el(`<button class="einst-kachel"><img><span></span><small></small></button>`);
-    $("img", b).src = SYMBOLE[sym] || SYMBOLE.info;
+    $("img", b).src = SYMBOLE[sym] || (sym === "name" && SYMBOLE.freunde) || SYMBOLE.info;
     $("span", b).textContent = text;
     b.style.animationDelay = (i * 50) + "ms";
     b.onclick = () => { klang.klick(); f._schliessen(); aktion(); };
@@ -102,6 +121,8 @@ function einstellungenFenster() {
   api("/api/fernwartung").then(st => {
     z[6].textContent = !st.da ? "nicht verfügbar" : !st.laeuft ? "SSH aus" : st.ip ? "SSH · " + st.ip : "SSH an";
   }).catch(() => {});
+  z[14].textContent = (zustand.einstellungen || {}).name || "noch keiner";
+  z[14].classList.toggle("kein-tr", !!(zustand.einstellungen || {}).name);
   z[13].textContent = "…";
   api("/api/funk").then(st => {
     z[13].textContent = !st.an ? "aus" : st.modus === "dauer" ? "an · Dauersenden" : st.taste ? "an · " + st.taste.name : "an";

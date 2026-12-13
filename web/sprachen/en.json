@@ -1008,7 +1008,9 @@
   "Wie heißt du?": "What's your name?",
   "So begrüßt dich die Dave Box – und so sehen dich deine Freunde im Netz.": "The Dave Box greets you with it – and your friends see it on the network.",
   "Dein Name": "Your name",
-  "Bitte gib einen Namen ein – ein Spitzname reicht.": "Please enter a name – a nickname is fine."
+  "Bitte gib einen Namen ein – ein Spitzname reicht.": "Please enter a name – a nickname is fine.",
+  "Wie heißt du? So begrüßt dich die Dave Box – und so sehen dich deine Freunde im Netz.": "What's your name? The Dave Box greets you with it – and your friends see it on the network.",
+  "noch keiner": "not set yet"
  },
  "muster": [
   [

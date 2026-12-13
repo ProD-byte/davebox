@@ -239,7 +239,7 @@ beides bekommt der Assistent automatisch dazu.
   nach dem Spiel wird sie ausgeworfen. Auch beim CD-Wechsel im Spiel.
 - Ersteinrichtung: Man meldet sich mit seinem eigenen Namen an (Schritt „Name“, nach der Sprache). So begrüßt einen
   die Box, und so sehen einen Freunde im Netz (LAN-Party, Nachrichten). Ändern: Einstellungen → Dein Name
-  (Miyoo) bzw. Ersteinrichtung wiederholen.
+  (Miyoo) bzw. Einstellungen → „Dein Name“ (PC, Pi, Windows-App).
 - Miyoo-Ersteinrichtung: Sprache (Deutsch/English) → Name (Bildschirmtastatur: Steuerkreuz, A tippt, B löscht,
   X groß/klein, Y Leerzeichen, Start fertig) → WLAN (Netz suchen, Kennwort eintippen; „Ohne WLAN weiter“ geht auch)
   → Tastenübersicht. Dave-Menü → Einstellungen: Sprache, Dein Name, WLAN, Ersteinrichtung wiederholen.
