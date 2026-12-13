@@ -41,6 +41,40 @@ static void miyoo_zeigen(void) {
 	SDL_Flip(z);
 }
 
+/* Nur die geänderten Bereiche drehen (DOSBox meldet geänderte Zeilen): spart viel Rechenzeit,
+   wenn sich z. B. nur der Mauszeiger bewegt. */
+static void miyoo_zeigen_teile(int n, SDL_Rect *r) {
+	if (!miyoo_echt || !miyoo_schatten) return;
+	SDL_Surface *q = miyoo_schatten, *z = miyoo_echt;
+	int bpp = q->format->BytesPerPixel, W = q->w, H = q->h;
+	if (bpp != 4 && bpp != 2) { miyoo_zeigen(); return; }
+	SDL_Rect gedreht[64];
+	if (n > 64) { miyoo_zeigen(); return; }
+	SDL_LockSurface(z);
+	for (int i = 0; i < n; i++) {
+		int x0 = r[i].x, y0 = r[i].y, w = r[i].w, h = r[i].h;
+		if (x0 < 0) { w += x0; x0 = 0; }
+		if (y0 < 0) { h += y0; y0 = 0; }
+		if (x0 + w > W) w = W - x0;
+		if (y0 + h > H) h = H - y0;
+		if (w <= 0 || h <= 0) { gedreht[i].x = gedreht[i].y = 0; gedreht[i].w = gedreht[i].h = 0; continue; }
+		for (int y = y0; y < y0 + h; y++) {
+			Bit8u *qz = (Bit8u *)q->pixels + y * q->pitch;
+			Bit8u *zz = (Bit8u *)z->pixels + (H - 1 - y) * z->pitch;
+			if (bpp == 4) {
+				Bit32u *a = (Bit32u *)qz + x0, *b = (Bit32u *)zz + (W - 1 - x0);
+				for (int x = 0; x < w; x++) *b-- = *a++;
+			} else {
+				Bit16u *a = (Bit16u *)qz + x0, *b = (Bit16u *)zz + (W - 1 - x0);
+				for (int x = 0; x < w; x++) *b-- = *a++;
+			}
+		}
+		gedreht[i].x = W - x0 - w; gedreht[i].y = H - y0 - h; gedreht[i].w = w; gedreht[i].h = h;
+	}
+	SDL_UnlockSurface(z);
+	SDL_UpdateRects(z, n, gedreht);
+}
+
 static SDL_Surface *miyoo_setvideomode(int width, int height, int bpp, Bit32u flags) {
 	miyoo_echt = SDL_SetVideoMode(width, height, bpp, flags & ~(SDL_HWSURFACE | SDL_DOUBLEBUF));
 	if (!miyoo_echt) return NULL;
@@ -52,7 +86,7 @@ static SDL_Surface *miyoo_setvideomode(int width, int height, int bpp, Bit32u fl
 	return miyoo_schatten;
 }
 #define SDL_Flip(s) (miyoo_zeigen(), 0)
-#define SDL_UpdateRects(s, n, r) miyoo_zeigen()
+#define SDL_UpdateRects(s, n, r) miyoo_zeigen_teile((n), (r))
 #define SDL_UpdateRect(s, x, y, w, h) miyoo_zeigen()
 /* ---- Ende MIYOO_DAVEOS ---- */
 '''
