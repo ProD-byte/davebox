@@ -271,8 +271,10 @@ beides bekommt der Assistent automatisch dazu.
 - Spiele mit dem DOS-Extender DOS/4GW (z. B. Warcraft II) startet Dave OS auf dem Miyoo über DOS/32A, einen freien
   Ersatz: Mit DOS/4GW war DOSBox dort nur ein Drittel so schnell. „This product uses DOS/32 Advanced DOS Extender technology.“
 - Bekannt: Sound-Blaster-Geräusche kratzen leicht (der Prozessor ist knapp); die Musik ist sauber.
-  Noch nicht auf dem Miyoo: KI installiert für mich, Röhren-Effekt, MIDI-Musik, LAN-Party (DOSBox ohne IPX),
-  Sprechfunk (kein Mikrofon), Zuschauen.
+  Noch nicht auf dem Miyoo: KI installiert für mich, Röhren-Effekt, MIDI-Musik, Sprechfunk (kein Mikrofon), Zuschauen.
+- LAN-Party auf dem Miyoo (Dave-Menü → LAN-Party): wie am PC über IPX im WLAN. Die Liste zeigt offene Spiele anderer
+  Dave Boxen (A: mitspielen; fehlt das Spiel, holt der Miyoo es vom Gastgeber; bei anderer Fassung fragt er nach),
+  „Selbst ein Spiel eröffnen …“ startet ein eigenes DOS-Spiel als Gastgeber. Im Spiel „Mehrspieler → IPX/Netzwerk“ wählen.
 - Pause im DOS-Spiel (Miyoo): Select + Menü oder Select + Y. Darin: Weiterspielen, Handbuch (Seiten blättern mit L/R,
   A = Lupe), Bildschirmtastatur, Steuerkreuz als Maus oder Pfeiltasten, Nächste CD/Diskette, Spiel beenden.
 - Spiel-Infofenster (Miyoo): ▶ Spielen, Handbuch, „Mehr …“ (Technik, Setup, Umbenennen, Neues Cover, Entfernen),

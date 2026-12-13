@@ -168,23 +168,147 @@ static void ki_fenster(void)
 }
 
 /* --- LAN-Party, Sprechfunk, Zuschauen --------------------------------------------------- */
-static void lan_fenster(void)
+/* --- LAN-Party (wie lanFenster am PC): offene Spiele im Netz, mitspielen, holen, selbst eröffnen ---
+   IPX über das WLAN: eine Box eröffnet (ipxnet startserver), die anderen verbinden sich. */
+static void lan_starten(const char *pfad, const char *json)
 {
-    char *t = netz_holen("/api/lan", NULL, NULL, 15);
+    JWert *a = senden_mit_fehler(pfad, json, T("LAN-Party"), 30);
+    if (!a) return;
+    json_frei(a);
+    spiel_laeuft_abwarten();
+    absturz_zeigen();
+}
+
+static void lan_mitspielen(const char *sid, const char *ip, int port, const char *box)
+{
+    char j[600], a[120], b[100], c[200];
+    netz_json_text(a, sizeof a, sid); netz_json_text(b, sizeof b, ip); netz_json_text(c, sizeof c, box);
+    snprintf(j, sizeof j, "{\"id\": %s, \"ip\": %s, \"port\": %d, \"box\": %s}", a, b, port, c);
+    lan_starten("/api/lan/mitspielen", j);
+}
+
+/* Spiel fehlt (oder andere Fassung): beim Gastgeber holen, danach gleich mitspielen */
+static void lan_holen(JWert *o, int ersetzen)
+{
+    JWert *h = json_feld(o, "holen");
+    char j[700], ip[100], t[200], box[200];
+    netz_json_text(ip, sizeof ip, json_text(o, "ip", ""));
+    netz_json_text(t, sizeof t, json_text(h, "t", ""));
+    netz_json_text(box, sizeof box, json_text(o, "box", ""));
+    snprintf(j, sizeof j, "{\"ip\": %s, \"port\": %d, \"t\": %s, \"box\": %s, \"ersetzen\": %s}", ip,
+             (int)json_zahl(h, "port", 0), t, box, ersetzen ? "true" : "false");
+    JWert *a = senden_mit_fehler("/api/lan/holen", j, T("LAN-Party"), 30);
+    if (!a) return;
+    char titel[300];
+    snprintf(titel, sizeof titel, T("„%s“ von %s holen"), json_text(o, "spiel", "?"), json_text(o, "box", "?"));
+    JWert *r = aufgabe_abwarten(a, titel);
+    json_frei(a);
+    if (!r) return;
+    if (!strcmp(json_text(r, "frage", ""), "vorhanden")) {
+        json_frei(r);
+        char f[500];
+        snprintf(f, sizeof f, T("„%s“ ist schon in deiner Dave Box. Durch die Fassung von %s ersetzen? Spielstände, die nur "
+                                "bei dir liegen, gehen dabei verloren."), json_text(o, "spiel", "?"), json_text(o, "box", "?"));
+        const char *e[] = {T("Ersetzen"), T("Abbrechen")};
+        if (auswahl(T("Gibt es schon"), f, e, NULL, 2, 1) == 0) lan_holen(o, 1);
+        return;
+    }
+    char id[64];
+    kopiere(id, sizeof id, json_text(r, "id", ""));
+    json_frei(r);
+    spiele_laden();
+    if (id[0]) lan_mitspielen(id, json_text(o, "ip", ""), (int)json_zahl(o, "port", 21213), json_text(o, "box", ""));
+}
+
+static void lan_party_waehlen(JWert *o)
+{
+    const char *sid = json_text(o, "spiel_id", NULL), *spiel = json_text(o, "spiel", "?"), *box = json_text(o, "box", "?");
+    const char *ip = json_text(o, "ip", "");
+    int port = (int)json_zahl(o, "port", 21213), gleich = -1;
+    JWert *g = json_feld(o, "gleich");
+    if (g && json_wahr(o, "gleich")) gleich = 1;
+    else if (g && g->typ == J_FALSCH) gleich = 0;
+    int holen = json_feld(o, "holen") && json_feld(o, "holen")->typ == J_OBJEKT;
+    char f[600];
+    if (sid && gleich == 0) {
+        snprintf(f, sizeof f, T("Dein „%s“ ist nicht dieselbe Fassung wie bei %s (andere Version oder anderer Patch). Im Netz finden "
+                                "sich verschiedene Fassungen meist nicht oder laufen auseinander."), spiel, box);
+        const char *e[3]; int was[3], n = 0;
+        if (holen) { e[n] = T("⬇ Fassung vom Gastgeber holen"); was[n++] = 0; }
+        e[n] = T("Trotzdem versuchen"); was[n++] = 1;
+        e[n] = T("Abbrechen"); was[n++] = 2;
+        int w = auswahl(T("Andere Fassung"), f, e, NULL, n, 0);
+        if (w < 0 || was[w] == 2) return;
+        if (was[w] == 0) lan_holen(o, 1); else lan_mitspielen(sid, ip, port, box);
+    } else if (sid) lan_mitspielen(sid, ip, port, box);
+    else if (holen) {
+        snprintf(f, sizeof f, T("„%s“ fehlt dir – die Dave Box holt es von %s und startet es dann."), spiel, box);
+        const char *e[] = {T("⬇ Holen & mitspielen"), T("Abbrechen")};
+        if (auswahl(T("LAN-Party"), f, e, NULL, 2, 0) == 0) lan_holen(o, 0);
+    } else hinweis(T("LAN-Party"), T("Dieses Spiel ist in deiner Dave Box nicht drin."), "OK");
+}
+
+static void lan_eroeffnen(void)
+{
+    char *t = netz_holen("/api/spiele", NULL, NULL, 15);
     JWert *d = json_lesen(t);
     free(t);
-    JWert *of = json_feld(d, "offen");
-    int n = json_anzahl(of);
-    char text_t[1600];
-    int k = snprintf(text_t, sizeof text_t, "%s", n ? T("Gerade offene LAN-Partys:\n") : T("Gerade hat niemand eine LAN-Party eröffnet.\n"));
-    for (JWert *x = of ? of->kind : NULL; x && k < (int)sizeof text_t - 200; x = x->naechstes)
-        k += snprintf(text_t + k, sizeof text_t - k, "• %s – %s\n", json_text(x, "name", json_text(x, "spiel", "?")),
-                      json_text(x, "box", ""));
-    snprintf(text_t + k, sizeof text_t - k, "%s",
-             T("\nMitspielen kann der Miyoo noch nicht: Sein DOSBox hat noch kein Netzwerk (IPX). Das kommt in einem "
-               "der nächsten Schritte. Bis dahin: an der großen Dave Box oder am PC mitspielen."));
+    JWert *liste = json_feld(d, "spiele") ? json_feld(d, "spiele") : d;
+    const char *e[300], *ids[300];
+    int n = 0;
+    for (JWert *s = liste ? liste->kind : NULL; s && n < 300; s = s->naechstes) {
+        const char *eng = json_text(s, "engine", "");
+        if (!strcmp(eng, "scummvm") || !strcmp(eng, "devilutionx") || !strcmp(eng, "eduke32")) continue;
+        if (!strcmp(json_text(s, "genre", ""), "Demoszene") || !json_text(s, "start", NULL)) continue;
+        if (!strcmp(json_text(s, "status", ""), "installieren")) continue;
+        e[n] = json_text(s, "name", "?"); ids[n++] = json_text(s, "id", "");
+    }
+    if (!n) { hinweis(T("LAN-Party"), T("Noch keine DOS-Spiele in der Dave Box."), "OK"); json_frei(d); return; }
+    int w = auswahl(T("Selbst ein Spiel eröffnen"), T("Andere Dave Boxen im Netz sehen das Spiel und können mitspielen. Im Spiel "
+                    "dann „Mehrspieler“ → „IPX“ bzw. „Netzwerk“ wählen."), e, NULL, n, 0);
+    if (w >= 0) {
+        char j[200], a[120];
+        netz_json_text(a, sizeof a, ids[w]);
+        snprintf(j, sizeof j, "{\"id\": %s}", a);
+        json_frei(d);
+        lan_starten("/api/lan/eroeffnen", j);
+        return;
+    }
     json_frei(d);
-    hinweis(T("LAN-Party"), text_t, "OK");
+}
+
+static void lan_fenster(void)
+{
+    int wahl = 0;
+    for (;;) {
+        char *t = netz_holen("/api/lan", NULL, NULL, 15);
+        JWert *d = json_lesen(t);
+        free(t);
+        JWert *of = json_feld(d, "offen");
+        const char *e[40], *r[40];
+        char zeilen[40][300];
+        JWert *party[40];
+        int n = 0;
+        for (JWert *x = of ? of->kind : NULL; x && n < 36; x = x->naechstes, n++) {
+            party[n] = x;
+            const char *knopf = json_text(x, "spiel_id", NULL) ? (json_feld(x, "gleich") && json_feld(x, "gleich")->typ == J_FALSCH
+                                ? T("⚠ Andere Fassung") : T("▶ Mitspielen"))
+                                : json_feld(x, "holen") ? T("⬇ Holen") : T("Spiel fehlt");
+            snprintf(zeilen[n], sizeof zeilen[n], "%s  ·  %s", json_text(x, "spiel", "?"), json_text(x, "box", ""));
+            e[n] = zeilen[n]; r[n] = knopf;
+        }
+        int offen_n = n;
+        e[n] = T("Selbst ein Spiel eröffnen …"); r[n++] = NULL;
+        e[n] = T("Nochmal suchen"); r[n++] = NULL;
+        int w = auswahl(T("LAN-Party"), offen_n ? T("Offene Spiele im Netz – A: mitspielen. Im Spiel „Mehrspieler → IPX/Netzwerk“ wählen.")
+                        : T("Gerade hat niemand im Netz ein Spiel eröffnet. Alle Dave Boxen im selben WLAN finden sich von selbst."),
+                        e, r, n, wahl < n ? wahl : 0);
+        if (w < 0) { json_frei(d); return; }
+        wahl = w;
+        if (w < offen_n) { lan_party_waehlen(party[w]); json_frei(d); return; }
+        json_frei(d);
+        if (w == offen_n) { lan_eroeffnen(); return; }
+    }
 }
 
 static void sprechfunk_fenster(void)
