@@ -234,6 +234,11 @@ beides bekommt der Assistent automatisch dazu.
   Unten in der Leiste läuft wie am PC der Lauftext mit Sender und gerade gespieltem Stück.
 - Maus-Spiele (z. B. Warcraft II, Dune II, Lemmings): Das Steuerkreuz bewegt den Mauszeiger (erst langsam, nach
   einer Sekunde schneller), A = linke, B = rechte Maustaste. Select + L schaltet zwischen Maus und Pfeiltasten um.
+- Bildschirmtastatur (Miyoo, in jedem DOS-Spiel): Select + R blendet sie ein/aus. Steuerkreuz wählt, A tippt,
+  B löscht, X = Großbuchstaben, Start = Enter, „OK“ schließt. Deutsches Layout mit ä/ö/ü/ß – z. B. für
+  Spielstand-Namen.
+- Warcraft II: Das Intro kommt nur beim ersten Start (WAR2.INI intro=0); jederzeit über Hauptmenü
+  „Einführung wiederholen“.
 - Leistung: Während eines Spiels läuft der Miyoo übertaktet mit 1,6 GHz (sonst 1,2 GHz), danach wieder normal.
   SVGA-Spiele wie Warcraft II lassen jedes zweite Bild aus.
 - Spiele mit dem DOS-Extender DOS/4GW (z. B. Warcraft II) startet Dave OS auf dem Miyoo über DOS/32A, einen freien

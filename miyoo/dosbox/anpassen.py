@@ -58,6 +58,8 @@ static void miyoo_prof_pruefen(void) {
 	}
 }
 
+static int miyoo_tast_an = 0;
+static SDL_Rect miyoo_tastatur_malen(SDL_Surface *z);   /* Bildschirmtastatur, s. u. */
 static void miyoo_zeigen(void) {
 	if (!miyoo_echt || !miyoo_schatten) return;
 	SDL_Surface *q = miyoo_schatten, *z = miyoo_echt;
@@ -77,6 +79,7 @@ static void miyoo_zeigen(void) {
 		}
 	}
 	SDL_UnlockSurface(z);
+	if (miyoo_tast_an) miyoo_tastatur_malen(z);
 	long long t1 = miyoo_jetzt();
 	SDL_Flip(z);
 	miyoo_us_sdl += miyoo_jetzt() - t1;
@@ -89,7 +92,7 @@ static void miyoo_zeigen_teile(int n, SDL_Rect *r) {
 	SDL_Surface *q = miyoo_schatten, *z = miyoo_echt;
 	int bpp = q->format->BytesPerPixel, W = q->w, H = q->h;
 	if (bpp != 4 && bpp != 2) { miyoo_zeigen(); return; }
-	SDL_Rect gedreht[64];
+	SDL_Rect gedreht[65];
 	if (n > 64) { miyoo_zeigen(); return; }
 	long long t0 = miyoo_jetzt();
 	miyoo_aufrufe++;
@@ -116,15 +119,35 @@ static void miyoo_zeigen_teile(int n, SDL_Rect *r) {
 		miyoo_zeilen += h;
 	}
 	SDL_UnlockSurface(z);
+	if (miyoo_tast_an) gedreht[n++] = miyoo_tastatur_malen(z);
 	long long t1 = miyoo_jetzt();
 	miyoo_us_drehen += t1 - t0;
 	SDL_UpdateRects(z, n, gedreht);
 	miyoo_us_sdl += miyoo_jetzt() - t1;
 }
 
+/* Den ganzen Bildspeicher schwärzen: ist der neue Bildmodus kleiner als der Schirm
+   (z. B. 640x400 auf 640x480), bliebe sonst oben/unten ein Rest vom vorigen Bild stehen. */
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <linux/fb.h>
+#include <sys/ioctl.h>
+static void miyoo_schirm_leeren(void) {
+	int fd = open("/dev/fb0", O_RDWR);
+	if (fd < 0) return;
+	struct fb_fix_screeninfo fi;
+	if (ioctl(fd, FBIOGET_FSCREENINFO, &fi) == 0 && fi.smem_len) {
+		void *m = mmap(NULL, fi.smem_len, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+		if (m != MAP_FAILED) { memset(m, 0, fi.smem_len); munmap(m, fi.smem_len); }
+	}
+	close(fd);
+}
+
 static SDL_Surface *miyoo_setvideomode(int width, int height, int bpp, Bit32u flags) {
 	miyoo_echt = SDL_SetVideoMode(width, height, bpp, flags & ~(SDL_HWSURFACE | SDL_DOUBLEBUF));
 	if (!miyoo_echt) return NULL;
+	miyoo_schirm_leeren();
+	SDL_FillRect(miyoo_echt, NULL, 0);
 	if (miyoo_schatten) SDL_FreeSurface(miyoo_schatten);
 	SDL_PixelFormat *f = miyoo_echt->format;
 	miyoo_schatten = SDL_CreateRGBSurface(SDL_SWSURFACE, miyoo_echt->w, miyoo_echt->h, f->BitsPerPixel,
@@ -157,6 +180,135 @@ t = t.replace(alt, alt + r'''	{
 		if (tasten[SDLK_RCTRL] && tasten[SDLK_RETURN]) throw(0);   /* MIYOO_DAVEOS: Select + Start */
 	}
 ''', 1)
+
+TAST = r'''
+/* ---- MIYOO_DAVEOS: Bildschirmtastatur (Select + R) ----
+   Steuerkreuz wählt, A tippt, B löscht, X = Umschalt, Start = Eingabe, Select + R schließt.
+   Die Tasten gehen als echte Tastendrücke an DOS (deutsches Layout: Taste nach Lage). */
+#include "keyboard.h"
+#include "../ints/int10.h"
+#define MIYOO_TR 5
+#define MIYOO_TS 11
+struct miyoo_taste { const char *text; KBD_KEYS code; int breite; };
+static const miyoo_taste miyoo_tasten[MIYOO_TR][MIYOO_TS] = {
+	{{"1",KBD_1,1},{"2",KBD_2,1},{"3",KBD_3,1},{"4",KBD_4,1},{"5",KBD_5,1},{"6",KBD_6,1},{"7",KBD_7,1},{"8",KBD_8,1},{"9",KBD_9,1},{"0",KBD_0,1},{"\xE1",KBD_minus,1}},
+	{{"q",KBD_q,1},{"w",KBD_w,1},{"e",KBD_e,1},{"r",KBD_r,1},{"t",KBD_t,1},{"z",KBD_y,1},{"u",KBD_u,1},{"i",KBD_i,1},{"o",KBD_o,1},{"p",KBD_p,1},{"\x81",KBD_leftbracket,1}},
+	{{"a",KBD_a,1},{"s",KBD_s,1},{"d",KBD_d,1},{"f",KBD_f,1},{"g",KBD_g,1},{"h",KBD_h,1},{"j",KBD_j,1},{"k",KBD_k,1},{"l",KBD_l,1},{"\x94",KBD_semicolon,1},{"\x84",KBD_quote,1}},
+	{{"\x18",KBD_leftshift,1},{"y",KBD_z,1},{"x",KBD_x,1},{"c",KBD_c,1},{"v",KBD_v,1},{"b",KBD_b,1},{"n",KBD_n,1},{"m",KBD_m,1},{",",KBD_comma,1},{".",KBD_period,1},{"-",KBD_slash,1}},
+	{{"Leer",KBD_space,4},{"\x1B""Del",KBD_backspace,2},{"Enter",KBD_enter,2},{"Esc",KBD_esc,1},{"OK",KBD_NONE,2}},
+};
+static int miyoo_tz, miyoo_ts, miyoo_umschalt;
+static KBD_KEYS miyoo_gedrueckt = KBD_NONE;
+static bool miyoo_mit_umschalt;
+
+static int miyoo_zeilen_tasten(int r) { int n = 0; while (n < MIYOO_TS && miyoo_tasten[r][n].text) n++; return n; }
+
+#define MIYOO_KB 56
+#define MIYOO_KH 34
+static void miyoo_kasten(SDL_Surface *z, int x, int y, int w, int h, Uint32 farbe) {
+	int W = z->w, H = z->h, bpp = z->format->BytesPerPixel;
+	for (int j = y; j < y + h; j++) {
+		if (j < 0 || j >= H) continue;
+		Bit8u *zz = (Bit8u *)z->pixels + (H - 1 - j) * z->pitch;
+		for (int i = x; i < x + w; i++) {
+			if (i < 0 || i >= W) continue;
+			if (bpp == 4) ((Bit32u *)zz)[W - 1 - i] = farbe; else ((Bit16u *)zz)[W - 1 - i] = (Bit16u)farbe;
+		}
+	}
+}
+static void miyoo_text(SDL_Surface *z, int x, int y, const char *t, Uint32 farbe, bool gross) {
+	for (; *t; t++) {
+		unsigned char c = (unsigned char)*t;
+		if (gross && c >= 'a' && c <= 'z') c -= 32;
+		if (gross && c == 0x81) c = 0x9A; else if (gross && c == 0x94) c = 0x99; else if (gross && c == 0x84) c = 0x8E;
+		for (int j = 0; j < 16; j++) {
+			Bit8u b = int10_font_16[c * 16 + j];
+			for (int i = 0; i < 8; i++) if (b & (0x80 >> i)) miyoo_kasten(z, x + i * 2, y + j * 2, 2, 2, farbe);
+		}
+		x += 16;
+	}
+}
+
+static SDL_Rect miyoo_tastatur_malen(SDL_Surface *z) {
+	int gb = MIYOO_TS * MIYOO_KB + 8, gh = MIYOO_TR * MIYOO_KH + 8;
+	int x0 = (z->w - gb) / 2, y0 = z->h - gh - 4;
+	SDL_PixelFormat *f = z->format;
+	Uint32 grund = SDL_MapRGB(f, 20, 20, 28), taste = SDL_MapRGB(f, 60, 60, 75), wahl = SDL_MapRGB(f, 255, 176, 0),
+	       schrift = SDL_MapRGB(f, 235, 235, 235), dunkel = SDL_MapRGB(f, 20, 20, 20), an = SDL_MapRGB(f, 90, 140, 90);
+	SDL_LockSurface(z);
+	miyoo_kasten(z, x0, y0, gb, gh, grund);
+	for (int r = 0; r < MIYOO_TR; r++) {
+		int x = x0 + 4;
+		for (int s = 0; s < miyoo_zeilen_tasten(r); s++) {
+			const miyoo_taste &k = miyoo_tasten[r][s];
+			int w = k.breite * MIYOO_KB, y = y0 + 4 + r * MIYOO_KH;
+			bool gewaehlt = r == miyoo_tz && s == miyoo_ts;
+			Uint32 hg = gewaehlt ? wahl : (k.code == KBD_leftshift && miyoo_umschalt) ? an : taste;
+			miyoo_kasten(z, x + 2, y + 2, w - 4, MIYOO_KH - 4, hg);
+			int len = (int)strlen(k.text);
+			miyoo_text(z, x + (w - len * 16) / 2, y + 1, k.text, gewaehlt ? dunkel : schrift, miyoo_umschalt != 0);
+			x += w;
+		}
+	}
+	SDL_UnlockSurface(z);
+	SDL_Rect r;
+	int rx = z->w - x0 - gb, ry = z->h - y0 - gh;
+	r.x = rx < 0 ? 0 : rx; r.y = ry < 0 ? 0 : ry; r.w = gb > z->w ? z->w : gb; r.h = gh;
+	return r;
+}
+
+static void miyoo_tippen(bool unten) {
+	if (unten) {
+		const miyoo_taste &k = miyoo_tasten[miyoo_tz][miyoo_ts];
+		if (k.code == KBD_NONE) { miyoo_tast_an = 0; miyoo_zeigen(); return; }
+		if (k.code == KBD_leftshift) { miyoo_umschalt = !miyoo_umschalt; miyoo_zeigen(); return; }
+		miyoo_mit_umschalt = miyoo_umschalt != 0;
+		if (miyoo_mit_umschalt) KEYBOARD_AddKey(KBD_leftshift, true);
+		KEYBOARD_AddKey(k.code, true);
+		miyoo_gedrueckt = k.code;
+	} else if (miyoo_gedrueckt != KBD_NONE) {
+		KEYBOARD_AddKey(miyoo_gedrueckt, false);
+		if (miyoo_mit_umschalt) { KEYBOARD_AddKey(KBD_leftshift, false); miyoo_umschalt = 0; miyoo_zeigen(); }
+		miyoo_gedrueckt = KBD_NONE;
+	}
+}
+
+static bool miyoo_tastatur_ereignis(SDL_Event *e) {
+	if (e->type != SDL_KEYDOWN && e->type != SDL_KEYUP) return false;
+	bool unten = e->type == SDL_KEYDOWN;
+	SDLKey k = e->key.keysym.sym;
+	if (k == SDLK_t && unten && (SDL_GetModState() & KMOD_RCTRL)) {
+		miyoo_tast_an = !miyoo_tast_an;
+		miyoo_zeigen();
+		return true;
+	}
+	if (!miyoo_tast_an) return false;
+	switch (k) {
+	case SDLK_UP: case SDLK_DOWN:
+		if (unten) {
+			int px = 0;
+			for (int s = 0; s < miyoo_ts; s++) px += miyoo_tasten[miyoo_tz][s].breite;
+			miyoo_tz = (miyoo_tz + (k == SDLK_UP ? MIYOO_TR - 1 : 1)) % MIYOO_TR;
+			int q = 0; miyoo_ts = 0;
+			for (int s = 0; s < miyoo_zeilen_tasten(miyoo_tz); s++) { if (q <= px) miyoo_ts = s; q += miyoo_tasten[miyoo_tz][s].breite; }
+			miyoo_zeigen();
+		}
+		return true;
+	case SDLK_LEFT: case SDLK_RIGHT:
+		if (unten) {
+			int n = miyoo_zeilen_tasten(miyoo_tz);
+			miyoo_ts = (miyoo_ts + (k == SDLK_LEFT ? n - 1 : 1)) % n;
+			miyoo_zeigen();
+		}
+		return true;
+	case SDLK_SPACE: miyoo_tippen(unten); return true;
+	case SDLK_LCTRL: KEYBOARD_AddKey(KBD_backspace, unten); return true;
+	case SDLK_LSHIFT: if (unten) { miyoo_umschalt = !miyoo_umschalt; miyoo_zeigen(); } return true;
+	default: return false;
+	}
+}
+/* ---- Ende Bildschirmtastatur ---- */
+'''
 
 # 4. Mausmodus (Maus-Spiele, DAVEOS_MAUS=1): Steuerkreuz = Mauszeiger, A = links, B = rechts.
 #    Select + L schaltet zwischen Maus und Pfeiltasten um.
@@ -215,13 +367,27 @@ static void miyoo_maus_bewegen(void) {
 '''
 anker = "/* ---- Ende MIYOO_DAVEOS ---- */\n"
 assert anker in t
-t = t.replace(anker, anker + MAUS, 1)
+t = t.replace(anker, anker + MAUS + TAST, 1)
 alt = "\t\tif (tasten[SDLK_RCTRL] && tasten[SDLK_RETURN]) throw(0);   /* MIYOO_DAVEOS: Select + Start */\n"
 assert alt in t
 t = t.replace(alt, alt + "\t\tmiyoo_maus_bewegen();\n\t\tmiyoo_prof_pruefen();\n\t\t{ static Uint32 z = 0; Uint32 j = SDL_GetTicks(); if (j - z > 5000) { z = j; extern Bit32s CPU_CycleMax; fprintf(stderr, \"Zyklen %d, Bild: %lld Aufrufe, %lld Zeilen, drehen %lld ms, SDL %lld ms (je 5 s)\\n\", (int)CPU_CycleMax, miyoo_aufrufe, miyoo_zeilen, miyoo_us_drehen / 1000, miyoo_us_sdl / 1000); miyoo_aufrufe = miyoo_zeilen = miyoo_us_drehen = miyoo_us_sdl = 0; } }   /* MIYOO_DAVEOS: Leistung */\n", 1)
 alt = "\twhile (SDL_PollEvent(&event)) {\n#if SDL_XORG_FIX\n"
 assert alt in t, "Ereignisschleife nicht gefunden"
-t = t.replace(alt, "\twhile (SDL_PollEvent(&event)) {\n\t\tif (miyoo_maus_ereignis(&event)) continue;   /* MIYOO_DAVEOS */\n#if SDL_XORG_FIX\n", 1)
+t = t.replace(alt, "\twhile (SDL_PollEvent(&event)) {\n\t\tif (miyoo_tastatur_ereignis(&event) || miyoo_maus_ereignis(&event)) continue;   /* MIYOO_DAVEOS */\n#if SDL_XORG_FIX\n", 1)
 
 quelle.write_text(t, encoding="latin-1")
 print("angepasst:", quelle)
+
+# 5. Dateiprotokoll zur Fehlersuche (nur wenn /tmp/dateilog beim Start existiert):
+#    jede DOS-Datei, die ein Spiel öffnen oder suchen will, mit Ergebnis -> dosbox.log
+df = Path(sys.argv[1]) / "src" / "dos" / "dos_files.cpp"
+d = df.read_text(encoding="latin-1")
+if "MIYOO_DATEILOG" not in d:
+    d = d.replace('#include <string.h>\n', '#include <string.h>\n#include <unistd.h>\n/* MIYOO_DATEILOG */\nstatic int miyoo_dl = -1;\nstatic bool miyoo_dl_an(void) { if (miyoo_dl < 0) miyoo_dl = access("/tmp/dateilog", F_OK) == 0; return miyoo_dl == 1; }\n', 1)
+    for kopf, art in (("bool DOS_OpenFile(char const * name,Bit8u flags,Bit16u * entry) {\n", "OEFFNEN"),
+                      ("bool DOS_FindFirst(char * search,Bit16u attr,bool fcb_findfirst) {\n", "SUCHEN")):
+        assert kopf in d, kopf
+        n = "name" if art == "OEFFNEN" else "search"
+        d = d.replace(kopf, kopf + f'\tif (miyoo_dl_an()) fprintf(stderr, "{art} %s\\n", {n});\n', 1)
+    assert "miyoo_dl_an" in d.split("bool DOS_OpenFile")[0]
+    df.write_text(d, encoding="latin-1")
