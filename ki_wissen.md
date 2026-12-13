@@ -38,6 +38,7 @@ beides bekommt der Assistent automatisch dazu.
   antippen öffnet die Lautstärke mit der Senderwahl.
   Die Hintergrundmusik hat im Lautstärke-Fenster einen eigenen Regler „♫ Musik“ (gilt für Radio und eingebaute
   Musik, unabhängig von der Gesamtlautstärke; 0 % = Musik aus).
+  Darunter der Regler „🔔 Geräusche“: so laut klingen CD-Laufwerk, Diskette und die Klicks der Oberfläche (wie am Miyoo).
 - DOS-Musik (Dave-Menü → „DOS-Musik“): Musik-Player für Spielemusik mit vier Reitern:
   🌐 Zophar (MS-DOS-Soundtracks von Zophar's Domain), 🏛 Archive (Soundtracks auf Archive.org, Suchfeld sucht
   dort), 💾 Spiele (CD-Audiospuren der CD-Abbilder und Musikdateien in installierten Spielen),

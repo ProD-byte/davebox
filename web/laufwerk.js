@@ -52,7 +52,7 @@ const CD = { R: 118, RY: 40, SCHLITZ: 236, W: 640, H: 480 };
 const cdTon = {};
 function cdGeraeusch(art) {
   klang.wecken();
-  const ctx = klang.kontext(), ziel = klang.ziel();
+  const ctx = klang.kontext(), ziel = klang.geraeuschZiel();
   if (!ctx || zustand.stumm) return;
   const datei = art === "aus" ? "klang/cd_aus.wav" : "klang/cd_ein.wav";
   const spielen = buf => { const q = ctx.createBufferSource(), g = ctx.createGain(); g.gain.value = 1.3;
@@ -314,7 +314,7 @@ function laufwerkAuswurf(a) {
 
 klang.diskette = function (art) {
   klang.wecken();
-  const ctx = klang.kontext(), ziel = klang.ziel();
+  const ctx = klang.kontext(), ziel = klang.geraeuschZiel();
   if (!ctx) return;
   const t0 = ctx.currentTime;
   const klack = (start, laut = 0.3, hoch = 2200) => {

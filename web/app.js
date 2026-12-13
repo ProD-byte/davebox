@@ -33,7 +33,9 @@ async function api(pfad, daten) {
 
 const klang = (() => {
   /* Weiche Chiptune-Klaenge mit etwas Hall – alles selbst erzeugt, keine Tondateien. */
-  let ctx = null, haupt = null, hall = null, schritt = 0;
+  let ctx = null, haupt = null, hall = null, geraeusche = null, schritt = 0;
+  // Regler "Geraeusche" (CD-Laufwerk, Klicks) wie am Miyoo: 50 % = normal, unabhaengig von der Musik
+  const geraeuschFaktor = () => { const v = (zustand.einstellungen || {}).lautstaerke_effekte; return (typeof v === "number" ? v : 50) / 50; };
   const PENTA = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.5];   // C-Dur-Pentatonik
 
   function aufbauen() {
@@ -43,6 +45,7 @@ const klang = (() => {
     komp.threshold.value = -20; komp.knee.value = 12; komp.ratio.value = 3; komp.attack.value = 0.004; komp.release.value = 0.2;
     const waerme = ctx.createBiquadFilter(); waerme.type = "lowpass"; waerme.frequency.value = 9000; waerme.Q.value = 0.5;
     haupt = ctx.createGain(); haupt.gain.value = 0.6; haupt.connect(waerme).connect(komp).connect(ctx.destination);
+    geraeusche = ctx.createGain(); geraeusche.gain.value = geraeuschFaktor(); geraeusche.connect(haupt);
     // kleiner Raumhall aus erzeugtem Rauschen
     const laenge = ctx.sampleRate * 1.6, ir = ctx.createBuffer(2, laenge, ctx.sampleRate);
     for (let k = 0; k < 2; k++) {
@@ -51,7 +54,7 @@ const klang = (() => {
     }
     const conv = ctx.createConvolver(); conv.buffer = ir;
     hall = ctx.createGain(); hall.gain.value = 0.22;
-    hall.connect(conv).connect(haupt);
+    hall.connect(conv).connect(geraeusche);
   }
 
   function ton(freq, start, dauer, { typ = "triangle", laut = 0.12, angriff = 0.006, nach = 0, filter = 0, hallAnteil = 1, pan = 0 } = {}) {
@@ -66,8 +69,8 @@ const klang = (() => {
     let kette = o;
     if (filter) { const f = ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = filter; o.connect(f); kette = f; }
     kette.connect(g);
-    if (pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; g.connect(p).connect(haupt); }
-    else g.connect(haupt);
+    if (pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; g.connect(p).connect(geraeusche); }
+    else g.connect(geraeusche);
     if (hallAnteil) { const h = ctx.createGain(); h.gain.value = hallAnteil; g.connect(h).connect(hall); }
     o.start(t); o.stop(t + dauer + 0.05);
   }
@@ -92,13 +95,15 @@ const klang = (() => {
     f.frequency.setValueAtTime(von, t); f.frequency.exponentialRampToValueAtTime(bis, t + dauer);
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(laut, t + dauer * 0.3);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dauer);
-    q.connect(f).connect(g).connect(haupt); q.start(t);
+    q.connect(f).connect(g).connect(geraeusche); q.start(t);
   }
 
   return {
     wecken() { if (!ctx) try { aufbauen(); } catch (e) { /* kein Ton */ } else if (ctx.state === "suspended") ctx.resume(); },
     kontext() { return ctx; },
     ziel() { return haupt; },
+    geraeuschZiel() { return geraeusche || haupt; },
+    geraeuscheRegeln() { if (geraeusche) geraeusche.gain.value = geraeuschFaktor(); },
     // holziges "Tock" statt Piepser
     klick() { ton(1250, 0, 0.045, { typ: "sine", laut: 0.09, nach: 820, angriff: 0.002, hallAnteil: 0.25 });
               rauschen(0, 0.025, 3500, 2000, 0.035); },
@@ -1349,6 +1354,8 @@ function tonFenster() {
     <input type="range" min="0" max="100" step="5"><span class="wert"></span></div>
     <div class="regler musik-regler"><span class="musik-note" title="Hintergrundmusik">♫</span>
       <span class="musik-name">Musik</span><input type="range" min="0" max="100" step="5"><span class="wert"></span></div>
+    <div class="regler geraeusch-regler"><span class="musik-note" title="CD-Laufwerk, Klicks">🔔</span>
+      <span class="musik-name">Geräusche</span><input type="range" min="0" max="100" step="5"><span class="wert"></span></div>
     <label class="musik-schalter"><input type="checkbox"> Leise Musik im Menü</label>
     <div class="musik-quelle"><span>Musik:</span><select></select></div>
     <div class="musik-radio-info"></div>`;
@@ -1393,6 +1400,21 @@ function tonFenster() {
     clearTimeout(mTimer);
     mTimer = setTimeout(async () => {
       try { zustand.einstellungen = await api("/api/einstellungen", { musik_lautstaerke: +mr.value }); } catch (e) { /* egal */ }
+    }, 300);
+  };
+  // Geraeusche (CD-Laufwerk, Klicks) – wie am Miyoo
+  const gr = $(".geraeusch-regler input", d), gw = $(".geraeusch-regler .wert", d);
+  const gWert = () => { const v = (zustand.einstellungen || {}).lautstaerke_effekte; return typeof v === "number" ? v : 50; };
+  gr.value = gWert(); gw.textContent = gr.value + " %";
+  let gTimer;
+  gr.oninput = () => {
+    gw.textContent = gr.value + " %";
+    zustand.einstellungen = { ...(zustand.einstellungen || {}), lautstaerke_effekte: +gr.value };
+    klang.geraeuscheRegeln();
+    clearTimeout(gTimer);
+    gTimer = setTimeout(async () => {
+      klang.wahl();
+      try { zustand.einstellungen = await api("/api/einstellungen", { lautstaerke_effekte: +gr.value }); } catch (e) { /* egal */ }
     }, 300);
   };
   r.value = zustand.lautstaerke; w.textContent = zustand.lautstaerke + " %";

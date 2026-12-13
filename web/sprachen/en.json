@@ -839,6 +839,9 @@
   "Der SD-Karten-Schreiber startet. Windows fragt gleich, ob er Änderungen vornehmen darf – mit „Ja“ bestätigen.": "The SD card writer is starting. Windows will ask whether it may make changes – confirm with “Yes”.",
   "Nur im Windows-Programm.": "Only in the Windows program.",
   "Der Dave-Box-Flasher fehlt – bitte die Dave Box neu installieren.": "The Dave Box flasher is missing – please reinstall Dave Box.",
+  "Geräusche": "Sounds",
+  "A wählen · Start ▶/⏸ · LB/RB Quelle · LT/RT Titel · X Suche · Y Ansicht · Select Vollbild · B zu": "A select · Start ▶/⏸ · LB/RB source · LT/RT track · X search · Y view · Select full screen · B close",
+  "Antippen oder Taste: zurück · ◀ ▶ andere Ansicht · ▲▼/A Liste": "Tap or press a key: back  ·  ◀ ▶ other view  ·  ▲▼/A list",
   "KI": "AI",
   "KI-Assistent": "AI assistant",
   "Fragen & Hilfe zur Dave Box": "Questions & help for the Dave Box",
@@ -1000,17 +1003,7 @@
   "Den Kanal gibt es auf GitHub (noch) nicht.": "This channel does not exist on GitHub (yet).",
   "Es wurde nichts verändert.": "Nothing was changed.",
   "GitHub ist gerade nicht erreichbar. Es wurde nichts verändert.": "GitHub can't be reached right now. Nothing was changed.",
-  "Neu:": "New:",
-  "CD wird eingelegt …": "Inserting CD …",
-  "CD ausgeworfen": "CD ejected",
-  "CD ausgeworfen – der USB-Stick kann jetzt entfernt werden": "CD ejected – you can remove the USB stick now",
-  "Name": "Name",
-  "Wie heißt du?": "What's your name?",
-  "So begrüßt dich die Dave Box – und so sehen dich deine Freunde im Netz.": "The Dave Box greets you with it – and your friends see it on the network.",
-  "Dein Name": "Your name",
-  "Bitte gib einen Namen ein – ein Spitzname reicht.": "Please enter a name – a nickname is fine.",
-  "Wie heißt du? So begrüßt dich die Dave Box – und so sehen dich deine Freunde im Netz.": "What's your name? The Dave Box greets you with it – and your friends see it on the network.",
-  "noch keiner": "not set yet"
+  "Neu:": "New:"
  },
  "muster": [
   [
@@ -1944,10 +1937,6 @@
   [
    "WLAN: (.+)",
    "Wi-Fi: $1"
-  ],
-  [
-   "CD (\\d+) wird eingelegt …",
-   "Inserting CD $1 …"
   ]
  ]
 }
