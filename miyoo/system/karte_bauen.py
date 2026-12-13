@@ -23,6 +23,7 @@ HIER = Path(__file__).resolve().parent
 DAVEBOX = HIER.parent.parent
 GERAETEDATEIEN = Path(r"D:\Projekte\Miyoo Mini Plus\geraetedateien")
 ONION = GERAETEDATEIEN / "onion-tmp_update"
+DEVILUTIONX_PAKET = Path(r"D:\Projekte\Miyoo Mini Plus\werkzeuge\download\devilutionx\auspack\Roms\PORTS\Games\Diablo (DevilutionX)")
 SCUMMVM_PAKET = Path(r"D:\Projekte\Miyoo Mini Plus\werkzeuge\download\scummvm\auspack\App\scummvm")
 
 # Onion-Helfer, die Dave OS (noch) mitbenutzt
@@ -37,7 +38,7 @@ CODE_WEG = {"dev", "dosbox", "scummvm", "miyoo", "paket", "website", "werkzeuge"
 # Spieldaten aus dev: nur diese (nichts Persönliches wie ki-zugang.json, keine PC-Zwischenspeicher)
 DATEN_MIT = ["spiele.json", "spielzeit.json", "einstellungen.json", "scummvm_freeware.json", "cover", "icons",
              "bildcache", "laufwerke", "cd", "disketten", "handbuecher", "installquellen", "scummvm",
-             "spielstaende"]
+             "spielstaende", "devilutionx"]
 
 
 def plan(ziel):
@@ -70,6 +71,9 @@ def plan(ziel):
     # ScummVM: offizielle Miyoo-Mini-Fassung (scummvm.org, GPL), dazu unser Startskript
     ordner(SCUMMVM_PAKET, d / "scummvm")
     p.append((DAVEBOX / "miyoo" / "scummvm" / "scummvm_start.sh", d / "scummvm" / "scummvm_start.sh", True))
+    # Diablo: offizielle Miyoo-Mini-Fassung von DevilutionX (github.com/diasurgical/DevilutionX), dazu unser Startskript
+    ordner(DEVILUTIONX_PAKET, d / "devilutionx")
+    p.append((DAVEBOX / "miyoo" / "devilutionx" / "diablo_start.sh", d / "devilutionx" / "diablo_start.sh", True))
     for e in sorted(DAVEBOX.iterdir()):
         if e.name in CODE_WEG or e.name.startswith("."):
             continue

@@ -244,6 +244,10 @@ beides bekommt der Assistent automatisch dazu.
   X groß/klein, Y Leerzeichen, Start fertig) → WLAN (Netz suchen, Kennwort eintippen; „Ohne WLAN weiter“ geht auch)
   → Tastenübersicht. Dave-Menü → Einstellungen: Sprache, Dein Name, WLAN, Ersteinrichtung wiederholen.
   „Ausschalten“ fragt jetzt erst nach (Ja/Nein).
+- Diablo läuft auf dem Miyoo mit der offiziellen Miyoo-Mini-Fassung von DevilutionX (wie am PC/Pi). Tasten:
+  Steuerkreuz laufen, A angreifen/sprechen/aufheben, B Zauber wählen bzw. zurück, X Gegenstände aufheben,
+  Türen und Truhen öffnen, Y Zauber wirken, L Heiltrank, R Manatrank, L2 Charakter, R2 Inventar, Menü = Spielmenü.
+  Beenden: im Spielmenü oder Select + Start. Shareware ist dabei; für die Vollversion DIABDAT.MPQ der Original-CD.
 - ScummVM-Spiele (z. B. Baphomets Fluch) laufen auf dem Miyoo mit der offiziellen Miyoo-Fassung von ScummVM 2.9:
   Steuerkreuz = Mauszeiger, A = linke, B = rechte Maustaste, Menü-Taste = ScummVM-Menü (dort „Beenden“).
 - Bildschirmtastatur (Miyoo, in jedem DOS-Spiel): Select + R blendet sie ein/aus. Steuerkreuz wählt, A tippt,

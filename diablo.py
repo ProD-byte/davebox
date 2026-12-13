@@ -13,6 +13,7 @@ Windows: wird beim ersten Diablo von GitHub geladen (Pruefsumme fest), nach DATE
 """
 import hashlib
 import io
+import os
 import shutil
 import sys
 import urllib.request
@@ -34,6 +35,9 @@ EIGENE = ("devilutionx.mpq", "fonts.mpq")    # gehoeren zum Programm, nicht zu d
 
 def programm(daten, suchen):
     """Pfad zu DevilutionX oder None. suchen(name) = programm_suchen des Servers."""
+    if os.environ.get("DAVEBOX_MIYOO") == "1":   # Miyoo: offizielle Miyoo-Mini-Fassung über ein Startskript
+        skript = Path(__file__).resolve().parent.parent / "devilutionx" / "diablo_start.sh"
+        return str(skript) if skript.exists() else None
     if sys.platform == "win32":
         for exe in (Path(__file__).resolve().parent / "devilutionx" / "devilutionx.exe",   # mitgeliefert
                     Path(daten) / "programme" / "devilutionx" / "devilutionx.exe"):       # nachgeladen

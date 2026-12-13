@@ -459,6 +459,8 @@ class Spielstarter:
         konfig = diablo.konfig_anlegen(DATEN / "devilutionx-einstellungen", VOLLBILD)
         befehl = diablo.befehl(prog, ordner, spielstand, konfig, eintrag.get("diablo_art", "diablo"),
                                einstellungen().get("sprache") or "de")
+        if MIYOO:   # Startskript (Ton, Takt, losgelöst); Bild und Tasten regelt die Miyoo-Fassung
+            befehl = ["sh"] + befehl
         with self.sperre:
             self.laeuft = {"id": eintrag.get("id"), "name": eintrag.get("name"), "seit": time.time(), "modus": "spiel"}
             log = open(DATEN / "devilutionx.log", "w", encoding="utf-8", errors="replace")
