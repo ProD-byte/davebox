@@ -360,6 +360,20 @@ static void kachel(int x, int y, int index, int markiert)
 
 static int lauf_zeichnen(void);
 
+/* Akkustand und ob geladen wird (schreibt der Akku-Wächter batmon) */
+static void akku_lesen(int *akku, int *laedt)
+{
+    *akku = -1; *laedt = 0;
+    FILE *f = fopen("/tmp/percBat", "r");
+    if (f) { if (fscanf(f, "%d", akku) != 1) *akku = -1; fclose(f); }
+    f = fopen("/tmp/.axp_result", "r");             /* {"battery":58, "voltage":3968, "charging":3} */
+    if (f) {
+        char z[200] = "";
+        if (fgets(z, sizeof z, f)) { char *c = strstr(z, "\"charging\":"); if (c) *laedt = atoi(c + 11) > 0; }
+        fclose(f);
+    }
+}
+
 static void leiste(void)
 {
     int y = HOEHE - 40;
@@ -382,17 +396,8 @@ static void leiste(void)
         int hb = 5 + i * 4, an = wlan_da && wlan_signal >= 20 + i * 20;
         rechteck(bx + 14 + i * 6, y + 29 - hb, 4, hb, an ? F_GRAU_HELL : F_GRAU_DUNKEL, an ? 255 : 120);
     }
-    int akku = -1;
-    FILE *f = fopen("/tmp/percBat", "r");          /* schreibt der Akku-Wächter */
-    if (f) { if (fscanf(f, "%d", &akku) != 1) akku = -1; fclose(f); }
-    /* Lädt das Gerät? Der Akku-Wächter schreibt {"battery":58, "voltage":3968, "charging":3} */
-    int laedt = 0;
-    f = fopen("/tmp/.axp_result", "r");
-    if (f) {
-        char z[200] = "";
-        if (fgets(z, sizeof z, f)) { char *c = strstr(z, "\"charging\":"); if (c) laedt = atoi(c + 11) > 0; }
-        fclose(f);
-    }
+    int akku, laedt;
+    akku_lesen(&akku, &laedt);
     if (akku >= 0) {
         rund_rahmen(bx + 46, y + 14, 26, 14, 3, 1, laedt ? F_GELB : F_GRAU_HELL, 255);
         rechteck(bx + 72, y + 18, 2, 6, laedt ? F_GELB : F_GRAU_HELL, 255);
@@ -1020,7 +1025,8 @@ int main(int argc, char **argv)
     pthread_create(&titel, NULL, titel_holer, NULL);
     pthread_create(&lader, NULL, cover_lader, NULL);
 
-    Uint32 letzte_minute = 0, letzter_status = 0, letzter_lauf = 0;
+    Uint32 letzte_minute = 0, letzter_status = 0, letzter_lauf = 0, letzter_akku = 0;
+    int akku_alt = -2, laedt_alt = -1;
     while (laeuft) {
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
@@ -1042,6 +1048,12 @@ int main(int argc, char **argv)
             if (spiel) { spiel_abwarten(); letzter_status = SDL_GetTicks(); }
         }
         if (time(NULL) / 60 != letzte_minute) { letzte_minute = time(NULL) / 60; neu_zeichnen = 1; }
+        if (jetzt - letzter_akku > 2000) {           /* Kabel ein/aus: Akkuanzeige gleich neu */
+            int a, l;
+            akku_lesen(&a, &l);
+            if (a != akku_alt || l != laedt_alt) { akku_alt = a; laedt_alt = l; neu_zeichnen = 1; }
+            letzter_akku = jetzt;
+        }
         if (meldung_bis && jetzt > meldung_bis) { meldung_bis = 0; neu_zeichnen = 1; }
         if (neu_zeichnen) {
             neu_zeichnen = 0;
