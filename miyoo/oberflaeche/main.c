@@ -385,11 +385,30 @@ static void leiste(void)
     int akku = -1;
     FILE *f = fopen("/tmp/percBat", "r");          /* schreibt der Akku-Wächter */
     if (f) { if (fscanf(f, "%d", &akku) != 1) akku = -1; fclose(f); }
+    /* Lädt das Gerät? Der Akku-Wächter schreibt {"battery":58, "voltage":3968, "charging":3} */
+    int laedt = 0;
+    f = fopen("/tmp/.axp_result", "r");
+    if (f) {
+        char z[200] = "";
+        if (fgets(z, sizeof z, f)) { char *c = strstr(z, "\"charging\":"); if (c) laedt = atoi(c + 11) > 0; }
+        fclose(f);
+    }
     if (akku >= 0) {
-        rund_rahmen(bx + 46, y + 14, 26, 14, 3, 1, F_GRAU_HELL, 255);
-        rechteck(bx + 72, y + 18, 2, 6, F_GRAU_HELL, 255);
+        rund_rahmen(bx + 46, y + 14, 26, 14, 3, 1, laedt ? F_GELB : F_GRAU_HELL, 255);
+        rechteck(bx + 72, y + 18, 2, 6, laedt ? F_GELB : F_GRAU_HELL, 255);
         int fw = 22 * (akku > 100 ? 100 : akku) / 100;
-        rechteck(bx + 48, y + 16, fw, 10, akku <= 15 ? F_ROT : F_GRAU_HELL, 255);
+        rechteck(bx + 48, y + 16, fw, 10, laedt ? F_GELB : akku <= 15 ? F_ROT : F_GRAU_HELL, 255);
+        if (laedt) {                                /* Blitz in der Mitte */
+            static const char *blitz[] = {"...##", "..##.", ".##..", "#####", "..##.", ".##..", "##..."};
+            for (int r = 0; r < 7; r++)
+                for (int c = 0; c < 5; c++)
+                    if (blitz[r][c] == '#') {
+                        rechteck(bx + 55 + c * 2 - 1, y + 14 + r * 2 - 1 + 1, 4, 3, F_SCHWARZ, 255);
+                    }
+            for (int r = 0; r < 7; r++)
+                for (int c = 0; c < 5; c++)
+                    if (blitz[r][c] == '#') rechteck(bx + 55 + c * 2, y + 14 + r * 2 + 1, 2, 2, F_WEISS, 255);
+        }
     }
     time_t jetzt = time(NULL);
     struct tm *lt = localtime(&jetzt);
