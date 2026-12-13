@@ -16,6 +16,10 @@ touch /tmp/daveos_eigener_start          # Kennung: Dave OS läuft ohne Onion
 axp 0 >/dev/null 2>&1 && echo -n 354 > /tmp/deviceModel || echo -n 283 > /tmp/deviceModel
 read_uuid > /tmp/deviceSN 2>/dev/null
 
+# Bildspeicher wie die Firmware-Oberfläche: 640x480, doppelt hoch (sonst steht das Bild
+# um ein Stück nach links verschoben und taucht rechts wieder auf)
+fbset -g 640 480 640 960 32
+
 # Uhr: letzte bekannte Zeit wiederherstellen (ohne Netz stünde sie auf 1970)
 [ -s $DAVEOS/daten/uhrzeit.txt ] && date +%s -s @"$(cat $DAVEOS/daten/uhrzeit.txt)" >/dev/null 2>&1
 
