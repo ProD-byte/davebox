@@ -33,6 +33,28 @@
    "datei": "GET8BIT.ZIP",
    "groesse": 5284029,
    "bild": "https://raw.githubusercontent.com/ProD-byte/davebox/main/eigene/getting8bit.png"
+  },
+  {
+   "kurz": "zwischenewigkeit",
+   "titel": "Zwischen Ewigkeit und Nichts",
+   "jahr": "2026",
+   "art": "demo",
+   "text": "DOS-Demo zum Lied von ProDMusicKI: Friedhof bei Nacht, goldene Ringe, Galaxien, Kaleidoskop und ein Baum aus Licht – 5:24, Liedtext im Takt.",
+   "repo": "ProD-byte/dos-demo-zwischen-ewigkeit",
+   "datei": "ZWISCHEN.ZIP",
+   "groesse": 5192412,
+   "bild": "https://raw.githubusercontent.com/ProD-byte/davebox/main/eigene/zwischenewigkeit.png"
+  },
+  {
+   "kurz": "bevornichtsfuehlen",
+   "titel": "Bevor ich nichts mehr fühle",
+   "jahr": "2026",
+   "art": "demo",
+   "text": "DOS-Demo in Echtzeit-3D zum Lied von ProDMusicKI, nach dem Musikvideo: eine Nacht im Regen am Meer – 5:26, Liedtext im Takt.",
+   "repo": "ProD-byte/dos-demo-bevor",
+   "datei": "BEVOR.ZIP",
+   "groesse": 5860138,
+   "bild": "https://raw.githubusercontent.com/ProD-byte/davebox/main/eigene/bevornichtsfuehlen.png"
   }
  ]
 }
