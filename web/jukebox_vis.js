@@ -277,7 +277,7 @@ function jbVisVollbild() {
   if ($("#jb-vollbild")) return;
   const o = el(`<div id="jb-vollbild"><div class="jbv-titel kein-tr"></div>
     <button class="knopf jbv-wahl">☰ <span class="kein-tr"></span></button>
-    <div class="jbv-hilfe">Antippen oder Taste: zurück  ·  ◀ ▶ andere Ansicht  ·  ☰ Liste</div></div>`);
+    <div class="jbv-hilfe">Antippen oder Taste: zurück  ·  ◀ ▶ andere Ansicht  ·  ▲▼/A Liste</div></div>`);
   const c = jbVisLeinwand(320, 200);
   o.prepend(c);
   const titel = $(".jbv-titel", o);
@@ -288,21 +288,29 @@ function jbVisVollbild() {
   };
   const uhr = setInterval(stand, 1000); stand();
   const zu = () => { o.remove(); removeEventListener("keydown", taste, true); clearInterval(uhr); };
+  // Tasten wie am Miyoo: ◀ ▶ andere Ansicht, ▲ ▼ / A Liste, Start ▶/⏸, LT/RT Titel, sonst zurueck
+  const name = k => {
+    const liste = $(".jb-auswahl", o);
+    if (liste) {                                       // in der Liste: hoch/runter, A waehlt, sonst Liste zu
+      const ks = $$(".knopf", liste), i = ks.indexOf(document.activeElement);
+      if (k === "runter" || k === "rechts") return ks[(i + 1) % ks.length].focus();
+      if (k === "hoch" || k === "links") return ks[(i - 1 + ks.length) % ks.length].focus();
+      if (k === "a") return document.activeElement.click();
+      return liste.remove();
+    }
+    if (k === "rechts") return jbVisWechseln(1);
+    if (k === "links") return jbVisWechseln(-1);
+    if (k === "hoch" || k === "runter" || k === "a") return jbVisListe(o);
+    if (k === "start" && typeof jukeboxPlayPause === "function") return jukeboxPlayPause();
+    if (k === "lt" && typeof jukeboxZurueck === "function") return jukeboxZurueck();
+    if (k === "rt" && typeof jukeboxVor === "function") return jukeboxVor();
+    zu();
+  };
+  window.jbVollbildTaste = k => { if (o.isConnected) name(k); return true; };
   const taste = e => {
     if (["Shift", "Control", "Alt", "Meta"].includes(e.key)) return;
     e.preventDefault(); e.stopImmediatePropagation();
-    const liste = $(".jb-auswahl", o);
-    if (liste) {                                       // in der Liste: hoch/runter, Enter waehlt, sonst Liste zu
-      const k = $$(".knopf", liste), i = k.indexOf(document.activeElement);
-      if (e.key === "ArrowDown" || e.key === "ArrowRight") return k[(i + 1) % k.length].focus();
-      if (e.key === "ArrowUp" || e.key === "ArrowLeft") return k[(i - 1 + k.length) % k.length].focus();
-      if (e.key === "Enter" || e.key === " ") return document.activeElement.click();
-      return liste.remove();
-    }
-    if (e.key === "ArrowRight") return jbVisWechseln(1);
-    if (e.key === "ArrowLeft") return jbVisWechseln(-1);
-    if (e.key === "ArrowUp" || e.key === "ArrowDown" || e.key === "Enter") return jbVisListe(o);
-    zu();
+    name({ ArrowRight: "rechts", ArrowLeft: "links", ArrowUp: "hoch", ArrowDown: "runter", Enter: "a", " ": "a" }[e.key] || "b");
   };
   c._wechsel = stand;
   $("#buehne").appendChild(o);

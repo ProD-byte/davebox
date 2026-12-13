@@ -52,7 +52,11 @@ function jukeboxStil() {
   .jb-spuren { flex:1; overflow:auto; display:flex; flex-direction:column; gap:2px; min-height:0; }
   .jb-spuren button { text-align:left; padding:7px 12px; font-size:17px; }
   .jb-spuren button.an { outline:2px solid #e8a33a; font-weight:bold; }
-  .jb-quelle { font-size:13px; opacity:.6; margin-top:6px; }`;
+  .jb-quelle { font-size:13px; opacity:.6; margin-top:6px; }
+  .jb .pad-fokus { background:#f08a24 !important; color:#fff !important; outline:none; }
+  .jb .jb-leiste.pad-fokus, .jb .jb-vis.pad-fokus { background:none !important; outline:3px solid #f08a24; outline-offset:2px; }
+  .jb-pad { display:none; font-size:13px; opacity:.6; margin-top:4px; }
+  .jb.pad .jb-pad { display:block; }`;
   document.head.appendChild(st);
 }
 
@@ -92,6 +96,19 @@ function jukeboxSpiele(i, weiter) {
 
 let jukeboxAnzeigen = () => {};
 
+/* Gleiche Tasten wie am Miyoo (auch im Vollbild): Start ▶/⏸, LT/RT Titel zurück/vor */
+function jukeboxPlayPause() {
+  const a = jukeboxAudio();
+  if (!jukebox.album || jukebox.nr < 0) { const g = jukebox.gezeigt; if (g) { jukebox.album = g; jukeboxSpiele(0); } return; }
+  if (a.paused) a.play().catch(() => {}); else a.pause();
+}
+function jukeboxZurueck() {
+  const a = jukeboxAudio();
+  if (jukebox.nr < 0) return;
+  if (a.currentTime > 3 || jukebox.nr <= 0) a.currentTime = 0; else jukeboxSpiele(jukebox.nr - 1);
+}
+function jukeboxVor() { if (jukebox.nr >= 0) jukeboxSpiele(jukebox.nr + 1, true); }
+
 async function jukeboxFenster() {
   jukeboxStil();
   const d = el(`<div class="jb">
@@ -121,6 +138,7 @@ async function jukeboxFenster() {
         <button class="knopf jb-voll" title="Vollbild">⛶</button></div>
       <div class="jb-spuren"></div>
       <div class="jb-quelle kein-tr"></div>
+      <div class="jb-pad">A wählen · Start ▶/⏸ · LB/RB Quelle · LT/RT Titel · X Suche · Y Ansicht · Select Vollbild · B zu</div>
     </div></div>`);
   const alben = $(".jb-alben", d), spurenEl = $(".jb-spuren", d), suche = $(".jb-suche", d), hinweis = $(".jb-hinweis", d);
   let liste = [], ziehen = false, gezeigt = null;     // gezeigt = Album rechts (kann ein anderes sein als das laufende)
@@ -166,7 +184,7 @@ async function jukeboxFenster() {
     catch (e) { spurenEl.innerHTML = '<p class="pk-leer"></p>'; $(".pk-leer", spurenEl).textContent = e.message; return; }
     if (!d.isConnected) return;
     al._q = q; al._id = id;
-    gezeigt = al;
+    gezeigt = jukebox.gezeigt = al;
     if (starten) { jukebox.album = al; jukeboxSpiele(0); }
     zeichneAlben(); zeichneAlbum();
   }
@@ -188,6 +206,7 @@ async function jukeboxFenster() {
     });
     if (!al.spuren.length) spurenEl.innerHTML = '<p class="pk-leer">In diesem Album sind keine Titel.</p>';
     jukeboxAnzeigen();
+    fokusZeigen();
   }
 
   jukeboxAnzeigen = () => {
@@ -215,11 +234,8 @@ async function jukeboxFenster() {
   const tick = () => jukeboxAnzeigen();
   a.addEventListener("timeupdate", tick); a.addEventListener("play", tick); a.addEventListener("pause", tick);
 
-  $('[data-k="spielen"]', d).onclick = () => {
-    if (!jukebox.album || jukebox.nr < 0) { if (gezeigt) { jukebox.album = gezeigt; jukeboxSpiele(0); } return; }
-    if (a.paused) a.play().catch(() => {}); else a.pause();
-  };
-  $('[data-k="zurueck"]', d).onclick = () => { if (a.currentTime > 3 || jukebox.nr <= 0) a.currentTime = 0; else jukeboxSpiele(jukebox.nr - 1); };
+  $('[data-k="spielen"]', d).onclick = () => jukeboxPlayPause();
+  $('[data-k="zurueck"]', d).onclick = () => jukeboxZurueck();
   $('[data-k="vor"]', d).onclick = () => jukeboxSpiele(jukebox.nr + 1);
   const leiste = $(".jb-leiste", d);
   leiste.addEventListener("input", () => { ziehen = true; });
@@ -231,6 +247,81 @@ async function jukeboxFenster() {
     clearTimeout(sucheTimer); sucheTimer = setTimeout(() => quelleWaehlen("archiv"), 600);
   });
 
+  /* Gamepad und Tastatur wie am Miyoo: Bereiche Quellen · Alben · Steuerung · Visualisierung · Titel */
+  const fk = { bereich: "alben", i: 0, steuer: 1 };
+  const knoepfe = () => ({
+    reiter: $$(".jb-reiter .knopf", d), alben: $$("button", alben), spuren: $$("button", spurenEl),
+    steuer: [$('[data-k="zurueck"]', d), $('[data-k="spielen"]', d), $('[data-k="vor"]', d), $(".jb-leiste", d)],
+  });
+  function fokusZeigen() {
+    $$(".pad-fokus", d).forEach(x => x.classList.remove("pad-fokus"));
+    if (!d.classList.contains("pad")) return;
+    const k = knoepfe();
+    let z = null;
+    if (fk.bereich === "reiter") z = k.reiter.find(b => b.dataset.q === jukebox.quelle);
+    else if (fk.bereich === "alben") { fk.i = Math.max(0, Math.min(k.alben.length - 1, fk.i)); z = k.alben[fk.i]; }
+    else if (fk.bereich === "spuren") { fk.i = Math.max(0, Math.min(k.spuren.length - 1, fk.i)); z = k.spuren[fk.i]; }
+    else if (fk.bereich === "steuer") z = k.steuer[fk.steuer];
+    else if (fk.bereich === "vis") z = vis.isConnected ? vis : null;
+    if (z) { z.classList.add("pad-fokus"); z.scrollIntoView({ block: "nearest" }); }
+  }
+  function bereich(b, i = 0) { fk.bereich = b; fk.i = i; }
+  function quelleSchritt(dx) {
+    const qs = ["internet", "archiv", "spiele", "eigen"];
+    suche.value = "";
+    quelleWaehlen(qs[(qs.indexOf(jukebox.quelle) + dx + 4) % 4]).then(() => { bereich(alben.children.length ? "alben" : "reiter"); fokusZeigen(); });
+  }
+  function taste(k) {
+    if ($(".jb-auswahl", vis)) {                       // Ansichtsliste offen: wie im Vollbild
+      const l = $(".jb-auswahl", vis), ks = $$(".knopf", l), i = ks.indexOf(document.activeElement);
+      if (k === "runter" || k === "rechts") ks[(i + 1) % ks.length].focus();
+      else if (k === "hoch" || k === "links") ks[(i - 1 + ks.length) % ks.length].focus();
+      else if (k === "a") document.activeElement.click();
+      else l.remove();
+      return true;
+    }
+    d.classList.add("pad");
+    const kn = knoepfe();
+    if (k === "b") return false;                       // Fenster zu (Musik spielt weiter)
+    if (k === "start") { jukeboxPlayPause(); return true; }
+    if (k === "lb" || k === "rb") { quelleSchritt(k === "rb" ? 1 : -1); return true; }
+    if (k === "lt") { jukeboxZurueck(); return true; }
+    if (k === "rt") { jukeboxVor(); return true; }
+    if (k === "y") { if (vis.isConnected) jbVisListe(vis); return true; }
+    if (k === "select") { if (typeof jbVisVollbild === "function") jbVisVollbild(); return true; }
+    if (k === "x") { suche.focus(); if (typeof tastatur !== "undefined") tastatur.fuerVorne(); return true; }
+    const B = fk.bereich;
+    if (B === "reiter") {
+      if (k === "links" || k === "rechts") { quelleSchritt(k === "rechts" ? 1 : -1); return true; }
+      if (k === "runter" && kn.alben.length) bereich("alben");
+    } else if (B === "alben") {
+      if (k === "hoch") { if (fk.i > 0) fk.i--; else bereich("reiter"); }
+      else if (k === "runter") fk.i++;
+      else if (k === "rechts") bereich(kn.spuren.length ? "spuren" : "steuer");
+      else if (k === "a" && kn.alben[fk.i]) { kn.alben[fk.i].click(); bereich("spuren"); }
+    } else if (B === "steuer") {
+      if (k === "links") { if (fk.steuer === 3) a.currentTime = Math.max(0, a.currentTime - 10); else if (fk.steuer > 0) fk.steuer--; else bereich("alben"); }
+      else if (k === "rechts") { if (fk.steuer === 3) { if (isFinite(a.duration)) a.currentTime = Math.min(a.duration - 0.5, a.currentTime + 10); } else fk.steuer++; }
+      else if (k === "runter") bereich(vis.isConnected ? "vis" : "spuren");
+      else if (k === "hoch") bereich("reiter");
+      else if (k === "a" && fk.steuer < 3) kn.steuer[fk.steuer].click();
+    } else if (B === "vis") {
+      if (k === "hoch") bereich("steuer");
+      else if (k === "runter" && kn.spuren.length) bereich("spuren");
+      else if (k === "links" || k === "rechts") jbVisWechseln(k === "rechts" ? 1 : -1);
+      else if (k === "a") jbVisVollbild();
+    } else if (B === "spuren") {
+      if (k === "hoch") { if (fk.i > 0) fk.i--; else bereich(vis.isConnected ? "vis" : "steuer"); }
+      else if (k === "runter") fk.i++;
+      else if (k === "links") bereich(kn.alben.length ? "alben" : "reiter");
+      else if (k === "a" && kn.spuren[fk.i]) kn.spuren[fk.i].click();
+    }
+    klang.wahl();
+    fokusZeigen();
+    return true;
+  }
+  d.addEventListener("pointerdown", () => { d.classList.remove("pad"); fokusZeigen(); });
+
   fenster({
     titel: "♫ DOS-Musik", inhalt: d, breite: 1100, id: "jukebox",
     knoepfe: [
@@ -238,7 +329,12 @@ async function jukeboxFenster() {
       { text: "Schließen", haupt: true }],
     beimSchliessen: () => { a.removeEventListener("timeupdate", tick); a.removeEventListener("play", tick); a.removeEventListener("pause", tick); },
   });
-  if (jukebox.album) { gezeigt = jukebox.album; jukebox.quelle = jukebox.album._q || jukebox.quelle; zeichneAlbum(); }
+  const f = d.closest(".fenster");
+  if (f) f._taste = taste;
+  if (jukebox.album) {
+    gezeigt = jukebox.gezeigt = jukebox.album; jukebox.quelle = jukebox.album._q || jukebox.quelle; zeichneAlbum();
+    if (jukebox.nr >= 0) bereich("spuren", jukebox.nr);
+  }
   quelleWaehlen(jukebox.quelle);
 }
 

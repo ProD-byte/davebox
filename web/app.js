@@ -1553,6 +1553,16 @@ function zurueck() {
   const f = vordersteFenster(); if (f) f._schliessen();
 }
 
+/** Taste zuerst ans Vollbild bzw. vorderste Fenster (f._taste), wie die eigenen Tasten am Miyoo.
+    k: links rechts hoch runter a b x y lb rb lt rt start select – true = erledigt */
+function fensterTaste(k) {
+  if (window.jbVollbildTaste && $("#jb-vollbild")) return jbVollbildTaste(k);
+  const menueOffen = [$("#dave-menue"), $("#kontext")].some(m => !m.classList.contains("versteckt"));
+  if (menueOffen) return false;
+  const f = vordersteFenster();
+  return !!(f && f._taste && f._taste(k));
+}
+
 function menueTaste() {
   const f = vordersteFenster(); if (f && f.dataset.modal) return;
   daveMenue();
@@ -1562,7 +1572,10 @@ function menueTaste() {
 
 addEventListener("keydown", e => {
   klang.wecken();
-  if (e.target.tagName === "INPUT" && e.target.type === "text" && !["Enter", "Escape"].includes(e.key)) return;
+  if (e.target.tagName === "INPUT" && ["text", "search"].includes(e.target.type) && !["Enter", "Escape", "ArrowUp", "ArrowDown"].includes(e.key)) return;
+  const name = { ArrowLeft: "links", ArrowRight: "rechts", ArrowUp: "hoch", ArrowDown: "runter", Enter: "a", " ": "a",
+    Escape: "b", PageUp: "lb", PageDown: "rb", F1: "select" }[e.key];
+  if (name && fensterTaste(name)) { e.preventDefault(); return; }
   const tasten = {
     ArrowLeft: () => bewege(-1, 0), ArrowRight: () => bewege(1, 0),
     ArrowUp: () => bewege(0, -1), ArrowDown: () => bewege(0, 1),
@@ -1597,6 +1610,7 @@ function gamepadSchleife() {
     gedrueckt.runter ||= knopf(13) || ay > 0.6;
     gedrueckt.a ||= knopf(0); gedrueckt.b ||= knopf(1); gedrueckt.x ||= knopf(2); gedrueckt.y ||= knopf(3);
     gedrueckt.lb ||= knopf(4); gedrueckt.rb ||= knopf(5); gedrueckt.start ||= knopf(9); gedrueckt.select ||= knopf(8);
+    gedrueckt.lt ||= knopf(6); gedrueckt.rt ||= knopf(7);
   });
   if (Object.values(gedrueckt).some(Boolean)) letzteEingabe = Date.now() / 1000;   // zaehlt als Bedienung
   const vkb = typeof tastatur !== "undefined" && tastatur.offen();
@@ -1608,7 +1622,10 @@ function gamepadSchleife() {
     a: bestaetigen, b: zurueck, start: startTaste, select: menueTaste, lb: () => blaettern(-1), rb: () => blaettern(1),
     y: () => { const s = gewaehltesSpiel(); if (s && !vordersteFenster()) spielInfo(s); },
     x: () => { if (typeof tastatur !== "undefined") tastatur.fuerVorne(); },     // Bildschirmtastatur fuer das Textfeld
+    lt: () => {}, rt: () => {},
   };
+  // ein Fenster mit eigenen Tasten (z. B. DOS-Musik) bekommt sie zuerst
+  if (!vkb) for (const k of Object.keys(aktionen)) { const f = aktionen[k]; aktionen[k] = () => { if (!fensterTaste(k)) f(); }; }
   // im Spiel schweigt das Gamepad hier – ausser die Bildschirmtastatur oder ein Fenster in der Pause ist offen
   if (!zustand.laeuft || vkb || (zustand.laeuft.pausiert && vordersteFenster())) {
     for (const [k, f] of Object.entries(aktionen)) {

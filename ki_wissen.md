@@ -45,6 +45,11 @@ beides bekommt der Assistent automatisch dazu.
   Der Player spielt weiter, wenn das Fenster zu ist; der Lauftext in der Taskleiste zeigt Album und Titel
   (antippen öffnet den Player). Startet ein Spiel, hält er an; währenddessen schweigt die Hintergrundmusik.
   khinsider.com geht nicht (sperrt Programme mit einer Bot-Prüfung).
+  Mit Gamepad oder Tastatur (gleich wie am Miyoo): Steuerkreuz/Pfeile wandern durch Quellen, Alben, Knöpfe,
+  Visualisierung und Titel, A/Enter wählt, Start = Abspielen/Pause, LB/RB (Bild↑/Bild↓) = Quelle, LT/RT = Titel
+  zurück/vor, X = Suchen (Bildschirmtastatur), Y = Visualisierung wählen, Select = Vollbild, B/Esc = Fenster zu
+  (Musik spielt weiter). Auf der Spulleiste springen ◀ ▶ 10 Sekunden. Im Vollbild: ◀ ▶ andere Ansicht,
+  ▲ ▼ oder A = Liste, Start/LT/RT wie im Player, jede andere Taste zurück.
   Visualisierung im Player (wie im DOS-Player Cubic Player und in Demos): Spektrum, Plasma, Feuer, Tunnel, Sternenfeld
   und die eigene Ansicht „Synthwave“ (80er-Neon: gestreifte Sonne, Berge aus dem Spektrum, Neon-Gitter, das im Bass pumpt,
   funkelnde Sterne bei hellen Tönen, Röhrenmonitor-Zeilen).
