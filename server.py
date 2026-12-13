@@ -369,6 +369,8 @@ class Spielstarter:
             else:
                 windows_shell(befehl)
                 befehl = None
+        if MIYOO:
+            miyoo_dateien_pruefen(eintrag)
         # Die passende CD zuerst einlegen, die anderen dahinter (Strg+F4 wechselt reihum)
         cds = eintrag.get("cds") or []
         infos = cd_infos(eintrag) if cds else []
@@ -1338,6 +1340,23 @@ def baue_dosbox_conf(eintrag, befehl, mounts_extra=None, nach_ende=None, schirm=
         zeilen.append(f"{absturz.LAUFWERK}:\\SCHIRM.COM")
     zeilen.append("exit")
     return "\n".join(zeilen) + "\n"
+
+
+def miyoo_dateien_pruefen(eintrag):
+    """Auf dem Handheld liegen nicht unbedingt alle Spiele mit Dateien (nur die Liste wird
+    mitgenommen): dann klar sagen, was fehlt, statt DOSBox mit leerem C: zu starten."""
+    if eintrag.get("status") == "installieren" or eintrag.get("windows") or eintrag.get("windows_setup"):
+        return
+    fehlt = []
+    if eintrag.get("c_ordner"):
+        c = c_wurzel(eintrag)
+        if not c.is_dir() or not any(c.iterdir()):
+            fehlt.append("die Spieldateien")
+    if any(not (CD_ORDNER / cd).exists() for cd in eintrag.get("cds") or []):
+        fehlt.append("die CD")
+    if fehlt:
+        raise RuntimeError(f"Auf diesem Gerät fehlen {' und '.join(fehlt)} von „{eintrag.get('name', 'diesem Spiel')}“. "
+                           "Bitte das Spiel noch auf die SD-Karte kopieren.")
 
 
 # DOSBox Staging -> DOSBox 0.74-3 (Miyoo): umbenannte Schluessel und Werte; was 0.74 nicht kennt, faellt weg
