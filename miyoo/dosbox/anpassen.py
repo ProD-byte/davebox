@@ -155,6 +155,8 @@ static SDL_Surface *miyoo_setvideomode(int width, int height, int bpp, Bit32u fl
 	if (miyoo_schatten && f->palette) SDL_SetColors(miyoo_schatten, f->palette->colors, 0, f->palette->ncolors);
 	return miyoo_schatten;
 }
+/* Für eigene Bilder (Pause-Menü, Handbuch): wirklich anzeigen, ohne das Spielbild darüberzulegen */
+static void miyoo_flip_echt(SDL_Surface *z) { SDL_Flip(z); }
 #define SDL_Flip(s) (miyoo_zeigen(), 0)
 #define SDL_UpdateRects(s, n, r) miyoo_zeigen_teile((n), (r))
 #define SDL_UpdateRect(s, x, y, w, h) miyoo_zeigen()
@@ -465,11 +467,11 @@ static void miyoo_handbuch(void) {
 		if (neu_laden) {
 			SDL_LockSurface(z); miyoo_kasten(z, 0, 0, z->w, z->h, schwarz); SDL_UnlockSurface(z);
 			SDL_LockSurface(z); miyoo_text_s(z, 220, 220, MIYOO_T("Lade Seite ...", "Loading page ..."), grau, 1); SDL_UnlockSurface(z);
-			SDL_Flip(z);
+			miyoo_flip_echt(z);
 			if (b) { SDL_FreeSurface(b); b = NULL; }
 			char pfad[300];
-			snprintf(pfad, sizeof pfad, "/api/handbuch/spielseite?id=%s&nr=%d&w=%d&h=%d", id ? id : "", nr,
-			         lupe ? 1240 : z->w, lupe ? 1754 : z->h - 26);
+			snprintf(pfad, sizeof pfad, "/api/handbuch/spielseite?id=%s&nr=%d&w=%d&h=%d&en=%d", id ? id : "", nr,
+			         lupe ? 1240 : z->w, lupe ? 1754 : z->h - 26, miyoo_en);
 			size_t n = 0;
 			char *d = id ? miyoo_http(pfad, &n, &seiten) : NULL;
 			if (d) { b = SDL_LoadBMP_RW(SDL_RWFromMem(d, (int)n), 1); free(d); }
@@ -490,7 +492,7 @@ static void miyoo_handbuch(void) {
 		                         : MIYOO_T("\x1b\x1a bl\x84ttern  A Lupe  B zur\x81" "ck", "\x1b\x1a page  A zoom  B back");
 		miyoo_text_s(z, z->w - 8 - 8 * (int)strlen(hilfe), z->h - 21, hilfe, grau, 1);
 		SDL_UnlockSurface(z);
-		SDL_Flip(z);
+		miyoo_flip_echt(z);
 		SDL_Event e;
 		SDL_WaitEvent(&e);
 		if (e.type == SDL_QUIT) { if (b) SDL_FreeSurface(b); throw(0); }
@@ -533,7 +535,7 @@ static void miyoo_pause_malen(int wahl, const char **e, int n, const char *meldu
 	miyoo_text_s(z, x + 20, y + h - 26, meldung ? meldung : MIYOO_T("A w\x84hlen  B/Men\x81: weiterspielen", "A select  B/Menu: resume"),
 	             meldung ? gelb : rahmen, 1);
 	SDL_UnlockSurface(z);
-	SDL_Flip(z);
+	miyoo_flip_echt(z);
 }
 
 static void miyoo_pause(void) {

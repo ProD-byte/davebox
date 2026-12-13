@@ -388,13 +388,20 @@ def seite_als_jpeg(ordner, name, nr, breite=640, hoehe=480, art="JPEG"):
         return aus.getvalue()
 
 
-def erstes_bilderbuch(ordner):
-    """Name des ersten Handbuchs mit Seiten-Bildern (PDF-Scan oder Bilder-Ordner) oder None."""
-    for e in liste(ordner) if Path(ordner).is_dir() else []:
-        if e.get("art") in ("pdf", "bilder"):
-            try:
-                if seiten_anzahl(ordner, e["name"]):
-                    return e["name"]
-            except Exception:
-                pass
+def erstes_bilderbuch(ordner, sprache="de"):
+    """Name des Handbuchs mit Seiten-Bildern (PDF-Scan oder Bilder-Ordner) oder None.
+    Gibt es mehrere, kommt das in der Sprache der Box zuerst (am Namen erkannt: „Handbuch“/„deutsch“ bzw. „Manual“)."""
+    kandidaten = [e["name"] for e in (liste(ordner) if Path(ordner).is_dir() else []) if e.get("art") in ("pdf", "bilder")]
+
+    def passt(name):
+        n = name.lower()
+        if sprache == "en":
+            return any(w in n for w in ("manual", "english", "_en", "(en)"))
+        return any(w in n for w in ("handbuch", "anleitung", "deutsch", "german", "_de", "(de)"))
+    for name in sorted(kandidaten, key=lambda n: not passt(n)):
+        try:
+            if seiten_anzahl(ordner, name):
+                return name
+        except Exception:
+            pass
     return None

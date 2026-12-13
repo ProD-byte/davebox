@@ -6867,7 +6867,7 @@ class Handler(BaseHTTPRequestHandler):
                 sid = q.get("id", "")
                 if not re.fullmatch(r"[a-z0-9_\-]+", sid):
                     raise RuntimeError("Ungültige Spiel-ID.")
-                name = handbuch.erstes_bilderbuch(HANDBUECHER / sid)
+                name = handbuch.erstes_bilderbuch(HANDBUECHER / sid, "en" if q.get("en") == "1" else "de")
                 if not name:
                     return self.antwort({"fehler": "Kein Handbuch."}, 404)
                 roh = handbuch.seite_als_jpeg(HANDBUECHER / sid, name, int(q.get("nr") or 0),
