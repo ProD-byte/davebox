@@ -38,13 +38,17 @@ ip addr add 127.0.0.1/8 dev lo 2>/dev/null; ifconfig lo up
 mount -o bind $SYS/config/passwd /etc/passwd
 mount -o bind $SYS/config/group /etc/group
 
-# Ton: Tonprogramm des Herstellers mit der gespeicherten Lautstärke
-vol=$(/customer/app/jsonval vol 2>/dev/null); [ -z "$vol" ] && vol=10
+# Gespeicherte Einstellungen: keymon (Onion) merkt Lautstärke und Helligkeit in /mnt/SDCARD/system.json
+einstellung() { sed -n "s/^[[:space:]]*\"$1\":[[:space:]]*\([0-9-]*\).*/\1/p" $SD/system.json 2>/dev/null | head -1; }
+
+# Ton: Tonprogramm des Herstellers mit der gespeicherten Lautstärke (stumm geschaltet: 0)
+vol=$(einstellung vol); [ -z "$vol" ] && vol=10
+[ "$(einstellung mute)" = "1" ] && vol=0
 defvol=$(echo $vol | awk '{ printf "%.0f\n", 48 * (log(1 + $1) / log(10)) - 60 }')
 $SD/miyoo/app/audioserver $defvol >/dev/null 2>&1 &
 
 # Helligkeit
-hell=$(/customer/app/jsonval brightness 2>/dev/null); [ -z "$hell" ] && hell=7
+hell=$(einstellung brightness); [ -z "$hell" ] && hell=7
 roh=$(awk "BEGIN { print int(3 * exp(0.350656 * $hell) + 0.5) }")
 echo 0 > /sys/class/pwm/pwmchip0/export 2>/dev/null
 echo 800 > /sys/class/pwm/pwmchip0/pwm0/period
