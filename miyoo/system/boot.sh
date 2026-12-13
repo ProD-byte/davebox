@@ -16,6 +16,11 @@ touch /tmp/daveos_eigener_start          # Kennung: Dave OS läuft ohne Onion
 axp 0 >/dev/null 2>&1 && echo -n 354 > /tmp/deviceModel || echo -n 283 > /tmp/deviceModel
 read_uuid > /tmp/deviceSN 2>/dev/null
 
+# Panel einrichten: Lesen von /proc/ls bringt die Firmware dazu, das LCD richtig zu
+# initialisieren (wie bei Onion/MinUI; ohne steht das Bild seitlich verschoben)
+cat /proc/ls >/dev/null 2>&1
+sleep 0.25
+
 # Bildspeicher wie die Firmware-Oberfläche: 640x480, doppelt hoch (sonst steht das Bild
 # um ein Stück nach links verschoben und taucht rechts wieder auf)
 fbset -g 640 480 640 960 32
