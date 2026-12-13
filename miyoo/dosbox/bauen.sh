@@ -19,7 +19,7 @@ python3 "$HIER/anpassen.py" dosbox-$VER
 cd dosbox-$VER
 
 export CC=$HOST-gcc CXX=$HOST-g++
-export CFLAGS="-O2 -marm -march=armv7-a -mtune=cortex-a7 -mfpu=neon-vfpv4 -mfloat-abi=hard -I$SYSROOT/usr/include"
+export CFLAGS="-O3 -marm -mcpu=cortex-a7 -mfpu=neon-vfpv4 -mfloat-abi=hard -fomit-frame-pointer -fno-strict-aliasing -I$SYSROOT/usr/include"
 export CXXFLAGS="$CFLAGS -fpermissive -Wno-narrowing"
 export LDFLAGS="-L$SYSROOT/usr/lib"
 export SDL_CONFIG=$SYSROOT/usr/bin/sdl-config

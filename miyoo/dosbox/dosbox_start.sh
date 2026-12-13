@@ -27,10 +27,19 @@ echo performance > $GOV 2>/dev/null
 # Übertakten für das Spiel: 1,6 GHz (wie Onion OS es selbst nutzt), danach zurück auf 1,2 GHz.
 TAKT=/mnt/SDCARD/.tmp_update/bin/cpuclock
 [ -x $TAKT ] && LD_LIBRARY_PATH=/lib:/config/lib:/mnt/SDCARD/.tmp_update/lib $TAKT 1600 >/dev/null 2>&1
-cd $HIER
-( ./dosbox -conf "$1" -conf $HIER/dosbox-miyoo.conf > /mnt/SDCARD/DaveOS/dosbox.log 2>&1 & )
-sleep 1
-D=$(pidof dosbox)
+PURE=/mnt/SDCARD/DaveOS/pure
+if [ -f /mnt/SDCARD/DaveOS/daten/pure_an ] && [ -x $PURE/davepure ]; then
+    # DOSBox Pure (libretro-Kern mit ARMv7-Rekompilierer) über unser Startprogramm
+    cd $PURE
+    ( DAVEPURE_PROTOKOLL=1 ./davepure $PURE/dosbox_pure_libretro.so "$1" > /mnt/SDCARD/DaveOS/pure.log 2>&1 & )
+    sleep 1
+    D=$(pidof davepure)
+else
+    cd $HIER
+    ( ./dosbox -conf "$1" -conf $HIER/dosbox-miyoo.conf > /mnt/SDCARD/DaveOS/dosbox.log 2>&1 & )
+    sleep 1
+    D=$(pidof dosbox)
+fi
 # "Beenden" der Dave Box trifft dieses Skript: DOSBox mitnehmen
 trap 'kill $D 2>/dev/null; sleep 1; kill -9 $D 2>/dev/null' TERM INT
 while [ -n "$D" ] && kill -0 $D 2>/dev/null; do
