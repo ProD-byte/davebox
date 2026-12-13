@@ -17,9 +17,11 @@ GOV=/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor
 ALT=$(cat $GOV 2>/dev/null)
 echo performance > $GOV 2>/dev/null
 cd $HIER
-( ./dosbox -conf $HIER/dosbox-miyoo.conf -conf "$1" > /mnt/SDCARD/DaveOS/dosbox.log 2>&1 & )
+( ./dosbox -conf "$1" -conf $HIER/dosbox-miyoo.conf > /mnt/SDCARD/DaveOS/dosbox.log 2>&1 & )
 sleep 1
 D=$(pidof dosbox)
+# "Beenden" der Dave Box trifft dieses Skript: DOSBox mitnehmen
+trap 'kill $D 2>/dev/null; sleep 1; kill -9 $D 2>/dev/null' TERM INT
 while [ -n "$D" ] && kill -0 $D 2>/dev/null; do
     sleep 1
 done

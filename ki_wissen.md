@@ -220,6 +220,17 @@ beides bekommt der Assistent automatisch dazu.
   prüft und kann WLAN gleich mit eintragen. Windows fragt beim Start nach Admin-Rechten – das bestätigt der Nutzer.
   Danach die Karte in den Pi stecken; beim ersten Start führt der Einrichtungs-Assistent durch den Rest.
 
+## Dave OS auf dem Miyoo Mini Plus (Handheld, in Arbeit)
+
+- Die Dave Box gibt es auch als „Dave OS“ für den Handheld Miyoo Mini Plus. Noch im Aufbau und nicht
+  veröffentlicht; derzeit läuft sie dort als App unter Onion (Apps → Dave Box).
+- Bedienung mit den Tasten: Steuerkreuz wählen, A öffnen, B zurück, Select = Dave-Menü.
+- DOS-Spiele laufen in DOSBox 0.74 (nicht Staging). Im Spiel sind die Tasten eine Tastatur:
+  A = Leertaste, B = Strg, X = Umschalt, Y = Alt, Start = Enter, Menü = Esc, L/R = e/t, L2 = Tab, R2 = Rücktaste.
+  Select + Start zusammen beendet das Spiel. Lautstärketasten gehen auch im Spiel.
+- Bekannt: Sound-Blaster-Geräusche kratzen leicht (der Prozessor ist knapp); die Musik ist sauber.
+  Noch nicht auf dem Miyoo: KI installiert für mich, Röhren-Effekt, Maus-Spiele, MIDI-Musik.
+
 ## Wo was liegt
 
 - Jedes DOS-Spiel hat seine eigene Festplatte C: (Ordner auf der Box: Daten/laufwerke/<id>). Darin der

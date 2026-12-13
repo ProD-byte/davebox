@@ -74,6 +74,9 @@ DESKTOP = os.environ.get("DAVEBOX_DESKTOP") == "1"
 STUMM = os.environ.get("DAVEBOX_STUMM", "1" if sys.platform == "win32" and not DESKTOP else "0") == "1"
 ATTRAPPE = DESKTOP or os.environ.get("DAVEBOX_ATTRAPPE") == "1" or sys.platform == "win32"
 ENTWICKLUNG = ATTRAPPE and not DESKTOP     # Entwicklungs-PC: Probe-Antworten statt KI, Spiele im Fenster
+# Dave OS auf dem Miyoo Mini Plus (Handheld): sonst wie die Attrappe (kein Pi-Zubehoer), aber mit
+# echtem DOSBox 0.74-3 (miyoo/dosbox) – Start ueber dessen dosbox_start.sh
+MIYOO = os.environ.get("DAVEBOX_MIYOO") == "1"
 VOLLBILD = not ENTWICKLUNG
 
 # Datenordner: auf dem Pi /home/dave/davebox, am PC der Ordner dev/
@@ -378,6 +381,8 @@ class Spielstarter:
         dos = not (eintrag.get("windows") or eintrag.get("windows_setup"))
         schirm = absturz.schirm_ordner(DATEN / "schirm") if dos and not SIMULIERT and not fern else None
         conf = baue_dosbox_conf(laufend, befehl, mounts_extra, schirm=schirm, fern=fern)
+        if MIYOO:
+            conf = conf_fuer_miyoo(conf)
         soundkarte_angleichen(eintrag)
         stick = any(str(o).startswith(u["pfad"]) for o in (mounts_extra or {}).values() for u in usb_sticks())
         with self.sperre:
@@ -405,8 +410,9 @@ class Spielstarter:
                 self.laeuft["ende"] = time.time() + 8
             else:
                 log = open(DATEN / "dosbox.log", "w", encoding="utf-8", errors="replace")
-                self.prozess = subprocess.Popen([dosbox_programm(), "-noprimaryconf", "-nolocalconf", "-conf", str(pfad)],
-                                                stdout=log, stderr=subprocess.STDOUT, cwd=str(DATEN))
+                befehl_dosbox = (["sh", dosbox_programm(), str(pfad)] if MIYOO else
+                                 [dosbox_programm(), "-noprimaryconf", "-nolocalconf", "-conf", str(pfad)])
+                self.prozess = subprocess.Popen(befehl_dosbox, stdout=log, stderr=subprocess.STDOUT, cwd=str(DATEN))
         self.notausgang.start(self.prozess.pid if self.prozess else None)
         if braucht_padmaus(eintrag) and not SIMULIERT:
             # ScummVM macht das selbst (--joystick); DOSBox bekommt dafuer joysticktype=none
@@ -656,6 +662,9 @@ def scummvm_cds_zusammenfuehren(ziel, weitere_cds, arbeit_ordner, a=None):
 
 def dosbox_programm():
     """Die Dave Box bringt ihr eigenes DOSBox Staging mit (Ordner dosbox/)."""
+    if MIYOO:
+        start = HIER.parent / "dosbox" / "dosbox_start.sh"
+        return str(start) if start.exists() else None
     mitgeliefert = HIER / "dosbox" / ("windows/dosbox.exe" if sys.platform == "win32" else "linux/dosbox")
     if mitgeliefert.exists():
         return str(mitgeliefert)
@@ -1329,6 +1338,32 @@ def baue_dosbox_conf(eintrag, befehl, mounts_extra=None, nach_ende=None, schirm=
         zeilen.append(f"{absturz.LAUFWERK}:\\SCHIRM.COM")
     zeilen.append("exit")
     return "\n".join(zeilen) + "\n"
+
+
+# DOSBox Staging -> DOSBox 0.74-3 (Miyoo): umbenannte Schluessel und Werte; was 0.74 nicht kennt, faellt weg
+_MIYOO_UMBENANNT = {"cpu_cycles": "cycles", "keyboard_layout": "keyboardlayout"}
+_MIYOO_WERTE = {("core", "auto"): "dynamic", ("cputype", "pentium"): "pentium_slow"}
+_MIYOO_WEG = {"window_size", "shader", "mouse_capture", "mididevice", "soundfont", "mapperfile"}
+
+
+def conf_fuer_miyoo(conf):
+    """Eine fuer Staging gebaute Konfiguration auf DOSBox 0.74-3 umschreiben. Bild, Ton und
+    Tempo-Grenzen des Geraets stehen in dosbox-miyoo.conf (wird danach geladen)."""
+    raus, im_autoexec = [], False
+    for z in conf.splitlines():
+        if z.startswith("["):
+            im_autoexec = z.strip().lower() == "[autoexec]"
+            if z.strip().lower() == "[fluidsynth]":
+                continue
+        elif not im_autoexec and "=" in z:
+            k, v = (t.strip() for t in z.split("=", 1))
+            if k in _MIYOO_WEG:
+                continue
+            k = _MIYOO_UMBENANNT.get(k, k)
+            v = _MIYOO_WERTE.get((k, v), v)
+            z = f"{k}={v}"
+        raus.append(z)
+    return "\n".join(raus) + "\n"
 
 
 # ---------------------------------------------------------------- Spielzeit

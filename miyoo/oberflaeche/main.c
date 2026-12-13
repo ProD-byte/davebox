@@ -615,6 +615,20 @@ static void menue_zeichnen(void)
 }
 
 /* --- Spiel starten -------------------------------------------------------- */
+/* Läuft ein Spiel, gibt die Oberfläche den Bildschirm frei, bis es vorbei ist (auch wenn es
+   anders gestartet wurde: Handy, Absturz-Hilfe ...). */
+static void spiel_abwarten(void)
+{
+    int spiel = 1;
+    SDL_QuitSubSystem(SDL_INIT_VIDEO);
+    while (spiel) { sleep(1); spiel = 0; status_holen(&spiel); }   /* Server weg -> zurück */
+    SDL_InitSubSystem(SDL_INIT_VIDEO);
+    SDL_ShowCursor(0);
+    grafik_start();
+    spiele_laden();
+    neu_zeichnen = 1;
+}
+
 static void spiel_starten(const char *id)
 {
     char json[160], idj[100];
@@ -635,13 +649,7 @@ static void spiel_starten(const char *id)
     int spiel = 0;
     for (int i = 0; i < 20 && !spiel; i++) { status_holen(&spiel); if (!spiel) usleep(100000); }
     if (!spiel) { melde("Das Spiel ist gleich wieder beendet worden."); return; }
-    SDL_QuitSubSystem(SDL_INIT_VIDEO);
-    while (spiel) { sleep(1); status_holen(&spiel); }
-    SDL_InitSubSystem(SDL_INIT_VIDEO);
-    SDL_ShowCursor(0);
-    grafik_start();
-    spiele_laden();
-    neu_zeichnen = 1;
+    spiel_abwarten();
 }
 
 /* --- Bedienung ----------------------------------------------------------- */
@@ -813,7 +821,12 @@ int main(int argc, char **argv)
         }
         fernbedienung(ordner);
         Uint32 jetzt = SDL_GetTicks();
-        if (jetzt - letzter_status > 10000) { status_holen(NULL); letzter_status = jetzt; }
+        if (jetzt - letzter_status > 2000) {
+            int spiel = 0;
+            status_holen(&spiel);
+            letzter_status = jetzt;
+            if (spiel) { spiel_abwarten(); letzter_status = SDL_GetTicks(); }
+        }
         if (time(NULL) / 60 != letzte_minute) { letzte_minute = time(NULL) / 60; neu_zeichnen = 1; }
         if (meldung_bis && jetzt > meldung_bis) { meldung_bis = 0; neu_zeichnen = 1; }
         if (neu_zeichnen) {
