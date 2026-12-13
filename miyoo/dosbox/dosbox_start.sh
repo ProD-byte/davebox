@@ -3,9 +3,17 @@
 # Liegt auf der SD-Karte unter /mnt/SDCARD/DaveOS/dosbox/dosbox_start.sh
 HIER=/mnt/SDCARD/DaveOS/dosbox
 export LD_LIBRARY_PATH=/customer/lib:/config/lib:/lib
-# Unter Onion: Ton läuft über dessen audioserver (OSS-Nachbildung libpadsp)
-if pidof audioserver >/dev/null 2>&1 && [ -f /mnt/SDCARD/miyoo/lib/libpadsp.so ]; then
-    export LD_PRELOAD=/mnt/SDCARD/miyoo/lib/libpadsp.so
+# Ton: Unter Dave OS (eigener Start) hält das Skript den audioserver des Herstellers an,
+# damit DOSBox den Tonchip direkt anspricht (ohne die grobe Umrechnung in libpadsp).
+# Unter Onion bleibt es beim Weg über audioserver + libpadsp.
+AUDIO_NEU=""
+if pidof audioserver >/dev/null 2>&1; then
+    if [ -f /tmp/daveos_eigener_start ]; then
+        AUDIO_NEU=$(tr '\0' ' ' < /proc/$(pidof audioserver)/cmdline)
+        killall audioserver; sleep 0.3
+    elif [ -f /mnt/SDCARD/miyoo/lib/libpadsp.so ]; then
+        export LD_PRELOAD=/mnt/SDCARD/miyoo/lib/libpadsp.so
+    fi
 fi
 # Der Tastenwächter keymon (regelt auch Lautstärke und Power) ruft bei der Menü-Taste
 # /customer/kill_apps.sh auf: das beendet das unterste Programm unter /tmp/cmd_to_run.sh.
@@ -26,3 +34,5 @@ while [ -n "$D" ] && kill -0 $D 2>/dev/null; do
     sleep 1
 done
 [ -n "$ALT" ] && echo "$ALT" > $GOV 2>/dev/null
+# Tonprogramm wieder starten
+[ -n "$AUDIO_NEU" ] && ( LD_LIBRARY_PATH=/lib:/config/lib:/mnt/SDCARD/miyoo/lib $AUDIO_NEU >/dev/null 2>&1 & )

@@ -10,6 +10,7 @@ export PATH="$SYS/bin:$PATH"
 export LD_LIBRARY_PATH="/lib:/config/lib:$SD/miyoo/lib:$SYS/lib"
 LOG=$DAVEOS/start.log
 echo "Dave OS Start $(date)" > $LOG
+touch /tmp/daveos_eigener_start          # Kennung: Dave OS läuft ohne Onion
 
 # Gerät erkennen (die Helfer lesen das)
 axp 0 >/dev/null 2>&1 && echo -n 354 > /tmp/deviceModel || echo -n 283 > /tmp/deviceModel
