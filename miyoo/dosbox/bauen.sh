@@ -40,6 +40,7 @@ Z=$BAU/paket/DaveOS/dosbox
 rm -rf $BAU/paket && mkdir -p $Z
 cp src/dosbox $Z/
 cp COPYING $Z/LIZENZ-GPL2.txt
+cp "$HIER/dosbox-miyoo.conf" "$HIER/dosbox_start.sh" $Z/ && chmod +x $Z/dosbox_start.sh
 file $Z/dosbox
 $HOST-readelf -d $Z/dosbox | grep NEEDED
 rm -rf "$HIER/paket" && cp -a $BAU/paket "$HIER/paket"
