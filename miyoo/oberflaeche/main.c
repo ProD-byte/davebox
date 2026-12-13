@@ -16,6 +16,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -614,12 +615,76 @@ static void menue_zeichnen(void)
     }
 }
 
+/* --- Hintergrundmusik (Retro-Internetradio) -------------------------------- */
+/* Wie das Radio der Dave Box im Browser (web/radio.js), aber nur die MP3-Sender über HTTP:
+   davemusik (miyoo/musik) spielt sie über SDL_mixer des Geräts. Während eines Spiels aus. */
+static pid_t musik_pid;
+static const char *SENDER[][3] = {       /* Kurzname, Adresse 1, Adresse 2 */
+    {"slay", "http://relay3.slayradio.org:8000/", "http://relay4.slayradio.org:8000/"},
+    {"nectarine", "http://necta.burn.net:8000/nectarine", "http://nectarine.ers35.net:8000/necta192.mp3"},
+    {"rainwave", "http://allrelays.rainwave.cc/chiptune.mp3", "http://relay.rainwave.cc/chiptune.mp3"},
+};
+#define SENDER_ANZAHL 3
+
+static void musik_aus(void)
+{
+    if (musik_pid <= 0) return;
+    kill(musik_pid, SIGTERM);
+    for (int i = 0; i < 20 && waitpid(musik_pid, NULL, WNOHANG) == 0; i++) usleep(100000);
+    kill(musik_pid, SIGKILL);
+    waitpid(musik_pid, NULL, 0);
+    musik_pid = 0;
+}
+
+static void musik_an(void)
+{
+    if (musik_pid > 0) return;
+    char *t = netz_holen("/api/einstellungen", NULL, NULL, 5);
+    JWert *e = json_lesen(t);
+    free(t);
+    JWert *m = json_feld(e, "musik");
+    int an = !(m && m->typ == J_FALSCH);
+    double regler = json_zahl(e, "musik_lautstaerke", 50);
+    char wahl[32];
+    kopiere(wahl, sizeof wahl, json_text(e, "radio", "zufall"));
+    json_frei(e);
+    if (!an || regler <= 0) return;
+    /* so leise wie im Browser: 28 % bei Regler 50 (SDL_mixer: 0..128) */
+    int laut = (int)(128 * 0.28 * regler / 50);
+    if (laut > 128) laut = 128;
+    int erster = rand() % SENDER_ANZAHL;             /* "zufall" und die eingebaute Musik (gibt es hier nicht) */
+    for (int i = 0; i < SENDER_ANZAHL; i++) if (!strcmp(wahl, SENDER[i][0])) erster = i;
+    char lautstaerke[8];
+    snprintf(lautstaerke, sizeof lautstaerke, "%d", laut);
+    const char *arg[2 + 2 * SENDER_ANZAHL + 1];
+    int n = 0;
+    arg[n++] = "davemusik";
+    arg[n++] = lautstaerke;
+    for (int i = 0; i < SENDER_ANZAHL; i++) {
+        int k = (erster + i) % SENDER_ANZAHL;
+        arg[n++] = SENDER[k][1];
+        arg[n++] = SENDER[k][2];
+    }
+    arg[n] = NULL;
+    pid_t p = fork();
+    if (p == 0) {
+        setenv("LD_LIBRARY_PATH", "/mnt/SDCARD/miyoo/lib:/customer/lib:/config/lib:/lib", 1);
+        if (access("/mnt/SDCARD/miyoo/lib/libpadsp.so", F_OK) == 0)
+            setenv("LD_PRELOAD", "/mnt/SDCARD/miyoo/lib/libpadsp.so", 1);   /* über den audioserver */
+        freopen("/tmp/davemusik.log", "w", stderr);
+        execv("/mnt/SDCARD/DaveOS/musik/davemusik", (char **)arg);
+        _exit(1);
+    }
+    musik_pid = p > 0 ? p : 0;
+}
+
 /* --- Spiel starten -------------------------------------------------------- */
 /* Läuft ein Spiel, gibt die Oberfläche den Bildschirm frei, bis es vorbei ist (auch wenn es
    anders gestartet wurde: Handy, Absturz-Hilfe ...). */
 static void spiel_abwarten(void)
 {
     int spiel = 1;
+    musik_aus();
     SDL_QuitSubSystem(SDL_INIT_VIDEO);
     while (spiel) { sleep(1); spiel = 0; status_holen(&spiel); }   /* Server weg -> zurück */
     SDL_InitSubSystem(SDL_INIT_VIDEO);
@@ -627,6 +692,7 @@ static void spiel_abwarten(void)
     grafik_start();
     spiele_laden();
     neu_zeichnen = 1;
+    musik_an();
 }
 
 static void spiel_starten(const char *id)
@@ -634,6 +700,7 @@ static void spiel_starten(const char *id)
     char json[160], idj[100];
     netz_json_text(idj, sizeof idj, id);
     snprintf(json, sizeof json, "{\"id\": %s}", idj);
+    musik_aus();                     /* vor dem Spiel still (DOSBox braucht den Ton) */
     int status;
     char *t = netz_senden("/api/start", json, &status, 30);
     JWert *a = json_lesen(t);
@@ -642,13 +709,14 @@ static void spiel_starten(const char *id)
     if (status != 200 || fehler) {
         melde(fehler ? fehler : "Das Spiel ließ sich nicht starten.");
         json_frei(a);
+        musik_an();
         return;
     }
     json_frei(a);
     /* Läuft das Spiel, gibt die Oberfläche den Bildschirm frei, bis es vorbei ist. */
     int spiel = 0;
     for (int i = 0; i < 20 && !spiel; i++) { status_holen(&spiel); if (!spiel) usleep(100000); }
-    if (!spiel) { melde("Das Spiel ist gleich wieder beendet worden."); return; }
+    if (!spiel) { melde("Das Spiel ist gleich wieder beendet worden."); musik_an(); return; }
     spiel_abwarten();
 }
 
@@ -807,6 +875,8 @@ int main(int argc, char **argv)
     hintergrund_bauen();
     spiele_laden();
     status_holen(NULL);
+    srand(time(NULL));
+    musik_an();
     pthread_t lader;
     pthread_create(&lader, NULL, cover_lader, NULL);
 
@@ -852,6 +922,7 @@ int main(int argc, char **argv)
         SDL_Delay(16);
     }
     laeuft = 0;
+    musik_aus();
     pthread_join(lader, NULL);
     TTF_Quit();
     SDL_Quit();

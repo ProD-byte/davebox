@@ -63,6 +63,7 @@ def plan(ziel):
     ordner(DAVEBOX / "miyoo" / "python" / "paket" / "DaveOS" / "python", d / "python")
     ordner(DAVEBOX / "miyoo" / "oberflaeche" / "paket" / "DaveOS" / "oberflaeche", d / "oberflaeche")
     ordner(DAVEBOX / "miyoo" / "dosbox" / "paket" / "DaveOS" / "dosbox", d / "dosbox")
+    ordner(DAVEBOX / "miyoo" / "musik" / "paket" / "DaveOS" / "musik", d / "musik")
     for e in sorted(DAVEBOX.iterdir()):
         if e.name in CODE_WEG or e.name.startswith("."):
             continue

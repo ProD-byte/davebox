@@ -228,6 +228,9 @@ beides bekommt der Assistent automatisch dazu.
 - DOS-Spiele laufen in DOSBox 0.74 (nicht Staging). Im Spiel sind die Tasten eine Tastatur:
   A = Leertaste, B = Strg, X = Umschalt, Y = Alt, Start = Enter, Menü = Esc, L/R = e/t, L2 = Tab, R2 = Rücktaste.
   Select + Start zusammen beendet das Spiel. Lautstärketasten gehen auch im Spiel.
+- Hintergrundmusik: Auf dem Schreibtisch läuft das Retro-Internetradio (SLAY Radio, Nectarine, Rainwave
+  Chiptune; die Sender CVGM und Kohina gehen dort nicht). Eingebaute Chiptune-Musik gibt es auf dem Miyoo noch nicht.
+  Musik an/aus und Lautstärke wie in den Dave-Box-Einstellungen; im Spiel ist sie aus.
 - Bekannt: Sound-Blaster-Geräusche kratzen leicht (der Prozessor ist knapp); die Musik ist sauber.
   Noch nicht auf dem Miyoo: KI installiert für mich, Röhren-Effekt, Maus-Spiele, MIDI-Musik.
 
