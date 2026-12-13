@@ -172,8 +172,11 @@ static void ki_fenster(void)
    IPX über das WLAN: eine Box eröffnet (ipxnet startserver), die anderen verbinden sich. */
 static void lan_starten(const char *pfad, const char *json)
 {
+    /* wie beim normalen Start: Musik vorher aus, sonst findet DOSBox den Tonchip belegt und hängt */
+    im_spiel = 1;
+    musik_aus();
     JWert *a = senden_mit_fehler(pfad, json, T("LAN-Party"), 30);
-    if (!a) return;
+    if (!a) { musik_an(); im_spiel = 0; return; }
     json_frei(a);
     spiel_laeuft_abwarten();
     absturz_zeigen();

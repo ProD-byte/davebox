@@ -2284,12 +2284,19 @@ def lan_eroeffnen(sid):
     if eintrag.get("engine") == "devilutionx":
         raise RuntimeError("Diablo hat seinen eigenen Mehrspieler-Modus (im Spiel unter „Mehrspieler“).")
     STARTER.starte(eintrag, eintrag["start"], lan_rolle={"rolle": "server", "port": lan.IPX_PORT})
-    try:
-        holen = FREIGABE.starten(eintrag, FREIGABE_PORT, "127.0.0.1" if NUR_LOKAL else "0.0.0.0")
-    except Exception as e:
-        print("LAN-Freigabe:", e, file=sys.stderr)
-        holen = None
-    LAN.eroeffnen(eintrag, spiel_fassung(eintrag), holen)
+
+    def ankuendigen():
+        # Freigabe packen und Fassung berechnen dauert (auf dem Miyoo viele Sekunden): im Hintergrund,
+        # sonst wartet die Oberfläche auf die Antwort, hält den Bildschirm fest und DOSBox kommt nicht hoch
+        try:
+            holen = FREIGABE.starten(eintrag, FREIGABE_PORT, "127.0.0.1" if NUR_LOKAL else "0.0.0.0")
+        except Exception as e:
+            print("LAN-Freigabe:", e, file=sys.stderr)
+            holen = None
+        if STARTER.status():
+            LAN.eroeffnen(eintrag, spiel_fassung(eintrag), holen)
+
+    threading.Thread(target=ankuendigen, daemon=True).start()
     return STARTER.laeuft
 
 

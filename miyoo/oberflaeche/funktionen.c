@@ -563,8 +563,10 @@ static void absturz_zeigen(void)
         char idj[100], json[200];
         netz_json_text(idj, sizeof idj, a.id);
         snprintf(json, sizeof json, "{\"id\": %s, \"loesung\": \"%s\"}", idj, a.loesung);
+        im_spiel = 1;                /* Musik vorher aus (sonst ist der Tonchip für DOSBox belegt) */
+        musik_aus();
         JWert *r = senden_mit_fehler_kurz("/api/hilfe", json, a.name);
-        if (!r) return;
+        if (!r) { musik_an(); im_spiel = 0; return; }
         json_frei(r);
         spiel_laeuft_abwarten();
         absturz_zeigen();

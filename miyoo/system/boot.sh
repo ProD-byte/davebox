@@ -38,7 +38,14 @@ ip addr add 127.0.0.1/8 dev lo 2>/dev/null; ifconfig lo up
 mount -o bind $SYS/config/passwd /etc/passwd
 mount -o bind $SYS/config/group /etc/group
 
-# Gespeicherte Einstellungen: keymon (Onion) merkt Lautstärke und Helligkeit in /mnt/SDCARD/system.json
+# Gespeicherte Einstellungen: keymon (Onion) merkt Lautstärke und Helligkeit in /mnt/SDCARD/system.json.
+# Hartes Ausschalten kann die Datei auf der FAT-Karte zerstören -> Sicherheitskopie in DaveOS/daten.
+SICHER=$SD/DaveOS/daten/system.json.sicher
+if grep -q '"vol"' $SD/system.json 2>/dev/null; then
+    cp $SD/system.json $SICHER.neu 2>/dev/null && mv $SICHER.neu $SICHER
+elif [ -f $SICHER ]; then
+    cp $SICHER $SD/system.json
+fi
 einstellung() { sed -n "s/^[[:space:]]*\"$1\":[[:space:]]*\([0-9-]*\).*/\1/p" $SD/system.json 2>/dev/null | head -1; }
 
 # Ton: Tonprogramm des Herstellers mit der gespeicherten Lautstärke (stumm geschaltet: 0)
