@@ -1,0 +1,8 @@
+Geräusche des CD-Laufwerks (Dave OS, Miyoo) – zusammengeschnitten aus Aufnahmen von freesound.org,
+alle unter CC0 1.0 (gemeinfrei, https://creativecommons.org/publicdomain/zero/1.0/):
+
+- "CD Tray" von IENBA – https://freesound.org/people/IENBA/sounds/867050/  (Schublade auf/zu)
+- "cd tray opens closed & cd spins up.wav" von thefirecrowd – https://freesound.org/people/thefirecrowd/sounds/203108/  (Klacken, Anlaufen)
+
+cd_ein.wav: Schublade auf, CD wird eingelegt, Schublade zu, CD läuft an
+cd_aus.wav: Schublade fährt auf

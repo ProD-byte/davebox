@@ -18,6 +18,7 @@
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <dirent.h>
+#include <math.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -76,7 +77,7 @@ static TTF_Font *schrift(const char *ordner, const char *datei, int groesse)
 /* --- Spiele -------------------------------------------------------------- */
 typedef struct {
     char id[64], name[160], genre[48], icon[160];
-    int neu;
+    int neu, cd;               /* cd: spielt mit (eingebundener) CD */
     double zuletzt;
     SDL_Surface *kachel;       /* verkleinertes Cover für die Kachel */
     int laden;                 /* 0 = noch nicht, 1 = geladen/versucht */
@@ -155,6 +156,8 @@ static int spiele_laden(void)
         kopiere(s->genre, sizeof s->genre, json_text(e, "genre", ""));
         kopiere(s->icon, sizeof s->icon, json_text(e, "icon", ""));
         s->neu = json_wahr(e, "neu");
+        JWert *cds = json_feld(e, "cds");
+        s->cd = cds && cds->typ == J_LISTE && cds->kind;
         s->zuletzt = json_zahl(e, "zuletzt", 0);
     }
     json_frei(liste);
@@ -866,12 +869,295 @@ static void spiel_abwarten(void)
     musik_an();
 }
 
+/* --- CD-Laufwerk: Einlegen vor dem Spiel, Auswerfen danach (wie am PC) ------
+   Ein beiges Laufwerk, schräg von oben gesehen. Die CD (mit dem Cover als Aufdruck) gleitet
+   von oben in den Schlitz, danach flackert die Leuchte. Beim Auswerfen umgekehrt. */
+static double sanft(double t) { if (t < 0) t = 0; if (t > 1) t = 1; return t * t * (3 - 2 * t); }
+
+#define CD_R 118                       /* Halbmesser der Scheibe (quer) */
+#define CD_RY 40                       /* flach liegend, schräg von oben gesehen */
+#define CD_SCHLITZ 236                 /* Höhe der Schublade in der Öffnung */
+static int cd_vorne = HOEHE;          /* Oberkante der Schubladenblende: davor verdeckt */
+/* Flach liegende CD; alles über dem Schlitz ist schon im Laufwerk (hinter der Blende). */
+static double cd_skala = 1.0;         /* größer, solange die CD über der Schublade schwebt */
+static int cd_min_y = CD_SCHLITZ;     /* darüber: schon im Laufwerk */
+static void cd_scheibe(int cx, int cy, SDL_Surface *cover)
+{
+    const int RR = (int)(CD_R * cd_skala), RYY = (int)(CD_RY * cd_skala);
+    SDL_LockSurface(leinwand);
+    if (cover) SDL_LockSurface(cover);
+    Uint32 *px = leinwand->pixels;
+    int pitch = leinwand->pitch / 4;
+    SDL_PixelFormat *f = leinwand->format;
+    double k = (double)RR / RYY;
+    for (int y = cy - RYY; y <= cy + RYY + 3; y++) {
+        if (y < cd_min_y || y >= cd_vorne || y >= HOEHE) continue;
+        for (int x = cx - RR; x <= cx + RR; x++) {
+            int dx = x - cx;
+            double dy = (y - cy) * k, rr = dx * dx + dy * dy;
+            int R, G, B;
+            if (rr > (double)RR * RR) {                              /* Kante (Dicke der CD) */
+                double dy2 = (y - 3 - cy) * k;
+                if (y > cy && dx * dx + dy2 * dy2 <= (double)RR * RR) { R = 120; G = 124; B = 134; }
+                else continue;
+            } else {
+                /* wie eine echte gepresste CD (60 mm): Loch 7,5 mm, durchsichtig bis 16,5 mm,
+                   Spiegelring bis 23 mm, dann der Aufdruck bis kurz vor den Rand */
+                double r = sqrt(rr) / RR;
+                Uint32 *ziel = &px[y * pitch + x];
+                if (r < 0.125) continue;                                      /* Loch */
+                if (r < 0.275) {                                              /* durchsichtig */
+                    Uint8 r8, g8, b8;
+                    SDL_GetRGB(*ziel, f, &r8, &g8, &b8);
+                    R = (r8 + 200) / 2; G = (g8 + 206) / 2; B = (b8 + 214) / 2;
+                    if (r > 0.26 || r < 0.14) { R -= 30; G -= 30; B -= 30; }
+                } else if (r < 0.38 || !cover) {                               /* Spiegel (Silber, Regenbogen) */
+                    double w = atan2(dy, (double)dx);
+                    double h = w * 2 + r * 6;
+                    double glanz = 0.5 + 0.5 * cos(2 * w - 0.9);
+                    int basis = 178 + (int)(60 * glanz);
+                    R = basis + (int)(28 * sin(h)); G = basis + (int)(28 * sin(h + 2.1)); B = basis + (int)(28 * sin(h + 4.2)) + 8;
+                    if (r > 0.37 && cover) { R -= 40; G -= 40; B -= 40; }
+                } else if (r > 0.975) {                                       /* klarer Außenrand */
+                    R = 168; G = 172; B = 182;
+                } else {                                                      /* Aufdruck: Cover */
+                    int sx = (int)((dx + RR) * cover->w / (2.0 * RR)), sy = (int)((dy + RR) * cover->h / (2.0 * RR));
+                    if (sx < 0) sx = 0;
+                    if (sy < 0) sy = 0;
+                    if (sx >= cover->w) sx = cover->w - 1;
+                    if (sy >= cover->h) sy = cover->h - 1;
+                    Uint8 r8, g8, b8;
+                    SDL_GetRGB(((Uint32 *)cover->pixels)[sy * (cover->pitch / 4) + sx], cover->format, &r8, &g8, &b8);
+                    /* Licht von links oben: leichter Glanz auf dem Druck */
+                    double licht = 0.9 + 0.18 * (-(double)dx - dy) / (2.0 * RR);
+                    R = (int)(r8 * licht); G = (int)(g8 * licht); B = (int)(b8 * licht);
+                }
+            }
+            if (R < 0) R = 0; if (G < 0) G = 0; if (B < 0) B = 0;
+            if (R > 255) R = 255; if (G > 255) G = 255; if (B > 255) B = 255;
+            px[y * pitch + x] = SDL_MapRGB(f, R, G, B);
+        }
+    }
+    if (cover) SDL_UnlockSurface(cover);
+    SDL_UnlockSurface(leinwand);
+}
+
+static void flach_ellipse(int cx, int cy, int rx, int ry, Farbe f, int alpha, int ymin, int ymax)
+{
+    for (int j = -ry; j <= ry; j++) {
+        int y = cy + j;
+        if (y < ymin || y >= ymax) continue;
+        double q = 1 - (double)j * j / ((double)ry * ry);
+        int d = (int)(rx * sqrt(q > 0 ? q : 0) + 0.5);
+        if (d > 0) rechteck(cx - d, y, 2 * d, 1, f, alpha);
+    }
+}
+
+/* Klassisches Schubladen-Laufwerk der 90er (beige). auf: 0 = Schublade zu, 1 = ganz offen */
+static void cd_bild(SDL_Surface *grund, double auf, double hoch, int led, const char *name, SDL_Surface *cover,
+                    const char *zeile)
+{
+    SDL_BlitSurface(grund, NULL, leinwand, NULL);
+    const int X0 = 130, X1 = 510, OBEN = 150, VORN = 196, UNTEN = 300;
+    const int TX0 = 150, TX1 = 490, TY = 210, TH = 40;                  /* Schubladenblende */
+    int O = (int)(auf * 150);
+    /* Blechdeckel (Trapez) mit Aufkleber */
+    for (int y = OBEN; y < VORN; y++) {
+        double q = (double)(y - OBEN) / (VORN - OBEN);
+        int xa = 168 + (int)((X0 - 168) * q), xb = 472 + (int)((X1 - 472) * q);
+        int hell = 206 + (int)(20 * q);
+        rechteck(xa, y, xb - xa, 1, (Farbe){hell, hell - 2, hell - 8}, 255);
+    }
+    rechteck(262, 160, 110, 14, FARBE(0xf1d56b), 255);
+    rechteck(300, 162, 56, 5, FARBE(0xfaf7ee), 255);
+    rechteck(278, 168, 40, 3, FARBE(0x9a8a4a), 255);
+    /* Front */
+    verlauf(X0, VORN, X1 - X0, UNTEN - VORN, FARBE(0xeee9dc), FARBE(0xd6cfbd), 255);
+    rechteck(X0, VORN, X1 - X0, 1, FARBE(0xfdfbf5), 255);
+    rund_rahmen(X0, VORN, X1 - X0, UNTEN - VORN, 3, 1, FARBE(0x9d9686), 255);
+    rund(TX0 - 3, TY - 3, TX1 - TX0 + 6, TH + 8, 4, FARBE(0xb9b19c), 255);   /* Rahmen der Öffnung */
+    if (O > 0) rechteck(TX0, TY, TX1 - TX0, TH, FARBE(0x151412), 255);      /* dunkle Öffnung */
+    /* untere Leiste: Kopfhörer, Lautstärke, Logo, Leuchte, Auswurf */
+    kreis(176, 274, 6, FARBE(0x6e675a), 255);
+    kreis(176, 274, 3, FARBE(0x2a2722), 255);
+    rund(206, 268, 18, 12, 2, FARBE(0x6e675a), 255);
+    rund(210, 271, 10, 6, 1, FARBE(0x3a3631), 255);
+    text(f_klein, "COMPACT", 372, 260, FARBE(0x5d574a), LINKS);
+    text(f_fett, "disc", 372, 272, FARBE(0x4a4539), LINKS);
+    kreis(426, 279, 3, led ? FARBE(0x6dff4a) : FARBE(0x33402b), 255);
+    if (led) kreis(426, 279, 7, FARBE(0x6dff4a), 60);
+    rund(442, 268, 46, 20, 5, FARBE(0xcfc7b2), 255);
+    rund_rahmen(442, 268, 46, 20, 5, 1, FARBE(0x6e675a), 255);
+    for (int j = 0; j < 5; j++) rechteck(465 - j, 260 - 5 + j, 2 * j + 1, 1, FARBE(0x4a4539), 255);   /* ⏏ */
+    rechteck(460, 261, 11, 2, FARBE(0x4a4539), 255);
+    /* herausgefahrene Schublade mit der CD */
+    if (O > 0) {
+        int vorne = TY + O;
+        /* Schublade wie in echt: schwarzer Kunststoff, Mulde für 12-cm- und 8-cm-CDs, in der Mitte
+           das Loch für den Drehteller und nach hinten der offene Schlitz, durch den der Laser liest */
+        const int SX0 = TX0 + 12, SX1 = TX1 - 12;
+        for (int y = CD_SCHLITZ; y < vorne; y++) {
+            rechteck(SX0, y, SX1 - SX0, 1, FARBE(0x26262a), 255);
+            rechteck(SX0, y, 2, 1, FARBE(0x3c3c42), 255);                      /* Seitenkanten */
+            rechteck(SX1 - 2, y, 2, 1, FARBE(0x19191c), 255);
+        }
+        int cy = vorne - CD_RY - 12;
+        flach_ellipse(BREITE / 2, cy, CD_R + 8, CD_RY + 3, FARBE(0x3a3a40), 255, CD_SCHLITZ, vorne);   /* Rand oben */
+        flach_ellipse(BREITE / 2, cy + 1, CD_R + 7, CD_RY + 2, FARBE(0x1c1c1f), 255, CD_SCHLITZ, vorne); /* 12-cm-Mulde */
+        flach_ellipse(BREITE / 2, cy, CD_R * 2 / 3 + 2, CD_RY * 2 / 3 + 1, FARBE(0x34343a), 255, CD_SCHLITZ, vorne);
+        flach_ellipse(BREITE / 2, cy + 1, CD_R * 2 / 3, CD_RY * 2 / 3, FARBE(0x151517), 255, CD_SCHLITZ, vorne); /* 8-cm-Mulde */
+        /* Laserschlitz von der Mitte bis zur Hinterkante – man sieht durch auf Schienen und Linse */
+        int lx0 = BREITE / 2 - 22, lx1 = BREITE / 2 + 22;
+        for (int y = CD_SCHLITZ; y < cy && y < vorne; y++) {
+            rechteck(lx0, y, lx1 - lx0, 1, FARBE(0x060607), 255);
+            rechteck(lx0 + 6, y, 2, 1, FARBE(0x4a4d55), 255);                  /* Führungsschienen */
+            rechteck(lx1 - 8, y, 2, 1, FARBE(0x4a4d55), 255);
+        }
+        rechteck(lx0 - 1, CD_SCHLITZ, 1, cy - CD_SCHLITZ > 0 ? cy - CD_SCHLITZ : 0, FARBE(0x3a3a40), 255);
+        int ly = cy - CD_RY / 2 - 4;                                            /* Laserschlitten mit Linse */
+        if (ly > CD_SCHLITZ + 4 && ly < vorne) {
+            flach_ellipse(BREITE / 2, ly, 13, 6, FARBE(0x3d4048), 255, CD_SCHLITZ, vorne);
+            flach_ellipse(BREITE / 2, ly, 7, 3, FARBE(0x1d2c66), 255, CD_SCHLITZ, vorne);
+            flach_ellipse(BREITE / 2 - 2, ly - 1, 2, 1, FARBE(0xb9c8ff), 255, CD_SCHLITZ, vorne);
+        }
+        /* Loch für den Drehteller (darunter der Teller mit dem Dorn) */
+        flach_ellipse(BREITE / 2, cy, CD_R / 4, CD_RY / 4 + 1, FARBE(0x060607), 255, CD_SCHLITZ, vorne);
+        flach_ellipse(BREITE / 2, cy + 2, CD_R / 7, CD_RY / 7 + 1, FARBE(0x55585f), 255, CD_SCHLITZ, vorne);
+        flach_ellipse(BREITE / 2, cy + 1, CD_R / 16, CD_RY / 16 + 1, FARBE(0x8b8f98), 255, CD_SCHLITZ, vorne);
+        if (hoch > 0.001 && hoch < 0.999) {                                     /* Schatten */
+            int a = (int)(150 * (1 - hoch));
+            for (int j = -CD_RY; j <= CD_RY; j++) {
+                int y = cy + 6 + j;
+                if (y < CD_SCHLITZ || y >= vorne) continue;
+                double q = 1 - (double)j * j / ((double)CD_RY * CD_RY);
+                int d = (int)(CD_R * (1 + 0.25 * hoch) * sqrt(q > 0 ? q : 0));
+                rechteck(BREITE / 2 - d, y, 2 * d, 1, FARBE(0x050506), a);
+            }
+        }
+        if (hoch < 0.999) {
+            cd_vorne = vorne;
+            cd_skala = 1 + 0.15 * hoch;
+            cd_min_y = hoch > 0.001 ? 0 : CD_SCHLITZ;           /* schwebt: über dem Laufwerk */
+            cd_scheibe(BREITE / 2, cy - (int)(hoch * 300), cover);
+            cd_vorne = HOEHE; cd_skala = 1.0; cd_min_y = CD_SCHLITZ;
+        }
+    }
+    /* Schubladenblende (an ihrer Stelle oder herausgefahren) */
+    rund(TX0, TY + O, TX1 - TX0, TH, 3, FARBE(0xe2dbc7), 255);
+    verlauf(TX0 + 2, TY + O + 2, TX1 - TX0 - 4, TH - 4, FARBE(0xece6d4), FARBE(0xd9d1bb), 255);
+    rechteck(TX0 + 2, TY + O + TH - 2, TX1 - TX0 - 4, 1, FARBE(0xa59d88), 255);
+    /* Text darunter */
+    char kurz[200];
+    text(f_fett_gross, text_kuerzen(f_fett_gross, name, BREITE - 40, kurz, sizeof kurz), BREITE / 2, 408, F_WEISS, MITTE);
+    text(f_text, zeile, BREITE / 2, 438, F_GRAU, MITTE);
+}
+
+static SDL_Surface *cd_grund(void)
+{
+    SDL_Surface *grund = SDL_ConvertSurface(leinwand, leinwand->format, SDL_SWSURFACE);
+    if (!grund) return NULL;
+    SDL_Surface *alt = leinwand;
+    leinwand = grund; rechteck(0, 0, BREITE, HOEHE, F_NACHT, 225); leinwand = alt;
+    return grund;
+}
+
+/* Zustand der Animation zur Zeit t (Sekunden) */
+static void cd_zustand(int einlegen, double t, double *auf, double *hoch, int *led)
+{
+    if (einlegen) {   /* Schublade leer auf, CD wird hineingelegt, Schublade zu, Leuchte */
+        *auf = t < 1.3 ? sanft(t / 0.45) : 1 - sanft((t - 1.3) / 0.55);
+        *hoch = 1 - sanft((t - 0.45) / 0.6);
+        *led = t > 1.85 && ((int)(t * 8) & 1);
+    } else {          /* Leuchte, Schublade mit CD auf */
+        *auf = sanft((t - 0.3) / 0.5);
+        *hoch = 0;
+        *led = t < 0.3 && ((int)(t * 8) & 1);
+    }
+}
+
+/* Geräusch über davemusik (-w) abspielen, losgelöst; Lautstärke wie die Musik-Einstellung */
+static void geraeusch(const char *datei)
+{
+    char *t = netz_holen("/api/einstellungen", NULL, NULL, 3);
+    JWert *e = json_lesen(t);
+    free(t);
+    double regler = json_zahl(e, "lautstaerke_effekte", json_zahl(e, "musik_lautstaerke", 50));
+    json_frei(e);
+    int laut = (int)(128 * 0.7 * regler / 50);
+    if (laut > 128) laut = 128;
+    if (laut <= 0) return;
+    char l[8];
+    snprintf(l, sizeof l, "%d", laut);
+    pid_t p = fork();                       /* doppelt: der Enkel gehört dann init (kein Zombie) */
+    if (p == 0) {
+        if (fork() != 0) _exit(0);
+        setenv("LD_LIBRARY_PATH", "/mnt/SDCARD/miyoo/lib:/customer/lib:/config/lib:/lib", 1);
+        if (access("/mnt/SDCARD/miyoo/lib/libpadsp.so", F_OK) == 0)
+            setenv("LD_PRELOAD", "/mnt/SDCARD/miyoo/lib/libpadsp.so", 1);
+        freopen("/dev/null", "w", stderr);
+        execl("/mnt/SDCARD/DaveOS/musik/davemusik", "davemusik", "-w", datei, l, (char *)NULL);
+        _exit(1);
+    }
+    if (p > 0) waitpid(p, NULL, 0);
+}
+
+static void cd_animation(const char *name, SDL_Surface *cover, int einlegen)
+{
+    geraeusch(einlegen ? "/mnt/SDCARD/DaveOS/klang/cd_ein.wav" : "/mnt/SDCARD/DaveOS/klang/cd_aus.wav");
+    SDL_Surface *grund = cd_grund();
+    if (!grund) return;
+    Uint32 start = SDL_GetTicks(), dauer = einlegen ? 2800 : 1700;
+    for (;;) {
+        double t = (SDL_GetTicks() - start) / 1000.0, auf, hoch;
+        int led;
+        if (t * 1000 >= dauer) break;
+        cd_zustand(einlegen, t, &auf, &hoch, &led);
+        cd_bild(grund, auf, hoch, led, name, cover, einlegen ? "CD wird eingelegt …" : "CD ausgeworfen");
+        grafik_zeigen();
+        SDL_Delay(10);
+    }
+    SDL_FreeSurface(grund);
+}
+
+/* Prüfbilder ohne Bildschirm: DAVEUI_CD_PROBE=<spiel-id> -> /tmp/cd_<n>.bmp */
+static void cd_probe(const char *id)
+{
+    char name[160] = "", icon[160] = "";
+    for (int i = 0; i < anzahl_spiele; i++)
+        if (!strcmp(spiele[i].id, id)) { kopiere(name, sizeof name, spiele[i].name); kopiere(icon, sizeof icon, spiele[i].icon); }
+    name[strcspn(name, ":")] = 0;
+    SDL_Surface *cover = icon[0] ? bild_holen(icon, 240, 240) : NULL;
+    schreibtisch();
+    SDL_Surface *grund = cd_grund();
+    double zeiten[] = {0.4, 0.65, 0.85, 1.1, 1.55, 2.0};
+    for (int i = 0; i < 6; i++) {
+        double auf, hoch; int led;
+        cd_zustand(1, zeiten[i], &auf, &hoch, &led);
+        cd_bild(grund, auf, hoch, led || i == 5, name, cover, "CD wird eingelegt …");
+        char pfad[40]; snprintf(pfad, sizeof pfad, "/tmp/cd_%d.bmp", i);
+        grafik_foto(pfad);
+    }
+}
+
 static void spiel_starten(const char *id)
 {
     char json[160], idj[100];
     netz_json_text(idj, sizeof idj, id);
     snprintf(json, sizeof json, "{\"id\": %s}", idj);
     musik_aus();                     /* vor dem Spiel still (DOSBox braucht den Ton) */
+    /* Name und CD merken: die Spieleliste wird nach dem Spiel neu geladen */
+    char name[160] = "", icon[160] = "";
+    int mit_cd = 0;
+    pthread_mutex_lock(&sperre);
+    for (int i = 0; i < anzahl_spiele; i++)
+        if (!strcmp(spiele[i].id, id)) {
+            mit_cd = spiele[i].cd;
+            kopiere(name, sizeof name, spiele[i].name); kopiere(icon, sizeof icon, spiele[i].icon);
+        }
+    pthread_mutex_unlock(&sperre);
+    name[strcspn(name, ":")] = 0;    /* „Warcraft II: Tides of Darkness“ -> „Warcraft II“ */
+    SDL_Surface *cover = mit_cd && icon[0] ? bild_holen(icon, 240, 240) : NULL;
+    if (mit_cd) cd_animation(name, cover, 1);
     int status;
     char *t = netz_senden("/api/start", json, &status, 30);
     JWert *a = json_lesen(t);
@@ -880,6 +1166,7 @@ static void spiel_starten(const char *id)
     if (status != 200 || fehler) {
         melde(fehler ? fehler : "Das Spiel ließ sich nicht starten.");
         json_frei(a);
+        if (cover) SDL_FreeSurface(cover);
         musik_an();
         return;
     }
@@ -887,8 +1174,15 @@ static void spiel_starten(const char *id)
     /* Läuft das Spiel, gibt die Oberfläche den Bildschirm frei, bis es vorbei ist. */
     int spiel = 0;
     for (int i = 0; i < 20 && !spiel; i++) { status_holen(&spiel); if (!spiel) usleep(100000); }
-    if (!spiel) { melde("Das Spiel ist gleich wieder beendet worden."); musik_an(); return; }
+    if (!spiel) {
+        melde("Das Spiel ist gleich wieder beendet worden.");
+        if (cover) SDL_FreeSurface(cover);
+        musik_an();
+        return;
+    }
     spiel_abwarten();
+    if (mit_cd) { schreibtisch(); cd_animation(name, cover, 0); neu_zeichnen = 1; }
+    if (cover) SDL_FreeSurface(cover);
 }
 
 /* --- Bedienung ----------------------------------------------------------- */
@@ -1046,6 +1340,7 @@ int main(int argc, char **argv)
     warten_auf_server();
     hintergrund_bauen();
     spiele_laden();
+    if (getenv("DAVEUI_CD_PROBE")) { cd_probe(getenv("DAVEUI_CD_PROBE")); return 0; }
     status_holen(NULL);
     srand(time(NULL));
     musik_an();

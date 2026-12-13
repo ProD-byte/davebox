@@ -225,8 +225,39 @@ static int ton_oeffnen(int r)
     return 1;
 }
 
+/* Geräusch abspielen: davemusik -w <datei.wav> <lautstärke 0-128> (für die Oberfläche, z. B. CD-Laufwerk) */
+static Uint8 *wav_daten;
+static Uint32 wav_len, wav_pos;
+static int wav_laut;
+static void wav_ausgabe(void *u, Uint8 *aus, int len)
+{
+    (void)u;
+    memset(aus, 0, len);
+    Uint32 n = wav_len - wav_pos < (Uint32)len ? wav_len - wav_pos : (Uint32)len;
+    if (n) SDL_MixAudio(aus, wav_daten + wav_pos, n, wav_laut);
+    wav_pos += n;
+}
+static int wav_spielen(const char *datei, int laut)
+{
+    if (SDL_Init(SDL_INIT_AUDIO) != 0) return 1;
+    SDL_AudioSpec spec;
+    if (!SDL_LoadWAV(datei, &spec, &wav_daten, &wav_len)) { fprintf(stderr, "WAV: %s\n", SDL_GetError()); return 1; }
+    wav_laut = laut;
+    spec.callback = wav_ausgabe;
+    spec.samples = 1024;
+    if (SDL_OpenAudio(&spec, NULL) != 0) { fprintf(stderr, "Ton: %s\n", SDL_GetError()); return 1; }
+    SDL_PauseAudio(0);
+    while (wav_pos < wav_len && !ende) SDL_Delay(20);
+    SDL_Delay(150);
+    SDL_CloseAudio();
+    SDL_FreeWAV(wav_daten);
+    SDL_Quit();
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 4 && !strcmp(argv[1], "-w")) { signal(SIGTERM, signal_ende); return wav_spielen(argv[2], atoi(argv[3])); }
     if (argc < 3) { fprintf(stderr, "Aufruf: davemusik <lautstärke 0-128> <url> [url ...]\n"); return 2; }
     int laut = atoi(argv[1]);
     int protokoll = getenv("DAVEMUSIK_PROTOKOLL") != NULL;
