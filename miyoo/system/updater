@@ -1,0 +1,3 @@
+#!/bin/sh
+# Die Miyoo-Firmware startet beim Einschalten /mnt/SDCARD/.tmp_update/updater – ab hier ist es Dave OS.
+exec sh /mnt/SDCARD/DaveOS/system/boot.sh

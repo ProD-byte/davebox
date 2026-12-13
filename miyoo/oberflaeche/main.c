@@ -583,7 +583,7 @@ static const Eintrag menue[] = {
     {NULL, "Freunde schauen zu"},
     {"Dave Box", "Einstellungen"},
     {NULL, "Über"},
-    {NULL, "Zurück zu Onion"},
+    {NULL, "Ausschalten"},
 };
 #define MENUE_ANZAHL ((int)(sizeof menue / sizeof *menue))
 static int menue_offen, menue_wahl;
@@ -666,7 +666,11 @@ static void taste(int t)
             const char *n = menue[menue_wahl].name;
             menue_offen = 0;
             if (!strcmp(n, "Alle Spiele")) { filter_wahl = 1; pthread_mutex_lock(&sperre); sichtbar_neu(); pthread_mutex_unlock(&sperre); wahl = 0; }
-            else if (!strcmp(n, "Zurück zu Onion")) laeuft = 0;
+            else if (!strcmp(n, "Ausschalten")) {
+                /* boot.sh schaltet aus, sobald die Oberfläche endet (unter Onion: zurück zu Onion) */
+                FILE *f = fopen("/tmp/daveos_aus", "w"); if (f) fclose(f);
+                laeuft = 0;
+            }
             else if (!strcmp(n, "Über")) {
                 char m[96];
                 snprintf(m, sizeof m, "Dave Box %s · Dave OS für Miyoo Mini Plus", version);
