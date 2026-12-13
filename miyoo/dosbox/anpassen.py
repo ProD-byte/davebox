@@ -18,6 +18,45 @@ if "MIYOO_DAVEOS" in t:
 KOPF = r'''
 /* ---- MIYOO_DAVEOS: gedrehter Bildschirm (Dave OS) ---- */
 static SDL_Surface *miyoo_echt = NULL, *miyoo_schatten = NULL;
+#include <sys/time.h>
+static long long miyoo_us_drehen, miyoo_us_sdl, miyoo_aufrufe, miyoo_zeilen;
+static long long miyoo_jetzt(void) { struct timeval t; gettimeofday(&t, NULL); return t.tv_sec * 1000000LL + t.tv_usec; }
+
+/* Profiler zum Messen (nur wenn /tmp/dosbox_profil existiert): merkt sich bei jeder ms
+   Rechenzeit die Programmstelle; nach 20000 Proben -> /tmp/dosbox_pcs + /tmp/dosbox_maps */
+#include <signal.h>
+#include <ucontext.h>
+#include <unistd.h>
+#define MIYOO_PROBEN 20000
+static unsigned long miyoo_pcs[MIYOO_PROBEN];
+static volatile int miyoo_pc_n = -1;
+static void miyoo_prof_signal(int s, siginfo_t *i, void *k) {
+	(void)s; (void)i;
+	if (miyoo_pc_n >= 0 && miyoo_pc_n < MIYOO_PROBEN)
+		miyoo_pcs[miyoo_pc_n++] = ((ucontext_t *)k)->uc_mcontext.arm_pc;
+}
+static void miyoo_prof_pruefen(void) {
+	if (miyoo_pc_n == -1) {
+		miyoo_pc_n = -2;
+		if (access("/tmp/dosbox_profil", F_OK) != 0) return;
+		struct sigaction a; memset(&a, 0, sizeof a);
+		a.sa_sigaction = miyoo_prof_signal; a.sa_flags = SA_SIGINFO | SA_RESTART;
+		sigaction(SIGPROF, &a, NULL);
+		struct itimerval t = {{0, 1000}, {0, 1000}};
+		miyoo_pc_n = 0;
+		setitimer(ITIMER_PROF, &t, NULL);
+	} else if (miyoo_pc_n >= MIYOO_PROBEN) {
+		struct itimerval t = {{0, 0}, {0, 0}};
+		setitimer(ITIMER_PROF, &t, NULL);
+		FILE *f = fopen("/tmp/dosbox_pcs", "wb");
+		if (f) { fwrite(miyoo_pcs, sizeof(unsigned long), MIYOO_PROBEN, f); fclose(f); }
+		FILE *q = fopen("/proc/self/maps", "r"), *z = fopen("/tmp/dosbox_maps", "w");
+		if (q && z) { char l[512]; while (fgets(l, sizeof l, q)) fputs(l, z); }
+		if (q) fclose(q);
+		if (z) fclose(z);
+		miyoo_pc_n = -3;
+	}
+}
 
 static void miyoo_zeigen(void) {
 	if (!miyoo_echt || !miyoo_schatten) return;
@@ -38,7 +77,9 @@ static void miyoo_zeigen(void) {
 		}
 	}
 	SDL_UnlockSurface(z);
+	long long t1 = miyoo_jetzt();
 	SDL_Flip(z);
+	miyoo_us_sdl += miyoo_jetzt() - t1;
 }
 
 /* Nur die geänderten Bereiche drehen (DOSBox meldet geänderte Zeilen): spart viel Rechenzeit,
@@ -50,6 +91,8 @@ static void miyoo_zeigen_teile(int n, SDL_Rect *r) {
 	if (bpp != 4 && bpp != 2) { miyoo_zeigen(); return; }
 	SDL_Rect gedreht[64];
 	if (n > 64) { miyoo_zeigen(); return; }
+	long long t0 = miyoo_jetzt();
+	miyoo_aufrufe++;
 	SDL_LockSurface(z);
 	for (int i = 0; i < n; i++) {
 		int x0 = r[i].x, y0 = r[i].y, w = r[i].w, h = r[i].h;
@@ -70,9 +113,13 @@ static void miyoo_zeigen_teile(int n, SDL_Rect *r) {
 			}
 		}
 		gedreht[i].x = W - x0 - w; gedreht[i].y = H - y0 - h; gedreht[i].w = w; gedreht[i].h = h;
+		miyoo_zeilen += h;
 	}
 	SDL_UnlockSurface(z);
+	long long t1 = miyoo_jetzt();
+	miyoo_us_drehen += t1 - t0;
 	SDL_UpdateRects(z, n, gedreht);
+	miyoo_us_sdl += miyoo_jetzt() - t1;
 }
 
 static SDL_Surface *miyoo_setvideomode(int width, int height, int bpp, Bit32u flags) {
@@ -171,7 +218,7 @@ assert anker in t
 t = t.replace(anker, anker + MAUS, 1)
 alt = "\t\tif (tasten[SDLK_RCTRL] && tasten[SDLK_RETURN]) throw(0);   /* MIYOO_DAVEOS: Select + Start */\n"
 assert alt in t
-t = t.replace(alt, alt + "\t\tmiyoo_maus_bewegen();\n", 1)
+t = t.replace(alt, alt + "\t\tmiyoo_maus_bewegen();\n\t\tmiyoo_prof_pruefen();\n\t\t{ static Uint32 z = 0; Uint32 j = SDL_GetTicks(); if (j - z > 5000) { z = j; extern Bit32s CPU_CycleMax; fprintf(stderr, \"Zyklen %d, Bild: %lld Aufrufe, %lld Zeilen, drehen %lld ms, SDL %lld ms (je 5 s)\\n\", (int)CPU_CycleMax, miyoo_aufrufe, miyoo_zeilen, miyoo_us_drehen / 1000, miyoo_us_sdl / 1000); miyoo_aufrufe = miyoo_zeilen = miyoo_us_drehen = miyoo_us_sdl = 0; } }   /* MIYOO_DAVEOS: Leistung */\n", 1)
 alt = "\twhile (SDL_PollEvent(&event)) {\n#if SDL_XORG_FIX\n"
 assert alt in t, "Ereignisschleife nicht gefunden"
 t = t.replace(alt, "\twhile (SDL_PollEvent(&event)) {\n\t\tif (miyoo_maus_ereignis(&event)) continue;   /* MIYOO_DAVEOS */\n#if SDL_XORG_FIX\n", 1)

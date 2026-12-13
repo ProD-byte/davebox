@@ -34,6 +34,7 @@ sed -i 's|^#define C_TARGETCPU .*|#define C_TARGETCPU ARMV4LE|; s|^/\* #undef C_
 sed -i 's|^#include "risc_armv4le-thumb-niw.h"|//#include "risc_armv4le-thumb-niw.h"|; s|^//#include "risc_armv4le-o3.h"|#include "risc_armv4le-o3.h"|' src/cpu/core_dynrec/risc_armv4le.h
 grep -E "C_TARGETCPU|C_DYNREC|C_DYNAMIC_X86|C_FPU|C_UNALIGNED" config.h || true
 make -j$J > $BAU/make.log 2>&1 || { grep -E "error" $BAU/make.log | head -30; exit 1; }
+cp src/dosbox "$BAU/dosbox.mit_symbolen"   # zum Auswerten von Profilen
 $HOST-strip src/dosbox
 
 Z=$BAU/paket/DaveOS/dosbox
@@ -41,6 +42,7 @@ rm -rf $BAU/paket && mkdir -p $Z
 cp src/dosbox $Z/
 cp COPYING $Z/LIZENZ-GPL2.txt
 cp "$HIER/dosbox-miyoo.conf" "$HIER/dosbox_start.sh" $Z/ && chmod +x $Z/dosbox_start.sh
+mkdir -p $Z/dos32a && cp "$HIER"/dos32a/* $Z/dos32a/
 file $Z/dosbox
 $HOST-readelf -d $Z/dosbox | grep NEEDED
 rm -rf "$HIER/paket" && cp -a $BAU/paket "$HIER/paket"

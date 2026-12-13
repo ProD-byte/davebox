@@ -1331,6 +1331,11 @@ def baue_dosbox_conf(eintrag, befehl, mounts_extra=None, nach_ende=None, schirm=
     elif eintrag.get("loadfix") and not befehl.lower().endswith(".bat"):
         # "Packed file is corrupt" / zu wenig Speicher: der Speicher-Trick (von der Absturz-Hilfe gesetzt)
         zeilen.append(f"loadfix {befehl}{param}")
+    elif MIYOO and dos4gw_spiel(eintrag, befehl):
+        # Miyoo: DOS/4GW-Spiele ueber DOS/32A starten. DOS/4GW wechselt bei jedem Interrupt den
+        # Prozessormodus, DOSBox 0.74 baut dabei jedes Mal die Seitentabelle neu auf (halbe Leistung).
+        zeilen.append(f'mount y "{DOS32A_ORDNER}" > NUL')
+        zeilen.append(f"call Y:\\DOS32A.EXE {befehl}{param}")
     else:
         zeilen.append(f"call {befehl}{param}")
     if nach_ende:
@@ -1368,6 +1373,24 @@ _MIYOO_WERTE = {("core", "auto"): "dynamic", ("cputype", "pentium"): "pentium_sl
 _MIYOO_WEG = {"window_size", "shader", "mouse_capture", "mididevice", "soundfont", "mapperfile"}
 
 
+DOS32A_ORDNER = HIER.parent / "dosbox" / "dos32a"     # Miyoo: freier Ersatz fuer DOS/4GW
+
+
+def dos4gw_spiel(eintrag, befehl):
+    """Startet das Spiel ueber DOS/4GW (in der EXE eingebunden)? Nur auf C: geprueft."""
+    if not (DOS32A_ORDNER / "DOS32A.EXE").exists() or not befehl:
+        return False
+    try:
+        wurzel = c_wurzel(eintrag) if eintrag.get("c_ordner") else LAUFWERK_C
+        exe = wurzel / (eintrag.get("ordner") or "") / befehl.split()[0].lstrip("\\")
+        if not exe.is_file() or exe.suffix.upper() != ".EXE":
+            return False
+        with open(exe, "rb") as f:
+            return b"DOS/4G" in f.read(2_000_000)
+    except Exception:
+        return False
+
+
 def conf_fuer_miyoo(conf):
     """Eine fuer Staging gebaute Konfiguration auf DOSBox 0.74-3 umschreiben. Bild, Ton und
     Tempo-Grenzen des Geraets stehen in dosbox-miyoo.conf (wird danach geladen)."""
@@ -1383,6 +1406,8 @@ def conf_fuer_miyoo(conf):
                 continue
             k = _MIYOO_UMBENANNT.get(k, k)
             v = _MIYOO_WERTE.get((k, v), v)
+            if k == "memsize" and v.isdigit() and int(v) > 32:
+                v = "32"          # der Miyoo hat nur ~100 MB; DOSBox braucht den Speicher selbst auch
             z = f"{k}={v}"
         raus.append(z)
     # SVGA-Spiele (z. B. Warcraft II in 640x480): nur jedes zweite Bild zeichnen, das spart

@@ -1,0 +1,5 @@
+This product uses DOS/32 Advanced DOS Extender technology.
+
+DOS/32A 9.1.2 (https://github.com/grepwood/dos32a), Lizenz siehe LIZENZ.TXT.
+Dave OS startet DOS/4GW-Spiele auf dem Miyoo damit, weil DOSBox 0.74 mit DOS/4GW
+nur ein Drittel so schnell ist (Warcraft II: 5000 statt 15000 Zyklen).
