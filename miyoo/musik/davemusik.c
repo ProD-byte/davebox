@@ -20,23 +20,69 @@
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <unistd.h>
+#include <pthread.h>
+#include <time.h>
 
 #define VORN 65536
 
 static volatile int ende;
 static void signal_ende(int s) { (void)s; ende = 1; }
 
+#define RING (512 * 1024)          /* Netzpuffer: bei 128-192 kbit/s gut 20 Sekunden */
+#define VORPUFFER (64 * 1024)      /* so viel erst sammeln, bevor es losgeht (~3-4 s) */
+
 typedef struct {
     int fd;
     unsigned char vorn[VORN];   /* die ersten Bytes (zum Zurückspulen) */
     long vorn_n;                /* wie viele davon belegt sind */
     long pos;                   /* Leseposition im Strom */
+    /* Ringpuffer: ein eigener Faden liest das Netz, die Tonausgabe wartet nie auf das WLAN */
+    unsigned char *ring;
+    long lese, schreib;         /* fortlaufende Zähler */
+    int netz_ende;
+    pthread_t faden;
+    pthread_mutex_t sperre;
+    pthread_cond_t neu;
 } Strom;
+
+static void *netz_faden(void *x)
+{
+    Strom *s = x;
+    unsigned char puf[8192];
+    while (!ende) {
+        pthread_mutex_lock(&s->sperre);
+        while (!ende && s->schreib - s->lese > RING - (long)sizeof puf) {
+            struct timespec t; clock_gettime(CLOCK_REALTIME, &t); t.tv_sec += 1;
+            pthread_cond_timedwait(&s->neu, &s->sperre, &t);
+        }
+        pthread_mutex_unlock(&s->sperre);
+        if (ende) break;
+        long r = recv(s->fd, puf, sizeof puf, 0);
+        pthread_mutex_lock(&s->sperre);
+        if (r <= 0) { s->netz_ende = 1; pthread_cond_broadcast(&s->neu); pthread_mutex_unlock(&s->sperre); break; }
+        for (long i = 0; i < r; i++) s->ring[(s->schreib + i) % RING] = puf[i];
+        s->schreib += r;
+        pthread_cond_broadcast(&s->neu);
+        pthread_mutex_unlock(&s->sperre);
+    }
+    return NULL;
+}
 
 static long strom_lesen_roh(Strom *s, void *ziel, long n)
 {
-    long r = recv(s->fd, ziel, n, 0);
-    return r > 0 ? r : 0;
+    unsigned char *z = ziel;
+    pthread_mutex_lock(&s->sperre);
+    while (!ende && !s->netz_ende && s->schreib == s->lese) {     /* leer: auf das Netz warten */
+        struct timespec t; clock_gettime(CLOCK_REALTIME, &t); t.tv_sec += 1;
+        pthread_cond_timedwait(&s->neu, &s->sperre, &t);
+    }
+    long da = s->schreib - s->lese;
+    if (da > n) da = n;
+    for (long i = 0; i < da; i++) z[i] = s->ring[(s->lese + i) % RING];
+    s->lese += da;
+    pthread_cond_broadcast(&s->neu);
+    pthread_mutex_unlock(&s->sperre);
+    return da;
 }
 
 static int rw_lesen(SDL_RWops *rw, void *ziel, int groesse, int anzahl)
@@ -157,7 +203,9 @@ int main(int argc, char **argv)
     while (!ende) {
         const char *url = argv[2 + nr % (argc - 2)];
         nr++;
+        unsigned char *ring_alt = s.ring;
         memset(&s, 0, sizeof s);
+        s.ring = ring_alt;
         s.fd = verbinden(url, 0);
         if (s.fd < 0 || !bis_rahmen(&s)) {
             fprintf(stderr, "Sender geht nicht: %s\n", url);
@@ -166,12 +214,25 @@ int main(int argc, char **argv)
                 for (int i = 0; i < 30 && !ende; i++) sleep(1);
             continue;
         }
+        /* Netz-Faden starten und erst etwas Vorrat sammeln */
+        if (!s.ring) s.ring = malloc(RING);
+        pthread_mutex_init(&s.sperre, NULL);
+        pthread_cond_init(&s.neu, NULL);
+        pthread_create(&s.faden, NULL, netz_faden, &s);
+        for (int i = 0; i < 100 && !ende; i++) {             /* höchstens 10 s */
+            pthread_mutex_lock(&s.sperre);
+            int genug = s.schreib >= VORPUFFER || s.netz_ende;
+            pthread_mutex_unlock(&s.sperre);
+            if (genug) break;
+            SDL_Delay(100);
+        }
         SDL_RWops *rw = SDL_AllocRW();
         rw->read = rw_lesen; rw->seek = rw_spulen; rw->write = rw_schreiben; rw->close = rw_schliessen;
         rw->hidden.unknown.data1 = &s;
         Mix_Music *m = Mix_LoadMUS_RW(rw);
         if (!m) {
             fprintf(stderr, "Format: %s (%s)\n", Mix_GetError(), url);
+            shutdown(s.fd, SHUT_RDWR); pthread_join(s.faden, NULL);
             close(s.fd); SDL_FreeRW(rw);
             continue;
         }
@@ -188,6 +249,9 @@ int main(int argc, char **argv)
         Mix_HaltMusic();
         unlink("/tmp/davemusik_jetzt");
         Mix_FreeMusic(m);
+        shutdown(s.fd, SHUT_RDWR);
+        pthread_mutex_lock(&s.sperre); pthread_cond_broadcast(&s.neu); s.lese = s.schreib; pthread_mutex_unlock(&s.sperre);
+        pthread_join(s.faden, NULL);
         close(s.fd);
         SDL_FreeRW(rw);
         nr--;                                               /* abgebrochen: denselben Sender noch einmal */

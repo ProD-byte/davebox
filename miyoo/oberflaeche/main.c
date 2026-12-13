@@ -1071,10 +1071,10 @@ int main(int argc, char **argv)
             }
             grafik_zeigen();
             letzter_lauf = SDL_GetTicks();
-        } else if (!info.offen && !menue_offen && !meldung_bis && jetzt - letzter_lauf >= 40) {
-            /* nur der Lauftext bewegt sich: das Feld neu zeichnen (25 Bilder/s) */
+        } else if (!info.offen && !menue_offen && !meldung_bis && jetzt - letzter_lauf >= 50) {
+            /* nur der Lauftext bewegt sich: nur sein Streifen wird neu ausgegeben (20 Bilder/s) */
             letzter_lauf = jetzt;
-            if (lauf_zeichnen()) grafik_zeigen();
+            if (lauf_zeichnen()) grafik_zeigen_streifen(HOEHE - 33, 28);
         }
         SDL_Delay(16);
     }

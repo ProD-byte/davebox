@@ -30,6 +30,7 @@ extern SDL_Surface *leinwand;   /* hierhin wird gezeichnet (aufrecht) */
 int  grafik_start(void);
 void grafik_ende(void);
 void grafik_zeigen(void);                       /* Leinwand gedreht auf den Bildschirm */
+void grafik_zeigen_streifen(int y, int h);      /* nur diese Zeilen (der Rest ist unverändert) */
 int  grafik_foto(const char *pfad);             /* Leinwand als BMP speichern */
 
 void rechteck(int x, int y, int w, int h, Farbe f, int alpha);

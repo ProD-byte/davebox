@@ -29,16 +29,34 @@ void grafik_ende(void)
 }
 
 /* Der Bildschirm ist im Miyoo um 180 Grad gedreht eingebaut. */
-void grafik_zeigen(void)
+static int voll_noch = 2;        /* beide Puffer brauchen erst das ganze Bild */
+
+static void zeilen_kopieren(int y0, int y1)
 {
     SDL_LockSurface(bildschirm);
-    for (int y = 0; y < HOEHE; y++) {
+    for (int y = y0; y < y1; y++) {
         Uint32 *q = (Uint32 *)((Uint8 *)leinwand->pixels + y * leinwand->pitch);
         Uint32 *z = (Uint32 *)((Uint8 *)bildschirm->pixels + (HOEHE - 1 - y) * bildschirm->pitch) + (BREITE - 1);
         for (int x = 0; x < BREITE; x++) *z-- = *q++;
     }
     SDL_UnlockSurface(bildschirm);
+}
+
+void grafik_zeigen(void)
+{
+    zeilen_kopieren(0, HOEHE);
     SDL_Flip(bildschirm);
+    voll_noch = 0;
+}
+
+/* Nur ein Streifen hat sich geändert (Lauftext): spart das Drehen des ganzen Bildes */
+void grafik_zeigen_streifen(int y, int h)
+{
+    if (y < 0) y = 0;
+    if (y + h > HOEHE) h = HOEHE - y;
+    if (voll_noch > 0) { voll_noch = 0; grafik_zeigen(); voll_noch = 0; return; }
+    zeilen_kopieren(y, y + h);
+    SDL_UpdateRect(bildschirm, 0, HOEHE - y - h, BREITE, h);    /* gedreht: Streifen liegt gespiegelt */
 }
 
 int grafik_foto(const char *pfad) { return SDL_SaveBMP(leinwand, pfad) == 0; }
