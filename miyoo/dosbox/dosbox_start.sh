@@ -9,7 +9,9 @@ export LD_LIBRARY_PATH=/customer/lib:/config/lib:/lib
 AUDIO_NEU=""
 if pidof audioserver >/dev/null 2>&1; then
     if [ -f /tmp/daveos_eigener_start ]; then
-        AUDIO_NEU=$(tr '\0' ' ' < /proc/$(pidof audioserver)/cmdline)
+        A=$(pidof audioserver)
+        # echter Programmpfad statt argv[0] (der kann relativ sein, z. B. "./audioserver")
+        AUDIO_NEU="$(readlink /proc/$A/exe) $(tr '\0' ' ' < /proc/$A/cmdline | cut -d' ' -f2-)"
         killall audioserver; sleep 0.3
     elif [ -f /mnt/SDCARD/miyoo/lib/libpadsp.so ]; then
         export LD_PRELOAD=/mnt/SDCARD/miyoo/lib/libpadsp.so
