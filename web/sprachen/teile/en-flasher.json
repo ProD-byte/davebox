@@ -4,7 +4,11 @@
   "Für den Raspberry Pi": "For the Raspberry Pi",
   "Der SD-Karten-Schreiber startet. Windows fragt gleich, ob er Änderungen vornehmen darf – mit „Ja“ bestätigen.": "The SD card writer is starting. Windows will ask whether it may make changes – confirm with “Yes”.",
   "Nur im Windows-Programm.": "Only in the Windows program.",
-  "Der Dave-Box-Flasher fehlt – bitte die Dave Box neu installieren.": "The Dave Box flasher is missing – please reinstall Dave Box."
+  "Der Dave-Box-Flasher fehlt – bitte die Dave Box neu installieren.": "The Dave Box flasher is missing – please reinstall Dave Box.",
+  "Dave OS auf SD-Karte": "Dave OS to an SD card",
+  "Für den Miyoo Mini Plus": "For the Miyoo Mini Plus",
+  "Dave OS auf SD-Karte schreiben": "Write Dave OS to an SD card",
+  "Der SD-Karten-Schreiber startet mit „Miyoo Mini Plus“. Windows fragt gleich, ob er Änderungen vornehmen darf – mit „Ja“ bestätigen.": "The SD card writer is starting with “Miyoo Mini Plus”. Windows will ask whether it may make changes – confirm with “Yes”."
  },
  "muster": []
 }

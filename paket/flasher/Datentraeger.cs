@@ -129,7 +129,7 @@ namespace DaveBoxFlasher
     }
 
     /// <summary>Schreibt ein Image (.img oder .img.xz) auf einen Datentraeger und prueft es durch Zuruecklesen.</summary>
-    public sealed class Schreiber
+    public sealed partial class Schreiber
     {
         public string Bild;              // Pfad .img oder .img.xz
         public string Sha256Soll;        // erwartete Pruefsumme der Bilddatei (aus .sha256), oder null
@@ -168,6 +168,7 @@ namespace DaveBoxFlasher
 
         void Lauf()
         {
+            if (MiyooPaket != null) { MiyooLauf(); return; }
             if (NurVoreinstellungen)
             {
                 Phase = "wlan";

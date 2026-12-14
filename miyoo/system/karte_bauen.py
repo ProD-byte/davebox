@@ -42,8 +42,13 @@ DATEN_MIT = ["spiele.json", "spielzeit.json", "einstellungen.json", "scummvm_fre
              "spielstaende", "devilutionx"]
 
 
-def plan(ziel):
-    """-> Liste (quelle, ziel, nur_lf)"""
+# leer anzulegen (relativ zur Kartenwurzel)
+LEERE_ORDNER = [".tmp_update/etc/dropbear", ".tmp_update/logs", "DaveOS/daten"]
+LEERE_DATEIEN = [".tmp_update/config/.noGameSwitcher"]
+
+
+def plan(ziel, daten=True):
+    """-> Liste (quelle, ziel, nur_lf). daten=False: ohne Spiele/Daten aus dev (frische Karte, Flasher-Paket)"""
     p = []
 
     def ordner(q, z, weg=()):
@@ -92,7 +97,7 @@ def plan(ziel):
     stand = Path(r"D:\Projekte\_temp\davebox-miyoo-VERSION.txt")
     stand.write_text(f"{time.strftime('%Y.%m.%d')}+{commit}\n", encoding="utf-8")
     p.append((stand, d / "davebox" / "VERSION.txt", False))
-    for n in DATEN_MIT:
+    for n in (DATEN_MIT if daten else []):
         q = DAVEBOX / "dev" / n
         if q.is_dir():
             ordner(q, d / "daten" / n)
@@ -148,9 +153,10 @@ def main():
             balken = "#" * int(pz / 2.5) + "-" * (40 - int(pz / 2.5))
             print(f"{time.strftime('%H:%M:%S')}  [{balken}] {pz:5.1f} %  {fertig / 2**30:.2f} von "
                   f"{gesamt / 2**30:.2f} GB, noch etwa {int((gesamt - fertig) / max(rate, 1) / 60)} min", flush=True)
-    for leer in (ziel / ".tmp_update" / "etc" / "dropbear", ziel / ".tmp_update" / "logs"):
-        leer.mkdir(parents=True, exist_ok=True)
-    (ziel / ".tmp_update" / "config" / ".noGameSwitcher").write_bytes(b"")
+    for leer in LEERE_ORDNER:
+        (ziel / leer).mkdir(parents=True, exist_ok=True)
+    for leer in LEERE_DATEIEN:
+        (ziel / leer).write_bytes(b"")
     print(f"Fertig: 100 % in {int((time.time() - start) / 60)} min. Karte jetzt sicher auswerfen.", flush=True)
 
 

@@ -20,7 +20,7 @@ sys.path.insert(0, str(HIER.parent))
 import gemeinsam  # noqa: E402
 
 CSC = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
-QUELLEN = ["Programm.cs", "Oberflaeche.cs", "Datentraeger.cs", "Laden.cs", "Bau.cs", "Xz.cs", "Texte.cs"]
+QUELLEN = ["Programm.cs", "Oberflaeche.cs", "Datentraeger.cs", "Laden.cs", "Bau.cs", "Xz.cs", "Texte.cs", "Miyoo.cs"]
 
 
 def symbol(ziel):
@@ -67,7 +67,7 @@ def main():
         (tmp / "Version.cs").write_text(
             "using System.Reflection;\n"
             f'[assembly: AssemblyTitle("Dave-Box-Flasher")]\n[assembly: AssemblyProduct("Dave Box")]\n'
-            f'[assembly: AssemblyDescription("Dave Box auf SD-Karte schreiben")]\n'
+            f'[assembly: AssemblyDescription("Dave Box (Raspberry Pi) oder Dave OS (Miyoo Mini Plus) auf SD-Karte schreiben")]\n'
             f'[assembly: AssemblyVersion("{nummer}")]\n[assembly: AssemblyFileVersion("{nummer}")]\n'
             f'[assembly: AssemblyInformationalVersion("{version}+{commit}")]\n', encoding="utf-8")
         schrift = gemeinsam.QUELLE / "web" / "fonts" / "PermanentMarker.ttf"
@@ -77,6 +77,7 @@ def main():
                   f"/resource:{schrift},DaveBoxFlasher.PermanentMarker.ttf",
                   "/r:System.dll", "/r:System.Core.dll", "/r:System.Drawing.dll", "/r:System.Windows.Forms.dll",
                   "/r:System.Management.dll", "/r:System.Web.Extensions.dll",
+                  "/r:System.IO.Compression.dll", "/r:System.IO.Compression.FileSystem.dll",
                   str(tmp / "Version.cs"), *[str(HIER / q) for q in QUELLEN]]
         r = subprocess.run(befehl, capture_output=True, text=True, encoding="cp850", errors="replace")
         print(r.stdout.strip())

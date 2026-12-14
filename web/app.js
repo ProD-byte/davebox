@@ -779,7 +779,7 @@ function menueSchliessen() {
   $("#dave-knopf").classList.remove("gedrueckt");
 }
 
-const MENUE_SYMBOLE = { neu: "plus", archiv: "welt", alle: "spiele", usb: "usb", sdkarte: "diskette", musik: "cd", einstellungen: "zahnrad",
+const MENUE_SYMBOLE = { neu: "plus", archiv: "welt", alle: "spiele", usb: "usb", sdkarte: "diskette", sdmiyoo: "diskette", musik: "cd", einstellungen: "zahnrad",
                         ueber: "info", updates: "update", neustart: "neu", aus: "aus" };
 function menueSymbole() {
   $$("#dave-menue button").forEach(b => {
@@ -933,6 +933,15 @@ function desktopModus() {
       await api("/api/flasher", { sprache: I18N.lang });
       meldung("Dave Box auf SD-Karte schreiben", "Der SD-Karten-Schreiber startet. Windows fragt gleich, ob er Änderungen vornehmen darf – mit „Ja“ bestätigen.");
     } catch (e) { meldung("Dave Box auf SD-Karte schreiben", e.message, true); }
+  };
+  // derselbe Flasher, gleich mit „Miyoo Mini Plus“: Karte FAT32 formatieren und Dave OS draufkopieren
+  const sdm = $('#dave-menue button[data-aktion="sdmiyoo"]');
+  if (sdm) sdm.classList.remove("versteckt");
+  MENUE_AKTIONEN.sdmiyoo = async () => {
+    try {
+      await api("/api/flasher", { sprache: I18N.lang, geraet: "miyoo" });
+      meldung("Dave OS auf SD-Karte schreiben", "Der SD-Karten-Schreiber startet mit „Miyoo Mini Plus“. Windows fragt gleich, ob er Änderungen vornehmen darf – mit „Ja“ bestätigen.");
+    } catch (e) { meldung("Dave OS auf SD-Karte schreiben", e.message, true); }
   };
 }
 

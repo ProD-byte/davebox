@@ -6373,8 +6373,9 @@ class Lautstaerke:
         return cls.wert
 
 
-def flasher_starten(sprache="de"):
-    """Windows-Programm: Dave-Box-Flasher starten (SD-Karte fuer den Pi schreiben).
+def flasher_starten(sprache="de", geraet="pi"):
+    """Windows-Programm: Dave-Box-Flasher starten (SD-Karte fuer den Pi schreiben; geraet="miyoo":
+    gleich mit „Miyoo Mini Plus“ – Karte FAT32 formatieren und Dave OS draufkopieren).
     Der Flasher fragt selbst per UAC nach Admin-Rechten – die bestaetigt der Nutzer."""
     if not (DESKTOP and os.name == "nt"):
         raise RuntimeError("Nur im Windows-Programm.")
@@ -6385,7 +6386,7 @@ def flasher_starten(sprache="de"):
             import ctypes
             # ShellExecute "runas": UAC-Abfrage, die der Nutzer selbst bestaetigt. Sie wartet auf die
             # Antwort – deshalb im eigenen Thread, damit die Oberflaeche sofort weiterlaeuft.
-            argumente = "--sprache " + ("en" if sprache == "en" else "de")
+            argumente = "--sprache " + ("en" if sprache == "en" else "de") + (" --miyoo" if geraet == "miyoo" else "")
             threading.Thread(target=lambda: ctypes.windll.shell32.ShellExecuteW(None, "runas", str(exe), argumente, str(exe.parent), 1),
                              daemon=True).start()
             return
@@ -7177,7 +7178,7 @@ class Handler(BaseHTTPRequestHandler):
                 system_aktion(daten.get("aktion"))
                 return self.antwort({"ok": True})
             if url.path == "/api/flasher":
-                flasher_starten(daten.get("sprache", "de"))
+                flasher_starten(daten.get("sprache", "de"), daten.get("geraet", "pi"))
                 return self.antwort({"ok": True})
             if url.path == "/api/attrappe/usb" and ATTRAPPE:
                 marke = DATEN / "usb-stick.ein"

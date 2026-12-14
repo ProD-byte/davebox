@@ -8,6 +8,10 @@
 //   --nur-voreinstellungen       (mit --bau) Image ist schon drauf, nur bootfs-Dateien schreiben
 //   --liste                      gefundene SD-Karten ausgeben
 //   --schreiben BILD --datei Z   Image in eine Datei schreiben und pruefen (Test ohne Admin)
+//   --miyoo                      Oberflaeche mit "Miyoo Mini Plus" (Dave OS) vorgewaehlt
+//   --miyoo-paket ZIP --ordner-ziel ORDNER   Dave-OS-Paket in einen Ordner auspacken und pruefen (Test ohne Admin)
+//   --miyoo-paket ZIP --datei Z [--groesse BYTES]  nur FAT32 in eine Datei formatieren (Test ohne Admin)
+//   --miyoo-paket ZIP --disk N --ja [--wlan NAME]  Karte N formatieren, Dave OS drauf, pruefen
 //   --schreiben BILD --disk N --ja [--wlan NAME --wlan-land DE]   ohne Oberflaeche auf Karte N
 //                                (nur Karten aus --liste; Passwort wird nicht als Argument genommen,
 //                                 sondern aus der Umgebungsvariable DAVEBOX_WLAN_PASSWORT)
@@ -57,8 +61,10 @@ namespace DaveBoxFlasher
                 Console.WriteLine(l.Fertig ? "FERTIG " + l.Datei + " sha=" + l.ShaSoll : "FEHLER: " + l.Fehler);
                 return l.Fertig ? 0 : 1;
             }
+            if (args.Contains("--miyoo")) Oberflaeche.StartMiyoo = true;
             string bild = Wert(args, "--schreiben");
-            if (bild != null) return Kommandozeile(args, bild);
+            string paket = Wert(args, "--miyoo-paket");
+            if (bild != null || paket != null) return Kommandozeile(args, bild ?? paket);
 
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
@@ -76,7 +82,22 @@ namespace DaveBoxFlasher
         {
             var sc = new Schreiber { Bild = bild, Sha256Soll = Laden.ShaNeben(bild), Log = m => Console.WriteLine("  " + m) };
             string datei = Wert(args, "--datei"), disk = Wert(args, "--disk");
-            if (datei != null) sc.ZielDatei = datei;
+            bool miyoo = Wert(args, "--miyoo-paket") != null;
+            if (miyoo)
+            {
+                Texte.Miyoo = true;
+                sc.MiyooPaket = bild; sc.Bild = null;
+                sc.MiyooOrdner = Wert(args, "--ordner-ziel");
+                if (Wert(args, "--groesse") != null) sc.DateiGroesse = long.Parse(Wert(args, "--groesse"));
+                if (sc.Sha256Soll != null)
+                {
+                    long f = 0;
+                    if (!string.Equals(Laden.DateiSha(bild, ref f), sc.Sha256Soll, StringComparison.OrdinalIgnoreCase)) { Console.WriteLine("Pruefsumme des Pakets falsch"); return 1; }
+                    Console.WriteLine("Pruefsumme des Pakets stimmt");
+                }
+            }
+            if (miyoo && sc.MiyooOrdner != null) { }
+            else if (datei != null) sc.ZielDatei = datei;
             else if (disk != null)
             {
                 int n = int.Parse(disk);
@@ -87,7 +108,12 @@ namespace DaveBoxFlasher
                 Console.WriteLine("Ziel: " + karte.Beschreibung);
             }
             else { Console.WriteLine("--datei oder --disk fehlt"); return 2; }
-            if (args.Contains("--bau"))
+            if (miyoo)
+            {
+                sc.WlanName = Wert(args, "--wlan");
+                sc.WlanPasswort = Environment.GetEnvironmentVariable("DAVEBOX_WLAN_PASSWORT") ?? "";
+            }
+            else if (args.Contains("--bau"))
             {
                 var b = new BauEinstellungen { WlanName = Wert(args, "--wlan"), Land = Wert(args, "--wlan-land") ?? "DE",
                                                WlanPasswort = Environment.GetEnvironmentVariable("DAVEBOX_WLAN_PASSWORT") ?? "" };

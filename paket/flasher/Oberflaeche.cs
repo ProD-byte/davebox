@@ -34,6 +34,9 @@ namespace DaveBoxFlasher
         // Bau-Karte (Entwickler): Raspberry Pi OS Lite + Voreinstellungen wie beim Imager
         public static bool StartBau;
         bool bauModus;
+        // Geraet: Raspberry Pi (Image) oder Miyoo Mini Plus (FAT32 + Dave-OS-Paket)
+        public static bool StartMiyoo;
+        bool miyoo;
         readonly BauEinstellungen bau = new BauEinstellungen();
         string bild, bildSha;                 // gewaehlte Datei
         bool bildGeprueft;
@@ -112,6 +115,8 @@ namespace DaveBoxFlasher
             if (schluessel != null) bau.SchluesselLaden(schluessel);
             bauModus = StartBau;
             if (bauModus) wlanAn = true;
+            miyoo = StartMiyoo && !bauModus;
+            Texte.Miyoo = miyoo;
             // Suchen erst, wenn das Fenster da ist (OnHandleCreated) – sonst kann die Antwort zu frueh kommen
         }
 
@@ -165,18 +170,18 @@ namespace DaveBoxFlasher
 
         void ImageSuchen()
         {
-            bool b = bauModus;
+            bool b = bauModus, m = miyoo;
             suchStatus = Texte.T(b ? "bau_suche" : "s1_suche");
             neuestes = null;
-            gefunden = SchonGeladen(b);
+            gefunden = SchonGeladen(b, m);
             ThreadPool.QueueUserWorkItem(delegate
             {
                 try
                 {
-                    var n = b ? BauQuelle.Neuestes() : Laden.Neuestes();
+                    var n = m ? MiyooQuelle.Neuestes() : b ? BauQuelle.Neuestes() : Laden.Neuestes();
                     Spaeter(delegate
                     {
-                        if (b != bauModus) return;   // inzwischen umgeschaltet
+                        if (b != bauModus || m != miyoo) return;   // inzwischen umgeschaltet
                         neuestes = n;
                         suchStatus = n == null ? Texte.T(b ? "bau_keins" : "s1_keins") : null;
                         if (n != null && gefunden != null && Path.GetFileName(gefunden) == n.Name) gefunden = null; // "Herunterladen" erkennt es selbst
@@ -185,8 +190,8 @@ namespace DaveBoxFlasher
                 }
                 catch (Exception e)
                 {
-                    string m = e.Message;
-                    Spaeter(delegate { suchStatus = Texte.F("s1_offline", m); Invalidate(); });
+                    string fehler = e.Message;
+                    Spaeter(delegate { if (b == bauModus && m == miyoo) { suchStatus = Texte.F("s1_offline", fehler); Invalidate(); } });
                 }
             });
         }
@@ -202,6 +207,19 @@ namespace DaveBoxFlasher
             ImageSuchen();
         }
 
+        /// <summary>Oben umschalten: Raspberry Pi (Dave-Box-Image) oder Miyoo Mini Plus (Dave OS).</summary>
+        void GeraetSetzen(bool m)
+        {
+            if (laden.Laeuft || m == miyoo) return;
+            miyoo = m; Texte.Miyoo = m;
+            bauModus = false;
+            laden = new Laden();
+            bild = null; bildSha = null; bildGroesse = -1; gewaehlt = -1;
+            wlanAn = false;
+            FelderZeigen();
+            ImageSuchen();
+        }
+
         void SchluesselWaehlen()
         {
             using (var d = new OpenFileDialog())
@@ -213,8 +231,17 @@ namespace DaveBoxFlasher
             }
         }
 
-        static string SchonGeladen(bool bauModus)
+        static string SchonGeladen(bool bauModus, bool miyoo)
         {
+            if (miyoo)
+            {
+                try
+                {
+                    if (!Directory.Exists(Laden.Ordner)) return null;
+                    return Directory.GetFiles(Laden.Ordner, MiyooQuelle.Muster).OrderByDescending(f => File.GetLastWriteTimeUtc(f)).FirstOrDefault();
+                }
+                catch { return null; }
+            }
             if (bauModus)
             {
                 try
@@ -253,7 +280,7 @@ namespace DaveBoxFlasher
         {
             bild = pfad; bildSha = sha; bildGeprueft = geprueft;
             bildGroesse = -1;
-            try { bildGroesse = XzLeser.IstXz(pfad) ? XzLeser.EntpackteGroesse(pfad) : new FileInfo(pfad).Length; }
+            try { bildGroesse = miyoo ? MiyooQuelle.Bedarf(pfad) : XzLeser.IstXz(pfad) ? XzLeser.EntpackteGroesse(pfad) : new FileInfo(pfad).Length; }
             catch (Exception e) { bild = null; MessageBox.Show(this, e.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
             Invalidate();
         }
@@ -354,7 +381,13 @@ namespace DaveBoxFlasher
             if (karte == null) return;
             sicherheitsfrage = false;
             schreiber = new Schreiber { Bild = bild, Sha256Soll = bildSha, Disk = karte.Nummer, NurVoreinstellungen = nur };
-            if (bauModus)
+            if (miyoo)
+            {
+                schreiber.Bild = null; schreiber.MiyooPaket = bild;
+                if (bildGeprueft) schreiber.Sha256Soll = null;   // schon beim Laden geprueft
+                if (wlanAn) { schreiber.WlanName = wlanName.Text.Trim(); schreiber.WlanPasswort = wlanPasswort.Text; }
+            }
+            else if (bauModus)
             {
                 bau.WlanName = wlanAn ? wlanName.Text.Trim() : null;
                 bau.WlanPasswort = wlanAn ? wlanPasswort.Text : null;
@@ -655,9 +688,18 @@ namespace DaveBoxFlasher
         {
             FelderZeigen();
             float y = r.Y;
-            y += TextBlock(g, Texte.T(bauModus ? "bau_s1_titel" : "s1_titel"), new RectangleF(r.X, y, r.Width, 30 * s), 24, bauModus ? Petrol : Schwarz, FontStyle.Bold) + 8 * s;
+            bool umschalter = !bauModus;
+            y += TextBlock(g, Texte.T(bauModus ? "bau_s1_titel" : "s1_titel"), new RectangleF(r.X, y, r.Width - (umschalter ? 420 * s : 0), 30 * s), 24, bauModus ? Petrol : Schwarz, FontStyle.Bold) + 8 * s;
+            if (umschalter)
+            {
+                // Geraet waehlen: Raspberry Pi | Miyoo Mini Plus (gewaehlt = orange)
+                bool frei = !laden.Laeuft;
+                Knopf(g, new RectangleF(r.Right - 410 * s, r.Y - 8 * s, 190 * s, 42 * s), Texte.T("geraet_pi"), !miyoo, frei || !miyoo, delegate { GeraetSetzen(false); }, 17);
+                Knopf(g, new RectangleF(r.Right - 210 * s, r.Y - 8 * s, 210 * s, 42 * s), Texte.T("geraet_miyoo"), miyoo, frei || miyoo, delegate { GeraetSetzen(true); }, 17);
+                y += 6 * s;
+            }
             y += TextBlock(g, Texte.T(bauModus ? "bau_s1_text" : "s1_text"), new RectangleF(r.X, y, r.Width, 50 * s), bauModus ? 16 : 18, Hex("3d382f")) + 18 * s;
-            if (!laden.Laeuft)
+            if (!laden.Laeuft && !miyoo)
             {
                 // kleiner Link: Bau-Karte (Entwickler) <-> Dave Box
                 var link = new RectangleF(r.X + r.Width / 2 - 150 * s, r.Bottom - 38 * s, 300 * s, 24 * s);
@@ -797,7 +839,7 @@ namespace DaveBoxFlasher
                 {
                     g.DrawString(Texte.T("s2_wlanname"), f, b, r.X, y);
                     g.DrawString(Texte.T("s2_passwort"), f, b, r.X + 330 * s, y);
-                    g.DrawString(Texte.T("s2_land"), f, b, r.X + 620 * s, y);
+                    if (!miyoo) g.DrawString(Texte.T("s2_land"), f, b, r.X + 620 * s, y);
                 }
                 Knopf(g, new RectangleF(r.X + 540 * s, y + 21 * s, 70 * s, 34 * s), Texte.T("s2_zeigen"), pwZeigen, true, delegate { pwZeigen = !pwZeigen; wlanPasswort.UseSystemPasswordChar = !pwZeigen; }, 14);
                 string hinweis = wf ?? (wlanPasswort.Text.Length == 0 && wlanName.Text.Trim().Length > 0 ? Texte.T("s2_pw_leer") : null);
@@ -833,7 +875,10 @@ namespace DaveBoxFlasher
                 wlanLand.SetBounds((int)(x0 + 620 * s), (int)y, (int)(212 * s), 0);
             }
             foreach (Control c in new Control[] { wlanName, wlanPasswort, wlanLand })
-                if (c.Visible != zeigen) c.Visible = zeigen;
+            {
+                bool z = zeigen && !(c == wlanLand && miyoo);
+                if (c.Visible != z) c.Visible = z;
+            }
         }
 
         string Punkte() { return new string('.', (Environment.TickCount / 500) % 4); }
@@ -968,7 +1013,7 @@ namespace DaveBoxFlasher
                 y += TextBlock(g, sc.Fehler ?? "?", new RectangleF(r.X, y, r.Width, 90 * s), 19, Schwarz) + 16 * s;
                 TextBlock(g, Texte.T("s4_fehler_tipp"), new RectangleF(r.X, y, r.Width, 50 * s), 16, Hex("5d574b"));
                 Knopf(g, new RectangleF(r.X, r.Bottom - 56 * s, 200 * s, 54 * s), "◀  " + Texte.T("zurueck"), false, true, delegate { seite = 2; KartenSuchen(); });
-                if (sc.Gesamt > 0 && Interlocked.Read(ref sc.Geprueft) == sc.Gesamt && (sc.Bau != null || !string.IsNullOrEmpty(sc.WlanName)))
+                if (sc.MiyooPaket == null && sc.Gesamt > 0 && Interlocked.Read(ref sc.Geprueft) == sc.Gesamt && (sc.Bau != null || !string.IsNullOrEmpty(sc.WlanName)))
                 {
                     // Image ist geschrieben und geprueft – nur der letzte Schritt fehlt
                     Knopf(g, new RectangleF(r.Right - 380 * s, r.Bottom - 56 * s, 380 * s, 54 * s), Texte.T("bau_nachholen"), true, true, delegate
@@ -1044,6 +1089,18 @@ namespace DaveBoxFlasher
                     o.schreiber = new Schreiber { Bau = o.bau, Phase = "fertig", WlanErgebnis = "x", Gesamt = 1 };
                     o.seite = 4;
                     o.Foto(Path.Combine(ordner, k + "-bau-4.png"));
+                    // Miyoo Mini Plus
+                    o.bauModus = false; o.miyoo = true; Texte.Miyoo = true; o.seite = 1; o.bild = null; o.bildGroesse = -1; o.suchStatus = null;
+                    o.neuestes = new ImageInfo { Name = "DaveOS-Miyoo.zip", Version = "2026.12.14", Groesse = 123000000 };
+                    o.Foto(Path.Combine(ordner, k + "-miyoo-1.png"));
+                    o.seite = 2; o.wlanAn = true; o.bildGroesse = 400000000; o.sicherheitsfrage = false;
+                    o.Foto(Path.Combine(ordner, k + "-miyoo-2.png"));
+                    o.schreiber = new Schreiber { MiyooPaket = "x.zip", WlanName = "FRITZ!Box 7590 XY", Gesamt = 265000000, Geschrieben = 98000000, Phase = "schreiben" };
+                    o.seite = 3; o.tempo = 12500000; o.tempoPhase = "schreiben";
+                    o.Foto(Path.Combine(ordner, k + "-miyoo-3.png"));
+                    o.seite = 4; o.schreiber.Phase = "fertig"; o.schreiber.WlanErgebnis = "x";
+                    o.Foto(Path.Combine(ordner, k + "-miyoo-4.png"));
+                    o.miyoo = false; Texte.Miyoo = false;
                 }
             }
         }

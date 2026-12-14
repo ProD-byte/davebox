@@ -124,11 +124,50 @@ namespace DaveBoxFlasher
             { "bau_nachholen", new[] { "Voreinstellungen nochmal schreiben", "Write presets again" } },
             { "p_bau", new[] { "Voreinstellungen", "Presets" } },
             { "lizenzen", new[] { "Lizenzen", "Licenses" } },
+
+            // Miyoo Mini Plus (Dave OS): ersetzen die Pi-Texte, wenn oben „Miyoo Mini Plus“ gewaehlt ist
+            { "geraet_pi", new[] { "Raspberry Pi", "Raspberry Pi" } },
+            { "geraet_miyoo", new[] { "Miyoo Mini Plus", "Miyoo Mini Plus" } },
+            { "fenstertitel_m", new[] { "Dave OS auf SD-Karte schreiben", "Write Dave OS to an SD card" } },
+            { "schritt1_m", new[] { "Paket", "Package" } },
+            { "s1_titel_m", new[] { "Schritt 1: Dave-OS-Paket holen", "Step 1: Get the Dave OS package" } },
+            { "s1_text_m", new[] { "Dave OS ist die Dave Box für den Miyoo Mini Plus. Der Flasher lädt das neueste Paket aus dem Internet – oder du wählst eine schon geladene Datei (DaveOS-Miyoo….zip).",
+                                   "Dave OS is the Dave Box for the Miyoo Mini Plus. The flasher downloads the latest package – or pick a file you already have (DaveOS-Miyoo….zip)." } },
+            { "s1_suche_m", new[] { "Suche nach dem neuesten Dave-OS-Paket …", "Looking for the latest Dave OS package …" } },
+            { "s1_keins_m", new[] { "Im Internet ist noch kein Dave-OS-Paket veröffentlicht. Bitte eine Datei wählen.", "No Dave OS package has been published yet. Please pick a file." } },
+            { "s1_bereit_m", new[] { "Paket bereit: {0}", "Package ready: {0}" } },
+            { "s1_ungeprueft_m", new[] { "ohne Prüfsummen-Datei – jede Datei wird beim Auspacken geprüft", "no checksum file – every file is checked while unpacking" } },
+            { "dateifilter_m", new[] { "Dave-OS-Paket (*.zip)|*.zip|Alle Dateien|*.*", "Dave OS package (*.zip)|*.zip|All files|*.*" } },
+            { "s2_wlan_m", new[] { "WLAN gleich mitgeben (sonst später in den Einstellungen am Miyoo)", "Set up Wi-Fi now (otherwise later in the settings on the Miyoo)" } },
+            { "s2_zu_klein_m", new[] { "zu klein für Dave OS", "too small for Dave OS" } },
+            { "s2_sicher_text_m", new[] { "Bitte prüfe, ob das wirklich die SD-Karte für den Miyoo ist:", "Please check that this really is the SD card for the Miyoo:" } },
+            { "s2_sicher_ja_m", new[] { "Ja, löschen und Dave OS drauf", "Yes, erase and install Dave OS" } },
+            { "s3_titel_m", new[] { "Schritt 3: Formatieren, kopieren, prüfen", "Step 3: Formatting, copying, verifying" } },
+            { "p_vorbereiten_m", new[] { "Formatieren (FAT32)", "Formatting (FAT32)" } },
+            { "p_schreiben_m", new[] { "Dateien kopieren", "Copying files" } },
+            { "p_pruefen_m", new[] { "Prüfen", "Verifying" } },
+            { "s3_hinweis_m", new[] { "Karte bitte nicht herausziehen, bis „Fertig“ erscheint.", "Please don't remove the card until “Done” appears." } },
+            { "s3_abbrechen_frage_m", new[] { "Wirklich abbrechen? Dave OS startet dann nicht, bis die Karte neu geschrieben ist.", "Really cancel? Dave OS won't start until the card is written again." } },
+            { "s4_titel_m", new[] { "Fertig – Karte in den Miyoo!", "Done – card into the Miyoo!" } },
+            { "s4_text_m", new[] { "Dave OS ist auf der Karte und geprüft. Karte auswerfen, in den Miyoo Mini Plus stecken und einschalten – Dave OS startet von selbst. Spiele kommen später über die Dave Box auf dem PC oder den Ordner „Eingang“ auf der Karte dazu.",
+                                   "Dave OS is on the card and verified. Eject the card, put it into the Miyoo Mini Plus and switch it on – Dave OS starts by itself. Games come later via the Dave Box on the PC or the “Eingang” folder on the card." } },
+            { "s4_wlan_m", new[] { "WLAN „{0}“ ist eingetragen – der Miyoo verbindet sich beim ersten Start von selbst.", "Wi-Fi “{0}” is set up – the Miyoo connects by itself on first start." } },
+            { "s4_format_m", new[] { "Tipp: Die Karte ist ganz normal FAT32 – du kannst sie am PC öffnen.", "Tip: the card is plain FAT32 – you can open it on the PC." } },
+            { "miyoo_kein_paket", new[] { "Die Datei ist kein Dave-OS-Paket (es fehlt .tmp_update/updater).", "The file is not a Dave OS package (.tmp_update/updater is missing)." } },
+            { "miyoo_zu_klein", new[] { "Die Karte ist zu klein für FAT32 (mindestens 1 GB).", "The card is too small for FAT32 (at least 1 GB)." } },
+            { "miyoo_kein_laufwerk", new[] { "Die Karte ist formatiert, aber Windows bindet sie nicht ein. Karte einmal herausziehen, wieder einstecken und nochmal versuchen.",
+                                             "The card is formatted, but Windows does not mount it. Remove and re-insert the card, then try again." } },
+            { "miyoo_wlan_nicht", new[] { "Dave OS ist auf der Karte, aber die WLAN-Datei ließ sich nicht anlegen. Das WLAN kannst du am Miyoo in den Einstellungen einrichten.",
+                                          "Dave OS is on the card, but the Wi-Fi file could not be created. You can set up Wi-Fi on the Miyoo in the settings." } },
         };
+
+        /// <summary>Miyoo Mini Plus gewaehlt: Texte mit Endung "_m" ersetzen die fuer den Pi.</summary>
+        public static bool Miyoo;
 
         public static string T(string schluessel)
         {
             string[] w;
+            if (Miyoo && t.TryGetValue(schluessel + "_m", out w)) return w[Sprache];
             return t.TryGetValue(schluessel, out w) ? w[Sprache] : schluessel;
         }
 

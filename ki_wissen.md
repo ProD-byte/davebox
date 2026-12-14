@@ -138,7 +138,8 @@ beides bekommt der Assistent automatisch dazu.
   In der Windows-App fehlen Bildschirm, WLAN, Bluetooth, Fernwartung und Ersteinrichtung – das regelt Windows.
   (Updates gibt es dort über den Knopf „Updates“ unten im Dave-Menü.)
 - Nur in der Windows-App: im Dave-Menü „Dave Box fernsteuern“ (Pi im Heimnetz einmal mit dem PC koppeln) und
-  „Dave Box auf SD-Karte schreiben“ (eigener SD-Karten-Schreiber für den Raspberry Pi, siehe unten).
+  „Dave Box auf SD-Karte schreiben“ (eigener SD-Karten-Schreiber für den Raspberry Pi, siehe unten) und
+  „Dave OS auf SD-Karte“ (derselbe Schreiber für den Miyoo Mini Plus).
 
 ## Bedienung
 
@@ -225,6 +226,21 @@ beides bekommt der Assistent automatisch dazu.
   neueste Dave-Box-Image (oder nimmt eine Datei), zeigt nur SD-Karten und USB-Sticks (nie die Festplatte), schreibt,
   prüft und kann WLAN gleich mit eintragen. Windows fragt beim Start nach Admin-Rechten – das bestätigt der Nutzer.
   Danach die Karte in den Pi stecken; beim ersten Start führt der Einrichtungs-Assistent durch den Rest.
+
+## Dave OS auf SD-Karte schreiben (Miyoo Mini Plus)
+
+- In der Windows-App: Dave-Menü → „Dave OS auf SD-Karte“ (im Startmenü „Dave OS auf SD-Karte schreiben
+  (Miyoo Mini Plus)“). Es ist derselbe SD-Karten-Schreiber wie für den Pi; oben steht dann „Miyoo Mini Plus“
+  gewählt (umschaltbar zwischen „Raspberry Pi“ und „Miyoo Mini Plus“). Windows fragt nach Admin-Rechten.
+- Ablauf: neuestes Dave-OS-Paket (DaveOS-Miyoo.zip) laden oder eine Datei wählen → SD-Karte wählen (nur
+  SD-Karten/USB-Sticks, nie die Festplatte) → auf Wunsch WLAN-Name und Passwort → Sicherheitsfrage → die Karte
+  wird gelöscht, als FAT32 formatiert (Name DAVEOS, 32-KB-Cluster), Dave OS draufkopiert und jede Datei geprüft.
+- Kartengröße: bis 128 GB wird die ganze Karte genutzt, auf größeren Karten nur eine 128-GB-Partition (der Rest
+  bleibt frei), weil der Miyoo mit sehr großen Karten Probleme haben kann. Mindestens 1 GB.
+- Das WLAN übernimmt Dave OS beim ersten Start (ins Gerät gespeichert); sonst später in den Einstellungen am Miyoo.
+- Die frische Karte hat noch keine Spiele. Dann Karte in den Miyoo, einschalten – Dave OS startet von selbst.
+- Klappt es nicht: Karte neu einstecken, anderen Kartenleser oder andere Karte probieren. Das Protokoll liegt in
+  %TEMP%\davebox-flasher.log.
 
 ## Dave OS auf dem Miyoo Mini Plus (Handheld, in Arbeit)
 

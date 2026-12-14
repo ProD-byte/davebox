@@ -65,6 +65,8 @@ de.Daten=Datenordner (Spiele, Spielstände)
 en.Daten=Data folder (games, saves)
 de.Flasher=Dave Box auf SD-Karte schreiben (Raspberry Pi)
 en.Flasher=Write Dave Box to an SD card (Raspberry Pi)
+de.FlasherMiyoo=Dave OS auf SD-Karte schreiben (Miyoo Mini Plus)
+en.FlasherMiyoo=Write Dave OS to an SD card (Miyoo Mini Plus)
 
 [Tasks]
 Name: "desktop"; Description: "{cm:Desktop}"
@@ -77,6 +79,7 @@ Name: "{group}\Dave Box"; Filename: "{app}\python\pythonw.exe"; Parameters: """{
 Name: "{group}\{cm:ImFenster}"; Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\app\davebox_start.py"" --fenster"; WorkingDir: "{app}\app"; IconFilename: "{app}\davebox.ico"
 Name: "{group}\{cm:Daten}"; Filename: "{localappdata}\DaveBox"
 Name: "{group}\{cm:Flasher}"; Filename: "{app}\DaveBox-Flasher.exe"; WorkingDir: "{app}"; Comment: "SD-Karte für den Raspberry Pi schreiben"
+Name: "{group}\{cm:FlasherMiyoo}"; Filename: "{app}\DaveBox-Flasher.exe"; Parameters: "--miyoo"; WorkingDir: "{app}"; Comment: "SD-Karte für den Miyoo Mini Plus schreiben (Dave OS)"
 Name: "{autodesktop}\Dave Box"; Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\app\davebox_start.py"""; WorkingDir: "{app}\app"; IconFilename: "{app}\davebox.ico"; Tasks: desktop
 
 [Dirs]

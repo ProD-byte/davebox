@@ -67,6 +67,17 @@ cd $SYS
 batmon >/dev/null 2>&1 &
 keymon >/dev/null 2>&1 &
 
+# WLAN vom Dave-Box-Flasher (wlan-vorab.conf: fertiger network-Block mit berechnetem Schlüssel)
+# einmal in die Gerätedatei übernehmen, dann löschen
+VORAB=$DAVEOS/daten/wlan-vorab.conf
+if [ -f $VORAB ]; then
+    [ -f /appconfigs/wpa_supplicant.conf ] || printf 'ctrl_interface=/var/run/wpa_supplicant\nupdate_config=1\n' > /appconfigs/wpa_supplicant.conf
+    printf '\n' >> /appconfigs/wpa_supplicant.conf
+    tr -d '\r' < $VORAB >> /appconfigs/wpa_supplicant.conf && rm -f $VORAB
+    sync
+    echo "WLAN vom Flasher übernommen" >> $LOG
+fi
+
 # WLAN mit den im Gerät gespeicherten Zugangsdaten, danach SSH, FTP und Uhrzeit
 (
     [ -f /appconfigs/wpa_supplicant.conf ] || exit 0
