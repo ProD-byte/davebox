@@ -50,9 +50,10 @@ namespace DaveBoxFlasher
             if (Wert(args, "--ordner") != null) Environment.SetEnvironmentVariable("DAVEBOX_FLASHER_ORDNER", Wert(args, "--ordner"));
             if (Wert(args, "--vorschau") != null) { Oberflaeche.Vorschau(Wert(args, "--vorschau")); return 0; }
             if (args.Contains("--bau")) { Oberflaeche.StartBau = true; }
+            if (args.Contains("--miyoo")) { Oberflaeche.StartMiyoo = true; Texte.Miyoo = true; }
             if (args.Contains("--laden"))
             {
-                var info = Oberflaeche.StartBau ? BauQuelle.Neuestes() : Laden.Neuestes();
+                var info = Oberflaeche.StartMiyoo ? MiyooQuelle.Neuestes() : Oberflaeche.StartBau ? BauQuelle.Neuestes() : Laden.Neuestes();
                 if (info == null) { Console.WriteLine("kein Image veroeffentlicht"); return 1; }
                 Console.WriteLine("lade " + info.Name + " (" + info.Groesse + ") nach " + Laden.Ordner);
                 var l = new Laden();
@@ -61,7 +62,6 @@ namespace DaveBoxFlasher
                 Console.WriteLine(l.Fertig ? "FERTIG " + l.Datei + " sha=" + l.ShaSoll : "FEHLER: " + l.Fehler);
                 return l.Fertig ? 0 : 1;
             }
-            if (args.Contains("--miyoo")) Oberflaeche.StartMiyoo = true;
             string bild = Wert(args, "--schreiben");
             string paket = Wert(args, "--miyoo-paket");
             if (bild != null || paket != null) return Kommandozeile(args, bild ?? paket);
