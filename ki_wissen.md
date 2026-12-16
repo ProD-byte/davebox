@@ -371,3 +371,5 @@ Speicher-Trick (LOADFIX), Gamepad-Belegung, CDs/Disketten, „💿 CD austausche
   wenig Guthaben.
 - Der KI-Assistent hilft nur bei der Dave Box, erklärt und bedient die Box über die festen Aktionen, baut aber
   nichts an der Box um.
+- Downloads/Updates auf frisch installiertem Windows: Die App bringt eigene Zertifikate mit (certifi zusätzlich
+  zu Windows). Früher kam dort „CERTIFICATE_VERIFY_FAILED“; ab jetzt klappt es ohne vorherigen Browser-Besuch.

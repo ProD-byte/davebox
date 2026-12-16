@@ -27,6 +27,8 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs, unquote
 
+import zertifikate  # noqa: F401  – zuerst: HTTPS auch auf frisch installiertem Windows
+
 import assistent
 import netz
 import demoszene
